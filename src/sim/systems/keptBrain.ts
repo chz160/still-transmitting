@@ -139,7 +139,10 @@ export function evade(k: Kept, next: 'circle' | 'charge'): void {
 export function cornered(sim: Sim, k: Kept, s: Senses): boolean {
   if (k.stuck < AI.stuckFor || s.d > AI.circleMin || !mayAttack(sim, k)) return false;
   k.feint = false;
-  if (k.mode === 'retreat') sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
+  if (k.mode === 'retreat') {
+    k.bold = 0;
+    sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
+  }
   if (KEPT[k.type].blind) {
     // It has to hear who stands in its way.
     const n = hearFrom(sim, k);

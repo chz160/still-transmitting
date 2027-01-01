@@ -12,6 +12,7 @@ import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
 import { runDown } from './decoy.ts';
 import { circle } from './keptBrain.ts';
+import { isHeldOff } from './keptLeave.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
@@ -19,13 +20,16 @@ import { dayNumber, phase, untilDawn } from './time.ts';
 import { skyOver, stepWeather } from './weather.ts';
 
 /** Why the player cannot lie down now, or null. */
-export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'onTheirWay' | null {
+export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'enemyWaits' | 'onTheirWay' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
   const { attention: { raid }, player: p } = sim.state;
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  if (sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an))) return 'enemyNear';
+  const close = sim.state.kept.filter(near);
+  const boar = sim.state.animals.some((an) => isAngryMode(an) && near(an));
+  // Those who cannot get in here go away by themselves, and only then is that said.
+  if (close.length || boar) return !boar && close.every((k) => isHeldOff(sim, k)) ? 'enemyWaits' : 'enemyNear';
   // Nor while those whom they have slipped away from are coming back. The luck of the night would mostly let them sleep through it, and otherwise send a whole new raid, also those who have been put down.
   // It lasts until they are there or, if they do not come, until dawn. A raid that nobody has met yet is what that luck is about.
   return raid?.left && !raid.over ? 'onTheirWay' : null;
@@ -121,7 +125,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     turnStage(sim, true);
   }
   // Whoever comes by day has not been waiting at the door. What has grown back is there before the player looks.
-  if (s.visits) s.visits.lull = 0;
+  if (s.visits) s.visits.lull = s.visits.lull < 0 && s.tick < dawn ? -untilDawn(sim) : 0;
   sim.regrow();
   p.stamina = staminaCap(p);
   const after = household(sim);

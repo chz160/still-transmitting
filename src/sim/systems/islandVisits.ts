@@ -41,7 +41,8 @@ export function stepIslandVisits(sim: Sim): void {
   const planned = attention.stage !== 'watch' && dayTime(sim) >= TIME.duskStarts;
   // Nobody comes to where the beacon tells them to stay away.
   const haven = isHaven(sim, p);
-  visits.lull = about || planned || haven ? 0 : visits.lull + DT;
+  // Below zero it is the rest of a night for which somebody has given up, and that passes whoever else is there.
+  visits.lull = visits.lull >= 0 && (about || planned || haven) ? 0 : visits.lull + DT;
   if (visits.lull >= lull && sim.seconds > QUIET_START && tick >= quiet) {
     come(BY_DAY[attention.stage] ?? { who: group });
     // Also if there was no place for them, so that the search is not repeated in every tick.

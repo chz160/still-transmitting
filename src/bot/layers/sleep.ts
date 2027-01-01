@@ -52,6 +52,11 @@ function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
     m.errand = null;
     return { why: 'cannot sleep: they are coming back' };
   }
+  if (t?.verb === 'sleep' && t.obstacle === 'enemyWaits') {
+    // The button says that they will go.
+    m.errand = null;
+    return { why: 'cannot sleep yet: waits until they go' };
+  }
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
     // That is not the fault of the bed. If the time counted, it would give the bed up and stand beside it for the rest of the night.
     m.errand = null;

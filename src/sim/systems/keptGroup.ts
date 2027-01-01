@@ -29,7 +29,10 @@ const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'scout', 'probe
 /** When one begins to fight, the rest of the group does too. */
 export function rally(sim: Sim, k: Kept): void {
   if (!k.group) return;
-  for (const o of sim.state.kept) if (o !== k && o.group === k.group && CALM.has(o.mode)) circle(sim, o, AI.waitFirst);
+  for (const o of sim.state.kept) if (o !== k && o.group === k.group && CALM.has(o.mode)) {
+    o.bold = 0;
+    circle(sim, o, AI.waitFirst);
+  }
 }
 
 /** Counts one that has gone down, and tells whether that was too much for the others. */

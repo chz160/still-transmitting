@@ -1051,3 +1051,14 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Loading is the same work in smaller pieces.** What would make it less (a worker, a map that comes ready made) goes beyond the changes for speed that were agreed to. It is in `docs/BUDGETS.md` with its worth and its price.
 - **50 ms in a frame while loading, not 80.** It is what browsers call a long task. The game was ready no later in the runs that were compared.
 - **Room on the graphics chip is shown by giving it more to do.** On the playtest phone the browser gives no time for the chip, and the screen went back from 120 to 60 while nobody touched it, so ten seconds without the cap told nothing. Two and three times the pixels at 60 tell it on any screen. It is more than the game ever draws, so those seconds do not count for the memory budget.
+
+## Visitors who cannot get in (#216)
+- **They go, rather than letting people sleep with somebody 5 m away.** chz160 had to go out and fight every evening, because those at the edge of the light lost interest after 25 s, looked up, and began anew. Now that is the end of their night.
+- **The 25 s stay.** They are what makes the light feel like something that holds. What is shorter is the staring before it: somebody who cannot get in has nothing to wait for.
+- **They walk, and it is no victory.** No sound of a broken nerve, no attention off, nothing dropped. They run only from somebody who comes out after them.
+- **Only what holds without a break counts.** One step out of the light and the 25 s begin anew, so a moment beside a fire gets rid of nobody.
+- **All who stand there for the same reason go together,** also strangers to each other. One after the other would be two waits for one visit. Those who are still scouting or trying the walls finish that first.
+- **Nobody else comes by themselves in that night,** or in the Pinewood the next one would be there 45 s later and look like the same. The second group of the night keeps its time.
+- **Not by day.** Nobody wants to sleep then, and with an empty place the next ones would only come sooner.
+- **The button says "Stay here and they will go" only when that is true:** for all who are near, and no boar. The bot believes it and waits, as a person would.
+- **No new field in the save.** `bold` counted how long one had been watching, and was not used in a fight. From then on it counts how long it has been held off.

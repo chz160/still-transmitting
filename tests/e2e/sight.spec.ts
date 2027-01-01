@@ -289,6 +289,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   keptWindup: { type: 'keptWindup', id: 900, seconds: 1 },
   keptStrike: { type: 'keptStrike', id: 900, hit: false },
   keptFlee: { type: 'keptFlee', id: 900 },
+  keptLeave: { type: 'keptLeave', id: 900 },
   keptCharge: { type: 'keptCharge', id: 900 },
   keptCall: { type: 'keptCall', id: 900, seconds: 1 },
   wardenTurn: { type: 'wardenTurn', id: 900, to: 1 },

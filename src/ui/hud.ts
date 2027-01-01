@@ -53,7 +53,7 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 /** What a press says when the thing cannot be done. Spores say nothing: see `intoSpores`. */
 const REFUSALS: Record<Exclude<Obstacle, 'spores'>, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'Your waterskin is full', noWaterskin: 'No more without a waterskin', noMaterial: 'You need more material', rackFull: 'The rack is full',
-  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', enemyWaits: 'Not yet. Stay here and they will go', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
   growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks,
 };
 /** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */
@@ -455,6 +455,7 @@ export class Hud {
       if (e.type === 'need') this.toast(e.need === 'warmth' && e.level === 1 && this.rained ? COLD_AND_WET : NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'fooled') this.toast('They go and look');
       if (e.type === 'unmoved') this.toast('They are not fooled');
+      if (e.type === 'keptLeave') this.toast('They give up and go away');
       if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');

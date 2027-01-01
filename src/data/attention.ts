@@ -77,8 +77,11 @@ export const SCOUT = {
   pause: [0.8, 2] as const,
   /** Part of their speed. */
   pace: 0.5,
-  /** Seconds until they have seen enough and turn to the player. */
+  /** Seconds until they have seen enough and turn to the player. Whom they cannot get at, because of a fire or closed walls, they have seen enough of so much sooner, and go. */
   time: 50,
+  sooner: 10,
+  /** If they come upon such a player late in their round, they still wait this long at the edge of the light or at the walls. */
+  stares: 10,
   /** A player who comes this near has found them, and the round is over. */
   shy: 6.5,
   /** Survey flags that a pair puts up on one round, and the chance at each stop. */
