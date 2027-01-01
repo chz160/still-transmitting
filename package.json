@@ -19,9 +19,10 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run test:sim",
     "save:fixture": "tsx scripts/save-fixture.ts",
     "check:backup": "tsx scripts/check-backup.ts",
+    "plays": "tsx scripts/plays.ts",
     "embed": "node scripts/embed-site.mjs",
-    "deploy:preview": "npm run build:preview && npm run embed && wrangler d1 migrations apply DB --remote --env preview && wrangler deploy --env preview",
-    "deploy:production": "npm run build && npm run embed && wrangler d1 migrations apply DB --remote --env=\"\" && wrangler deploy --env=\"\"",
+    "deploy:preview": "npm run build:preview && npm run embed && wrangler d1 migrations apply DB --remote --env preview && wrangler d1 migrations apply PLAYS --remote --env preview && wrangler deploy --env preview",
+    "deploy:production": "npm run build && npm run embed && wrangler d1 migrations apply DB --remote --env=\"\" && wrangler d1 migrations apply PLAYS --remote --env=\"\" && wrangler deploy --env=\"\"",
     "deploy:www": "wrangler deploy --config wrangler.www.jsonc"
   },
   "dependencies": {

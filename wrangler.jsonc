@@ -10,16 +10,26 @@
   // Logs of requests and errors, kept by Cloudflare for up to 7 days. Both Workers in this file have them, because `env` inherits this.
   "observability": { "logs": { "enabled": true, "invocation_logs": true } },
   "d1_databases": [
-    { "binding": "DB", "database_name": "still-transmitting", "database_id": "93bc3183-caad-439d-a6d1-8dc93cf9deea", "migrations_dir": "worker/migrations" }
+    { "binding": "DB", "database_name": "still-transmitting", "database_id": "93bc3183-caad-439d-a6d1-8dc93cf9deea", "migrations_dir": "worker/migrations" },
+    // Play statistics, apart from the backups (docs/ARCHITECTURE.md).
+    { "binding": "PLAYS", "database_name": "still-transmitting-plays", "database_id": "0e35970c-f75d-43b0-b98b-d6464841e38c", "migrations_dir": "worker/plays-migrations" }
   ],
-  "ratelimits": [{ "name": "LIMITER", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } },
+    { "name": "PLAYS_LIMITER", "namespace_id": "4103", "simple": { "limit": 10, "period": 60 } }
+  ],
   "env": {
     "preview": {
       "name": "still-transmitting-preview",
       "d1_databases": [
-        { "binding": "DB", "database_name": "still-transmitting-preview", "database_id": "d57ffe7e-41d6-428d-9a40-b7b631be9262", "migrations_dir": "worker/migrations" }
+        { "binding": "DB", "database_name": "still-transmitting-preview", "database_id": "d57ffe7e-41d6-428d-9a40-b7b631be9262", "migrations_dir": "worker/migrations" },
+        // Play statistics, as above.
+        { "binding": "PLAYS", "database_name": "still-transmitting-plays-preview", "database_id": "d251d909-02ae-425b-a924-df386ef266a3", "migrations_dir": "worker/plays-migrations" }
       ],
-      "ratelimits": [{ "name": "LIMITER", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } }]
+      "ratelimits": [
+        { "name": "LIMITER", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } },
+        { "name": "PLAYS_LIMITER", "namespace_id": "4104", "simple": { "limit": 10, "period": 60 } }
+      ]
     }
   }
 }

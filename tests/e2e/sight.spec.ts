@@ -1127,7 +1127,7 @@ test('marks make room for the name of a place in the very frame in which it appe
         if (after.some((c) => meets(c, box))) problems.push(`${where}: under the name`);
         if (after.some((a, k) => after.some((b, j) => j > k && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 0.5))) problems.push(`${where}: on top of each other`);
         // The most urgent of them is never the one that goes.
-        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['beast', 'sign', 'alarm', 'call', 'threat'].indexOf(c.look)));
+        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['bird', 'beast', 'beacon voice', 'sign', 'alarm', 'call', 'threat'].findIndex((l) => l.split(' ').includes(c.look))));
         if (most(after) < most(before)) problems.push(`${where}: lost the most urgent one`);
       }
     }

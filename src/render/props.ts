@@ -10,7 +10,7 @@ import { brokenDoorGeometry } from './models/caves.ts';
 import { once } from './models/once.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { BARRIER_REMAINS } from './models/underground.ts';
-import { CHUNK } from './terrain.ts';
+import { CHUNK, chunksOf, type Box } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
 
 const UP = new Vector3(0, 1, 0);
@@ -98,10 +98,6 @@ export const leftovers: readonly (() => void)[] = [
 const variantOf = (n: MapNode) => Math.floor(n.vary * 997) % VARIANTS;
 /** The name of the batch that draws a node, or what it left behind. */
 const keyOf = (n: MapNode, standing: boolean) => (standing ? `${n.kind}${variantOf(n)}` : goneKey(n.kind));
-
-/** The chunks around a point, from the first to the last in x, and then in y. */
-const around = (x: number, y: number, radius: number) =>
-  [Math.max(0, Math.floor((x - radius) / CHUNK)), Math.floor((x + radius) / CHUNK), Math.max(0, Math.floor((y - radius) / CHUNK)), Math.floor((y + radius) / CHUNK)] as const;
 
 /** One thing on the map, with everything worked out that does not change from frame to frame. */
 interface Item {
@@ -204,9 +200,9 @@ export class PropsView {
   }
 
   /** Makes each model that `refill` will ask for there, one at a time. */
-  models(sim: Sim, area: Area, x: number, y: number, radius: number): (() => void)[] {
+  models(sim: Sim, area: Area, x: number, y: number, radius: number, also: Box | null = null): (() => void)[] {
     this.enter(area);
-    const [x0, x1, y0, y1] = around(x, y, radius);
+    const [x0, x1, y0, y1] = chunksOf(x, y, radius, also);
     const out = new Map<string, () => void>();
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
@@ -226,9 +222,9 @@ export class PropsView {
   }
 
   /** Updates the set of things near the player. Called when chunks come and go, or when something is felled or grows back. */
-  refill(sim: Sim, area: Area, x: number, y: number, radius: number): void {
+  refill(sim: Sim, area: Area, x: number, y: number, radius: number, also: Box | null = null): void {
     this.enter(area);
-    const [x0, x1, y0, y1] = around(x, y, radius);
+    const [x0, x1, y0, y1] = chunksOf(x, y, radius, also);
     for (const key of this.chunks.keys()) {
       const cx = key % 1000;
       const cy = Math.floor(key / 1000);

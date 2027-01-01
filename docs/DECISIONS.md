@@ -675,6 +675,10 @@ Small choices made without asking. Newest last.
 - **"Marks on the wall" stays in the store, and its words changed (#155).** Somebody who walks in by the mouth never has to go into the cell, and would miss it there. So Joss writes it after getting out, looking back.
 - **It never leads to a clue.** None is needed to finish, and a pointer to each would make a chore of them.
 - **Every 100 s by day, 180 s at night and in caves.** That is two or three times in a day of light: enough to turn round by, and too rare to follow step by step. Whoever wants it now reads the goal.
+- **The words say that it can be followed, and come again (#200).** The only player so far had seen the mark and not known that it was there to be followed. Whether it was followed goes by getting there, not by coming nearer: of 24 simulated players who wandered about for seven minutes 21 came 25 m nearer at some time, but only 8 got there, and who is taken for a follower by mistake is never told again. Getting there twice was luck for at most 2 of 24 in twelve minutes, so it takes two. The third time waits for a later day, because three signals are over within four minutes, when everything else is new as well.
+  What was said is in `platform/told.ts` and not in the save, as with all else that is explained. So a game from before is told in the new words, and a game that goes on on another phone may be told again. `story.heard` in the save now only says whether anybody has heard it.
+- **The mark is an arrow (#200).** It was a dot with three arcs, the sign for a radio network, and that points nowhere. The waves behind the arrow bend the way it points: the other way round it looked like a loudspeaker, turned to the wrong side. The warning at the mast keeps the dot and its arcs: an arrow beside "Do not come to this light" would say the opposite.
+- **While its words are there, the arrow is a mark of its own (#200).** Marks in one place become one, and the more urgent look stays, so a danger from the same side left "Follow the arrow" without any. Now it goes aside, and if that is not possible either the words wait for a later signal and are not used up.
 - **It is silent for all of a raid night and while one of the Kept is within hearing on the island,** because the only player so far took the warning of a raid for a clue. In caves, where keepers are always near, only one that comes for the player silences it.
 - **The goal says "a place that you have not seen yet"** for a cave that was never seen. The name would be the first that a player hears of it.
 - **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
@@ -849,6 +853,25 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
 - **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.
 
+## The first time in a cave and at the beacon (#138)
+
+**In a cave** the scene comes out of the dark in which one goes in, before the first moment in there. So the world has not moved yet, those who keep the cave stand at their posts, and whoever was after the player has stayed outside. It shows a place and nobody in it: none of the Kept, no clue, and not the player. Should somebody in there be after the player all the same, it does not come, and not later either: it is about coming in.
+
+**At the beacon** it comes once the mast has been found (6 m), within 8 m of it, in a free moment, whenever that is. If there is none now, it waits for the next one, also on another day. All of this has to be so at once (`ui/placeScenes.ts`, numbers in `data/placeScenes.ts`):
+
+- for 1 s no button has been pressed or held, nothing is in hand to build with, and no page was open. The name of the place has been up for as long as it stays;
+- the player stands still, or has been near the mast for 2.5 s;
+- nothing took health in the last 10 s, no arrow flies, no animal is angry, no boar is within 14 m, and none of the Kept is within 30 m, not even one who only watches;
+- no raid is on its way or there. From dusk on its hum and glow must not be covered.
+
+**How it is known that it has been seen.** The shape of the save stays as it is.
+
+- *Caves:* the save has always had an entry for each cave that somebody has been in (`state.caves`). The scene comes only when that entry is made by walking in. So it is once for all survivors, after a reload, on another phone and in games from before this version.
+- *Carried in alive:* that makes the entry for the Tidewell as well, and has its own scene. This phone then keeps one word (`platform/told.ts`), and the first walk in through the mouth afterwards has the scene, by whoever it is. Without the word (an older game, another phone) it does not come.
+- *Beacon:* finding the mast in this version leaves a word, and the scene needs it. A mast that was found before there were scenes has none. It is marked as seen when it begins, so closing the game in the middle does not bring it back. On another phone it is lost if it had not come yet: better never than twice.
+
+**What they show.** One picture in each cave, 3.7 s, and 0.7 s back: the pool, the trunk, the basin, the pores of the nave. The rooms are lit better than in play, or a phone in daylight would show nothing, and the camera only drifts. The root swells but never blows. At the mast 5.2 s up and 0.8 s back, which are two beats of the lamps, so they go on in play as if nothing had been. A mast that was silenced is dark and still. At night it is a little lighter than in play.
+
 ## Who explains what, and when (#36)
 
 The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.ts`, the cards and the gaps between all that speaks once in `src/ui/cards.ts`.
@@ -859,9 +882,10 @@ The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.t
 |---|---|---|---|
 | "It heard you. Creep aside, then stand still" (#132) | At once, in the cave | Message with an ear | Once a survivor, once more after being taken |
 | The page after being taken (#22) | Waking in the cell | Page | Every first defeat |
-| "Find Vale. Your radio picks up her beacon …" (#32) | The first signal, about 30 s in | Message | Once a game, in the saved game |
+| "Find Vale. Your radio picks up her signal …" (#32, #200) | The first signal of a survivor, about 30 s in | Message | Once a survivor, up to three times while nobody has followed it twice, the third on a later day |
 | Seven lines about the radio (#125) | With a figure of the radio | Message with a radio | Once a game |
 | The opening (#134), the scene before the first raid (#137) | The start; a quiet moment at dusk | Scene | Once a game |
+| Each cave and the beacon (#138), which explain nothing | Going in; a free moment at the mast | Scene | Once a game each |
 | **Five cards** | The first scouts, probe, raid, flag, low need | Page | Once a game |
 | **"Pieces can come down again: bag, Build"** | Three finished pieces, and none taken down or moved yet | Message | Once a game |
 | **"Get behind your walls, weapon in hand"** | Right after the scene before the first raid | Message | Once a game |
@@ -869,7 +893,7 @@ The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.t
 
 **One order.** From first to last: what saves somebody now (the ear), the signal, which the game itself times, a card, the lines about the radio, the line about pieces, a prompt.
 
-- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. The line about pieces has nothing to do with what a card is about, so it keeps 60 s away from cards and scenes as well, before and after them (#162). It also does not come in the last minute before dusk: a raid may be decided on then, and its card must not wait. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the signal and the line right after the scene of the raid do not ask.
+- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. The line about pieces has nothing to do with what a card is about, so it keeps 60 s away from cards and scenes as well, before and after them (#162). It also does not come in the last minute before dusk: a raid may be decided on then, and its card must not wait. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the first words of a survivor about the signal and the line right after the scene of the raid do not ask.
 - While a card is on its way, and while the scene before the first raid may still come this evening, the radio and the line about pieces keep quiet. A prompt makes room for everything, its ring with it, and both are back as soon as there is room again. No message goes to make room for a prompt.
 - A card that is no longer true does not come. It is asked of the game each time, so nothing waits in a line.
 
@@ -1051,6 +1075,20 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Loading is the same work in smaller pieces.** What would make it less (a worker, a map that comes ready made) goes beyond the changes for speed that were agreed to. It is in `docs/BUDGETS.md` with its worth and its price.
 - **50 ms in a frame while loading, not 80.** It is what browsers call a long task. The game was ready no later in the runs that were compared.
 - **Room on the graphics chip is shown by giving it more to do.** On the playtest phone the browser gives no time for the chip, and the screen went back from 120 to 60 while nobody touched it, so ten seconds without the cap told nothing. Two and three times the pixels at 60 tell it on any screen. It is more than the game ever draws, so those seconds do not count for the memory budget.
+
+## Play statistics (#202)
+- **On from the start, with a switch and no other notice** (Noah: the players know that the game is being built and that their playing helps). One line under the switch says what is sent.
+- **A page of its own in the settings, "More".** Controls and Picture are full on the lowest phones, and it has nothing to do with sound.
+- **D1 and not Workers Analytics Engine.** What is wanted is the course of each single game, of a handful of people. Analytics Engine never fails and costs nothing, but it forgets after three months, may keep only a sample, cannot delete a single game, and has no way to say "this again", so every retry would count twice.
+- **A database of its own.** The free plan's limit for a day (100,000 rows written) is for the whole account, and beyond it writes fail, those of the backups too. A second database does not change that. So each Worker lets in only so much a day that the preview and production together stay at about 14% of what may be written and 10% of what may be read, and a table that is damaged or deleted is not the one with the backups.
+- **A game that is left is told of at once,** and tried again from the title if that fails. Whoever dies and never comes back would otherwise be in the table as somebody who is still playing.
+- **Every message has the whole game in it.** One that is lost, late or doubled then does no harm, what waits on the phone is one record for each game, and the table has one row to update. The price is a message of about half a KB, 4 KB at most, in place of a line.
+- **Moments are read from the state, not from events.** An event that comes while the page dies is gone. The state still has it with the next start. Where the state does not tell when something was, as in a game from before this, the statistics say that it was and not when.
+- **First time in each region** was added to the list of the issue: how long it takes to Cinder Ridge was the question that all of this began with.
+- **Only the first raid,** as asked. Raids are told from the survivors' deeds, and later ones would need the save to change.
+- **By address and not by a build flag.** The preview build is what players have, so the build cannot tell a player from a test. The address can, and a browser that is steered by a program says so.
+- **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
+- **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
 
 ## Visitors who cannot get in (#216)
 - **They go, rather than letting people sleep with somebody 5 m away.** chz160 had to go out and fight every evening, because those at the edge of the light lost interest after 25 s, looked up, and began anew. Now that is the end of their night.

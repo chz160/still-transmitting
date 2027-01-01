@@ -1,6 +1,7 @@
 import type { MarkLook } from '../data/cues.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { GOALS_MET } from '../data/story.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
@@ -77,6 +78,9 @@ const HAZARD_SAID: Record<HazardId, string> = { roots: 'Dry roots: step softly',
 const WARDEN_SAID = { 1: 'He gets up. Strike when he has missed', 2: 'He is loose. Let him run into a relay', 3: 'The lights are out. He goes by sound now', 4: 'He sits down. The way to the root is open' };
 const BARK = 'Only bark. Wait until he has missed';
 const NAMES = { rain: 'Rain', fog: 'Fog' };
+/** What the signal is there for, with what the player is here to do now. */
+const signalWords = (find: string) => SIGNAL_WORDS.replace(GOALS_MET.find, find);
+
 /** What is said when the weather is on its way: what it will do, in time to do something about it. */
 const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
 
@@ -157,6 +161,8 @@ export class Hud {
   private middle = this.q('.middle');
   private readout = this.q('.readout');
   private unsaved = this.q('.unsaved');
+  /** The words about the signal that were said last. */
+  private arrowWords: Element | null = null;
   readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
@@ -435,7 +441,8 @@ export class Hud {
     this.showPrompt(null);
   }
 
-  onEvents(events: readonly SimEvent[]): void {
+  /** `find` is what the player is here to do now, in front of what is said about the signal. */
+  onEvents(events: readonly SimEvent[], find: string = GOALS_MET.find): void {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
@@ -444,7 +451,10 @@ export class Hud {
         else this.toast(e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       }
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
-      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
+      if (e.type === 'signal' && e.first) {
+        this.toast(signalWords(find), false, SIGNAL.explained);
+        this.arrowWords = this.toasts.lastElementChild;
+      }
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
       if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
       if (e.type === 'masked') this.toast('Filter mask on: you can breathe');
@@ -550,6 +560,7 @@ export class Hud {
   /** The game stands still, whatever the reason. What is said only once waits for as long, and is not lost behind a page. */
   still(on: boolean): void {
     this.root.classList.toggle('still', on);
+    this.marks.still(on);
   }
 
   /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, and the newest always stays, unless what to do about the blind would have to go for it. */
@@ -580,9 +591,26 @@ export class Hud {
     this.marks.stale = true;
   }
 
-  /** Points at something that cannot be seen. Screen directions are right and up. `ms` if the mark is to stay for another time than it does by its look. */
-  cue(right: number, up: number, look: MarkLook = 'call', ms?: number): void {
-    this.marks.add(right, up, look, ms);
+  /** Points at something that cannot be seen. Screen directions are right and up. `ms` if the mark is to stay for another time than it does by its look, `spoken` if words that are there speak of it. */
+  cue(right: number, up: number, look: MarkLook = 'call', ms?: number, spoken?: boolean): void {
+    this.marks.add(right, up, look, ms, spoken);
+  }
+
+  /** Whether there is room for the arrow of the signal beside the words that speak of it, and beside everything else that is there. */
+  hasRoomForArrow(right: number, up: number, find: string): boolean {
+    const words = make(`<div class="toast once"></div>`);
+    words.textContent = signalWords(find);
+    this.toasts.append(words);
+    const room = this.marks.hasRoom(right, up, 'beacon');
+    words.remove();
+    return room;
+  }
+
+  /** What was heard on another map is nowhere on this one, and words about an arrow make no sense without it. */
+  leaveMap(): void {
+    this.marks.clear();
+    this.arrowWords?.remove();
+    this.arrowWords = null;
   }
 
   showStats(s: FrameStats | null, more = ''): void {

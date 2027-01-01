@@ -10,6 +10,7 @@ import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { VALE_MET } from '../../src/data/valeScene.ts';
 import { WARDEN_MET } from '../../src/data/wardenScene.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
+import { GOALS_SEEK } from '../../src/data/story.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -70,7 +71,7 @@ type Game = TestWindow['__game'] & {
   credit(): void;
   tellAfter(): void;
 };
-type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED';
+type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED' | 'tidewell' | 'AT_BEACON';
 export interface Stage {
   g: Game;
   /** A new game on open ground where nobody comes and no time passes, with the bag full of food and every place on the map known. */
@@ -151,7 +152,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { TAKE_DOWN: TAKE_DOWN.text, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { TAKE_DOWN: TAKE_DOWN.text, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -201,7 +202,9 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
+  { name: 'a line of the warning at the mast', open: (s) => s.on({ type: 'warning', x: s.g.sim.state.player.x + 20, y: s.g.sim.state.player.y - 4, line: 0 }), sees: '.cues i[data-look=voice]' },
   { name: 'the signal, and what is said about it', open: (s) => s.on({ type: 'signal', x: -300, y: 110, first: true }), sees: '.toast' },
+  { name: 'the signal, and what is said about it to whoever looks for the modulator', open: (s) => s.g.hud.onEvents([{ type: 'signal', x: -300, y: 110, first: true }], c.SEEKS), sees: '.toast.once' },
   { name: 'the signal explained, with what is said about the radio', open: (s) => (s.g.hud.toast(c.RADIO_SAID.scout, true), s.on({ type: 'signal', x: 400, y: 20, first: true })), sees: '.toast.once' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')), sees: '.wire .trace' },
   { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
@@ -307,6 +310,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'bag', open: (s) => s.bag('bag') },
   { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
   { name: 'bag, over a line about the radio that is still to be read', open: (s) => (s.g.hud.toast(c.RADIO_SAID.what, true), s.bag('bag')) },
+  { name: 'bag, while the signal is explained', open: (s) => (s.on({ type: 'signal', x: 400, y: 20, first: true }), s.bag('bag')) },
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
@@ -374,6 +378,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
+  { name: 'settings, more', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=more]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   // In a browser that cannot put a page in full screen.
   { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },
@@ -433,6 +438,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
   { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'a line of the warning, and what was decided before', open: (s) => (s.on({ type: 'decided', choice: 'transmit', by: c.LONGEST.name }), s.g.hud.toast('The light is a warning. It was always meant as one.', true, 6000)), sees: '.toast.radio' },
+  { name: 'the first time in a cave', open: (s) => s.scene('tidewell', 0, 2), sees: '.skip' },
+  { name: 'the first time at the beacon', open: (s) => s.scene('AT_BEACON', 0, 3), sees: '.skip' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
   ...[['VALE_MET', VALE_MET], ['WARDEN_MET', WARDEN_MET]].map(([of, scene]) => ({ name: `meeting ${(scene as Scene).id}`, open: new Function('s', `s.scene('${of as string}', 1, 3)`) as Screen['open'], sees: '.skip' })),
   { name: 'the choice at the root', open: (s) => s.root(true), sees: '.decide button.end' },

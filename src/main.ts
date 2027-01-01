@@ -17,6 +17,7 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
+import { AT_BEACON, beaconScene, caveScene, IN_CAVES } from './data/placeScenes.ts';
 import { GATHERING, gatheringScene } from './data/raidScene.ts';
 import { VALE_MET, valeScene } from './data/valeScene.ts';
 import { WARDEN_MET, wardenScene } from './data/wardenScene.ts';
@@ -36,10 +37,11 @@ import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
+import { maySend, Plays } from './platform/plays.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { keepReached, keepSeen, openingSeen, readReached, scenesOff } from './platform/scenes.ts';
 import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
-import { settings, tipsOff, type Quality } from './platform/settings.ts';
+import { settings, statsAsked, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { WARDEN_HEAD } from './render/warden.ts';
@@ -58,7 +60,7 @@ import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
-import { signalHour } from './sim/systems/signal.ts';
+import { findOf, signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
@@ -95,8 +97,10 @@ import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
+import { SignalWords } from './ui/signalWords.ts';
 import { Cards } from './ui/cards.ts';
 import { FirstSteps } from './ui/firstSteps.ts';
+import { PlaceScenes, sceneAtBeacon } from './ui/placeScenes.ts';
 import { RaidScene } from './ui/raidScene.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
@@ -187,6 +191,8 @@ class Game {
   /** What a new player can do next, and the cards that explain a warning. */
   readonly steps = new FirstSteps();
   readonly cards = new Cards(this.radio);
+  /** Which signals are explained. */
+  readonly signalWords = new SignalWords();
   /** The one that is open. */
   private card: CardId | null = null;
   /** How far the blind hear the player. */
@@ -216,6 +222,10 @@ class Game {
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
   readonly backup = new Backup(__BUILD__, PLACE);
+  private readonly plays = new Plays(
+    maySend({ host: location.hostname, robot: navigator.webdriver, map: MAP, scene: TRIAL !== null, asked: statsAsked() }),
+    () => settings.tells, () => ({ quality: settings.now.quality, level: this.engine.level.name }), __COMMIT__, PLACE,
+  );
   private backupPages: BackupPages;
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');
@@ -244,6 +254,7 @@ class Game {
   readonly scenes: ScenePlayer;
   /** When the one before the first raid comes. */
   readonly raidScene = new RaidScene();
+  readonly placeScenes = new PlaceScenes();
   /** The scenes of the opening go on into play, and not back to the title. */
   private leads = false;
   /** When the last picture was made. */
@@ -543,7 +554,7 @@ class Game {
     // The Kept learn where the controls are.
     this.controls.layout = { left, buttons };
     flashes.steady = lessFlash;
-    this.cards.off = this.steps.off = !tips || NO_TIPS;
+    this.cards.off = this.steps.off = this.signalWords.off = !tips || NO_TIPS;
     this.engine.settings.shake = lessShake ? 0 : 1;
     const level = levelOf(quality);
     if (level !== this.engine.settings.quality) {
@@ -554,6 +565,7 @@ class Game {
     this.pace.capped = !smooth;
     this.sound.setVolumes(volumes);
     this.settingsPage.update();
+    this.plays.obey();
     this.showStats();
   }
 
@@ -637,6 +649,7 @@ class Game {
   /** Leaves the game. What is open then decides how it goes on. */
   private leave(): void {
     this.begun = false;
+    this.plays.drop();
     this.shutBag();
     this.scenes.drop();
     this.mode = 'title';
@@ -655,6 +668,8 @@ class Game {
     if (!this.begun || this.stepping) return;
     this.unsaved = 0;
     this.saves.save(this.sim.state, last);
+    this.plays.look(this.sim.state);
+    if (last) this.plays.away();
   }
 
   private onTrouble(t: Trouble): void {
@@ -739,6 +754,13 @@ class Game {
     if (scenesOff() || this.engine.lost) return;
     const { x, y } = this.sim.state.player;
     this.interlude((e.who === 'vale' ? valeScene : wardenScene)([e.x - x, e.y - y], this.engine.cameraYaw));
+  }
+
+  /** The first time in a cave its scene comes with the first picture of it, before anybody in there has moved. On the way to the beacon the ground behind it is made. */
+  private lookAhead(): void {
+    const cave = this.placeScenes.arrives(this.sim);
+    if (cave) this.interlude(caveScene(cave, this.engine.cameraYaw));
+    else this.engine.foresee(this.placeScenes.expects(this.sim) ? sceneAtBeacon(this.sim) : null);
   }
 
   /** A scene in the middle of play, and back to where they were. */
@@ -839,6 +861,7 @@ class Game {
     this.pages.close();
     this.mode = 'playing';
     this.raidScene.begin();
+    this.placeScenes.begin();
     this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
     this.engine.quality.settle();
@@ -1237,6 +1260,7 @@ class Game {
     this.omens = new Omens();
     this.score = new Score();
     this.radio.begin();
+    this.signalWords.begin();
     this.placing.stop();
     this.falling = null;
     this.foe.left = this.shade = this.unsaved = 0;
@@ -1289,7 +1313,7 @@ class Game {
     this.gathering.update(null, 0, 0);
     this.wire.clear();
     this.loudness.clear();
-    this.hud.marks.clear();
+    this.hud.leaveMap();
   }
 
   private layout(): void {
@@ -1311,6 +1335,7 @@ class Game {
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
     const start = performance.now();
+    if (this.begun && !this.stepping) this.plays.pass(ms, this.mode === 'playing' || this.mode === 'scene', this.sim.state);
     if (this.engine.lost) {
       // One long gap, such as a visit to another app, is not waiting: the browser needs its moment after that.
       this.darkFor += Math.min(ms, 1000);
@@ -1318,6 +1343,7 @@ class Game {
     }
     // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
     const wasFalling = this.falling !== null;
+    if (this.mode === 'playing' && this.engine.stocked && !NO_SCENES) this.lookAhead();
     if (this.mode === 'playing') {
       // Opening a box pauses the game in the middle of a slow frame, and so does the end of a night: nothing may happen before the player has got up.
       // Another map waits for its picture.
@@ -1330,11 +1356,16 @@ class Game {
           this.tellRaid();
           break;
         }
+        if (!NO_SCENES && this.placeScenes.atBeacon(this.sim, input, busy, this.engine.prepared && this.engine.laidOut && !this.banner.box)) {
+          this.interlude(sceneAtBeacon(this.sim));
+          break;
+        }
         const card = this.cards.step(this.sim, input, busy, this.hud.speaks, this.waits);
         if (card) {
           this.explain(card);
           break;
         }
+        if (!NO_SCENES) this.placeScenes.before(this.sim);
         this.stepping = true;
         this.sim.step(input);
         this.stepping = false;
@@ -1347,9 +1378,18 @@ class Game {
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
+        // What the scene shows is made in the same dark as the cave, so that it can begin there.
+        const cave = NO_SCENES ? null : this.placeScenes.after(this.sim, this.sim.events);
+        if (cave) this.engine.foresee(caveScene(cave, this.engine.cameraYaw), true);
         // A low need may wait for its card, and its sound with it.
-        const told = this.cards.tell(this.sim, this.waits);
-        this.hud.onEvents(told);
+        // One thing to read at a time goes for the words about the signal as well. The first ones ask for no more than that, for nobody should have to wait for them.
+        const find = findOf(this.sim);
+        const told = this.signalWords.tell(this.sim, this.cards.tell(this.sim, this.waits), (e, again) => {
+          if (this.hud.instructs || (again && !this.cards.mayTalk(this.sim, this.waits))) return false;
+          const { right, up } = this.engine.bearing(e.x, e.y);
+          return this.hud.hasRoomForArrow(right, up, find);
+        });
+        this.hud.onEvents(told, find);
         if (this.hud.explains) this.cards.spoke();
         this.banner.onEvents(this.sim.events);
         this.react(told);
@@ -1544,7 +1584,7 @@ class Game {
     // Without effects there is no hum to wait for.
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
     if (playing || setting || this.inMenu) this.score.step(this.scape.mood, this.scape.stage, dt, this.players, hums, !playing);
-    if (playing && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.look(this.sim));
+    if (playing && !this.hud.explains && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.look(this.sim));
     if (this.mode === 'scene') return this.sound.step(this.scenes.levels, this.scenes.running ? 1 : 0, dt);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
@@ -1594,6 +1634,7 @@ class Game {
 
   private measure(ms: number, work: number): void {
     if (this.mode !== 'playing') return;
+    this.plays.drew(ms, this.engine.level.name);
     if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work, this.pace.step)) this.engine.applyQuality();
     this.times.push(ms);
     this.workSum += work;
@@ -1912,7 +1953,7 @@ class Game {
         // Not through `playAt` either: it comes from far off, and is as loud wherever it leads.
         case 'signal': {
           const b = this.engine.bearing(e.x, e.y);
-          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined);
+          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined, e.first);
           this.sound.play('signal', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
           break;
         }
@@ -2003,7 +2044,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   if (!TRIAL) void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED, ...IN_CAVES, AT_BEACON, caveScene, beaconScene }, __audio: new Lab(), __settings: settings });
 }
 
 /**
