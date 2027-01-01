@@ -1,12 +1,15 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { ROUND, SAID } from '../../src/data/puzzles.ts';
+import type { CaveId } from '../../src/data/places.ts';
 import { TERMINALS } from '../../src/data/terminals.ts';
 import { rightCount } from '../../src/sim/systems/puzzles.ts';
+import { rhythmOf } from '../../src/sim/systems/supper.ts';
+import type { Sim } from '../../src/sim/sim.ts';
 import { ASLEEP } from '../../src/ui/pages.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { toMouth } from '../helpers/underground.ts';
+import { goInto, toMouth } from '../helpers/underground.ts';
 
-/** The first puzzle from the panels to the machete, with a thumb on the glass: what the button says, what the pages do, and what is still there after a reload. How they look is in screens.spec.ts and small.spec.ts. */
+/** The puzzles from the first look to what they guard, with a thumb on the glass: what the button says, what the pages do, and what is still there after a reload. How they look is in screens.spec.ts and small.spec.ts. */
 
 declare const window: Window & TestWindow;
 test.use(ON_ISLAND);
@@ -51,7 +54,8 @@ async function tapOn(page: Page, name: string): Promise<void> {
   await awake(page);
   await page.locator(`.station [data-act="${name}"]`).tap();
 }
-const stepsOf = (page: Page) => page.evaluate(() => Object.keys(window.__game.sim.state.puzzles.tidewell?.steps ?? {}));
+const stepsOf = (page: Page, cave: CaveId = 'tidewell') => page.evaluate((cave) => Object.keys(window.__game.sim.state.puzzles[cave]?.steps ?? {}), cave);
+const heard = (page: Page) => page.evaluate(() => (window.__game as unknown as { sound: { log: string[] } }).sound.log);
 const seed = (page: Page) => page.evaluate(() => window.__game.sim.state.seed);
 
 async function begin(page: Page): Promise<void> {
@@ -59,16 +63,27 @@ async function begin(page: Page): Promise<void> {
   await holdFrames(page);
   await toMouth(page, 'tidewell', []);
 }
-async function goIn(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function goIn(page: Page, cave: CaveId = 'tidewell'): Promise<void> {
+  await page.evaluate((cave) => {
     const { sim } = window.__game;
-    const { mouth } = sim.area.places.find((p) => p.id === 'tidewell')!;
+    const { mouth } = sim.area.places.find((p) => p.id === cave)!;
     Object.assign(sim.state.player, { x: mouth!.x, y: mouth!.y + 1, prevX: mouth!.x, prevY: mouth!.y + 1, aim: null });
     window.__frames(4);
-  });
+  }, cave);
   await expect(action(page)).toHaveAttribute('aria-label', 'Go in');
   await press(page);
-  expect(await page.evaluate(() => window.__game.sim.state.player.area)).toBe('tidewell');
+  expect(await page.evaluate(() => window.__game.sim.state.player.area)).toBe(cave);
+}
+
+async function goOut(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { spawn } = sim.area;
+    Object.assign(sim.state.player, { x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y, aim: null });
+    window.__frames(4);
+  });
+  await expect(action(page)).toHaveAttribute('aria-label', 'Go out');
+  await press(page);
 }
 
 test('from the first look to the machete, with one thumb', async ({ page }) => {
@@ -88,14 +103,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   expect(await stepsOf(page)).toEqual([]);
 
   // One thumb stays down for all three, and the button fills up with each.
-  await page.evaluate(() => {
-    const { sim } = window.__game;
-    const { spawn } = sim.area;
-    Object.assign(sim.state.player, { x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y, aim: null });
-    window.__frames(4);
-  });
-  await expect(action(page)).toHaveAttribute('aria-label', 'Go out');
-  await press(page);
+  await goOut(page);
   await beside(page, 'tidePanel2', 'Wipe');
   await thumb(page, true);
   await frames(page, 30);
@@ -111,7 +119,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await press(page, 20);
   expect(await stepsOf(page)).toContain('tideLever');
   // The beacon has less for a while: heard in the radio, and seen at the edge for as long.
-  expect(await page.evaluate(() => (window.__game as unknown as { sound: { log: string[] } }).sound.log)).toContain('thin');
+  expect(await heard(page)).toContain('thin');
   await expect(page.locator('.cues i[data-look=thin]')).toHaveCount(1);
   // Nothing to press while the lamps come on, so that nobody walks out by mistake.
   await expect(action(page)).toHaveAttribute('aria-label', 'Nothing nearby');
@@ -204,4 +212,157 @@ test('the way back of the phone leaves the screen, and a reload in the middle lo
   // And can be read again from there.
   await tapOn(page, 'again');
   await expect(page.locator('.station.read')).toContainText(TERMINALS.agnesKeys.text[1]!);
+});
+
+const parts = (page: Page) => page.evaluate(() => window.__game.sim.state.parts);
+const put = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
+  Object.assign(window.__game.sim.state.player, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, aim: null });
+  window.__frames(4);
+}, [x, y] as const);
+const rhythm = async (page: Page) => rhythmOf({ state: { seed: await seed(page) } } as Sim);
+async function ringBell(page: Page, all: readonly boolean[]): Promise<void> {
+  await awake(page);
+  for (const long of all) await page.locator(long ? '.knobs .dah' : '.knobs .dit').tap();
+}
+
+test('from the doorway and back to it, with one thumb', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await goInto(page, 'rootcellar', false, ['machete', 'lantern']);
+
+  // He stands in the way, and the stick does not get past him.
+  const door = (await page.evaluate(() => window.__game.sim.area.cave!.keeper))!;
+  const north = async (n: number) => {
+    await page.keyboard.down('w');
+    await page.keyboard.down('d');
+    await frames(page, n);
+    await page.keyboard.up('w');
+    await page.keyboard.up('d');
+  };
+  await put(page, door.x, door.y + 2);
+  await north(90);
+  expect(await page.evaluate(() => window.__game.sim.state.player.y)).toBeGreaterThan(door.y);
+
+  await beside(page, 'rootTable', 'Look');
+  await press(page);
+  await expect(toast(page)).toHaveText(SAID.bell);
+  await beside(page, 'rootBox', 'Throw');
+  await press(page, 25);
+  await expect(toast(page)).toHaveText(SAID.burnt);
+  expect(await heard(page)).toContain('burns');
+  // The thumb is let go of for a moment after that.
+  await frames(page, 40);
+  await beside(page, 'rootBox', 'Look');
+  await press(page);
+  await expect(page.locator('.station.lid svg')).toBeVisible();
+  await tapOn(page, 'back');
+  await frames(page, 3);
+
+  await beside(page, 'rootHook', 'Take');
+  await press(page);
+  expect(await parts(page)).toEqual({ handle: 'held' });
+  await goOut(page);
+  await beside(page, 'towerWinch', 'Wind');
+  await thumb(page, true);
+  await frames(page, 60);
+  await expect(action(page)).toHaveClass(/\bworks\b/);
+  await frames(page, 75);
+  await thumb(page, false);
+  expect(await parts(page)).toEqual({ handle: 'held', breaker: 'held' });
+  await frames(page, 40);
+  await goIn(page, 'rootcellar');
+  await beside(page, 'rootBox', 'Fit');
+  await press(page, 20);
+  expect((await parts(page)).breaker).toBe('fitted');
+  await frames(page, 40);
+  await beside(page, 'rootBox', 'Throw');
+  await press(page, 20);
+  expect(await stepsOf(page, 'rootcellar')).toContain('rootLever');
+  await expect(page.locator('.cues i[data-look=thin]')).toHaveCount(1);
+
+  // What he does with his hands is heard only by somebody who has him in the picture, or it would need a mark at the edge, as for a danger.
+  const taps = async () => (await heard(page)).filter((s) => s === 'tapLong' || s === 'tapShort').length;
+  const chair = (await page.evaluate(() => window.__game.sim.area.stations.find((s) => s.id === 'rootSeat')))!;
+  await put(page, chair.x, chair.y + 1.2);
+  const before = await taps();
+  await frames(page, 160);
+  expect(await taps()).toBe(before);
+  await put(page, door.x, door.y + 4);
+  await frames(page, 160);
+  expect(await taps()).toBeGreaterThanOrEqual(before + 4);
+  expect(await page.evaluate(() => window.__game.sim.state.puzzles.rootcellar!.noted & 15)).toBe(15);
+
+  await beside(page, 'rootTable', 'Ring');
+  await press(page);
+  await expect(page.locator('.station.bell')).toBeVisible();
+  const right = await rhythm(page);
+  await ringBell(page, right.map((long) => !long));
+  await expect(page.locator('.station .wrong')).toContainText(SAID.nobody);
+  expect(await stepsOf(page, 'rootcellar')).not.toContain('rootBell');
+  // The page closes by itself.
+  await ringBell(page, right);
+  await expect(page.locator('.station')).toHaveCount(0);
+  expect(await stepsOf(page, 'rootcellar')).toContain('rootBell');
+  await frames(page, 3);
+  await expect(action(page)).toHaveAttribute('aria-label', 'Nothing nearby');
+
+  const him = () => page.evaluate(() => window.__game.sim.state.kept.find((k) => k.type === 'steward')!.mode);
+  await expect.poll(async () => {
+    await frames(page, 150);
+    return him();
+  }, { timeout: 30_000, intervals: [100] }).toBe('sits');
+  await beside(page, 'rootSeat', 'Sit');
+  await press(page, 20);
+  await frames(page, 90);
+  expect(await page.evaluate(() => window.__game.sim.state.player.act)).toMatchObject({ station: 'rootSeat', done: true });
+  // Whoever walks on gets up, and there is nobody in the doorway.
+  await north(10);
+  expect(await page.evaluate(() => window.__game.sim.state.player.act)).toBeNull();
+  await put(page, door.x, door.y + 2);
+  await north(45);
+  expect(await page.evaluate(() => window.__game.sim.state.player.y)).toBeLessThan(door.y);
+});
+
+test('somebody who closes the game at the table finds them there again, and the bell is for the next day', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await goInto(page, 'rootcellar', false, ['machete', 'lantern']);
+  await page.evaluate(() => {
+    const { state } = window.__game.sim;
+    const t = state.tick;
+    state.puzzles.rootcellar = { steps: { rootBurnt: t, rootHandle: t, rootWind: t, rootFit: t, rootLever: t - 900 }, seen: ['rootTable'], idle: 0, day: 0, noted: 63, open: false, by: null };
+    state.parts = { handle: 'held', breaker: 'fitted' };
+    window.__frames(2);
+  });
+  await beside(page, 'rootTable', 'Ring');
+  await press(page);
+  await ringBell(page, await rhythm(page));
+  await expect(page.locator('.station')).toHaveCount(0);
+  await frames(page, 300);
+
+  const now = () => page.evaluate(() => ({ supper: window.__game.sim.state.supper, mode: window.__game.sim.state.kept.find((k) => k.type === 'steward')!.mode, tick: window.__game.sim.state.tick }));
+  await page.evaluate(() => void window.dispatchEvent(new Event('pagehide')));
+  const was = await now();
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+  await frames(page, 4);
+  const then = await now();
+  expect(then.supper).toEqual(was.supper);
+  expect(then.tick).toBeLessThan(then.supper!.until);
+  expect(then.mode).toBe(was.mode);
+
+  await page.evaluate(() => {
+    const { state } = window.__game.sim;
+    state.supper!.until = state.tick;
+    window.__frames(4);
+  });
+  await beside(page, 'rootTable', 'Look');
+  await press(page);
+  await expect(toast(page)).toHaveText(SAID.rung);
+  await page.evaluate(() => void (window.__game.sim.state.tick += 480 * 30));
+  await beside(page, 'rootTable', 'Ring');
+  await press(page);
+  // One press, and no page.
+  await expect(page.locator('.station')).toHaveCount(0);
+  expect((await now()).supper!.day).toBe(was.supper!.day + 1);
 });

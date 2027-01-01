@@ -3,9 +3,11 @@ import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { gearWrong } from '../../src/bot/keygear.ts';
 import { play } from '../../src/bot/play.ts';
-import { STEP_IDS, type StepId } from '../../src/data/puzzles.ts';
+import { STEP_IDS, STEPS, type StepId } from '../../src/data/puzzles.ts';
+import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { rightCount } from '../../src/sim/systems/puzzles.ts';
+import { rhythmOf, strokesSeen } from '../../src/sim/systems/supper.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { before, outing } from '../helpers/caver.ts';
@@ -37,17 +39,19 @@ describe('the bot solves the first puzzle', () => {
     expect(answers.size).toBeGreaterThan(5);
   }, 120_000);
 
+  /** What is taken again by whoever comes next, because the last one had it on their ring. */
+  const AGAIN: Partial<Record<StepId, StepId[]>> = { rootHandle: ['rootHandle'], rootWind: ['rootHandle', 'rootWind'] };
   // Whoever holds the phone keeps what they know, and what was done stays done.
-  it.each<StepId>(['tideWipe2', 'tideLever', 'tideAsk'])('also if somebody dies for good right after the step %s', (step) => {
+  it.each<StepId>(['tideWipe2', 'tideLever', 'tideAsk', 'rootBurnt', 'rootHandle', 'rootWind', 'rootLever'])('also if somebody dies for good right after the step %s', (step) => {
     let killed = false;
     let first: number | null = null;
     const solved: { step: StepId; nth: number }[] = [];
     const r = play({
-      seed: 4, days: 11, ears: ears(),
+      seed: 4, days: step.startsWith('root') ? 16 : 11, ears: ears(),
       each: ({ state, events }) => {
         const { player: p, tick } = state;
         for (const e of events) if (e.type === 'solved') solved.push({ step: e.step, nth: p.nth });
-        if (!killed && state.puzzles.tidewell?.steps[step] !== undefined) first ??= tick;
+        if (!killed && state.puzzles[STEPS[step].puzzle]?.steps[step] !== undefined) first ??= tick;
         // Not in the seconds after a save that is being compared with this game.
         if (killed || first === null || p.defeated || p.waking || (tick / TICK_RATE) % 150 < 12) return;
         killed = true;
@@ -60,11 +64,45 @@ describe('the bot solves the first puzzle', () => {
     expect(r.broken).toBeNull();
     expect(killed).toBe(true);
     expect(r.survivors).toBe(2);
-    expect(r.gear).toEqual(expect.arrayContaining(['machete', 'lantern']));
-    // Nothing had to be done twice.
-    expect(solved.map((s) => s.step).sort()).toEqual([...STEP_IDS].sort());
+    expect(r.gear).toEqual(expect.arrayContaining(['machete', 'lantern', 'steelPick']));
+    // Nothing else had to be done twice.
+    expect(solved.map((s) => s.step).sort()).toEqual([...STEP_IDS, ...(AGAIN[step] ?? [])].sort());
     expect(new Set(solved.map((s) => s.nth)).size).toBe(2);
   }, 240_000);
+});
+
+describe('the bot solves the second puzzle', () => {
+  it('back through all its layers, and tells nobody anything that it has not seen', { timeout: 120_000 }, () => {
+    const answers = new Set<string>();
+    for (let seed = 31; seed < 41; seed++) {
+      const sim = before('rootcellar', seed);
+      // So that none of them turns back half way because of the cold. It would go on the next day, as it does in whole games.
+      sim.state.weather = { now: 'clear', since: 0, until: sim.state.tick + TIME.day * TICK_RATE, next: 'clear', turn: 0 };
+      sim.state.tick -= 30 * TICK_RATE;
+      const all: SimEvent[] = [];
+      const { step } = sim;
+      const pressed: string[] = [];
+      sim.step = (input) => {
+        for (const c of input.commands) {
+          if (c.type !== 'ring') continue;
+          expect(strokesSeen(sim), `seed ${seed}`).toEqual(c.rhythm);
+          pressed.push(c.rhythm.join());
+        }
+        step.call(sim, input);
+        all.push(...sim.events);
+      };
+      const o = outing(sim, 'rootcellar', { seed, ears: ears(), past: ['tower'] });
+      expect(o, `seed ${seed}: ${JSON.stringify(o)}`).toMatchObject({ back: true, taken: false, wrong: null });
+      expect(o.gear).toContain('steelPick');
+      expect(pressed, `seed ${seed}`).toEqual([rhythmOf(sim).join()]);
+      answers.add(pressed[0]!);
+      // It did not know beforehand what the lever would do.
+      expect(all.flatMap((e) => (e.type === 'lever' ? [e.burns ? 'burns' : e.holds] : [])), `seed ${seed}`).toEqual(['burns', true]);
+      // It has harmed nobody at the table, and did not have to go for him.
+      expect(all.filter((e) => e.type === 'through')).toEqual([]);
+    }
+    expect(answers.size).toBeGreaterThan(5);
+  });
 });
 
 describe('the check of what it takes to finish', () => {
@@ -91,5 +129,29 @@ describe('the check of what it takes to finish', () => {
     expect(without('tidewell', 'tideBox')).toMatch(/tideLever/);
     sim.state.puzzles.tidewell.open = true;
     expect(without('tidewell', 'tideBox')).toBeNull();
+  });
+  it('knows the way back through the parts as well', () => {
+    const sim = before('tidewell', 5);
+    expect(gearWrong(sim)).toBeNull();
+    const without = (area: 'island' | 'rootcellar', id: string): string | null => {
+      const { stations } = getArea(area);
+      const i = stations.findIndex((s) => s.id === id);
+      const [gone] = stations.splice(i, 1);
+      try {
+        return gearWrong(sim);
+      } finally {
+        stations.splice(i, 0, gone!);
+      }
+    };
+    expect(without('island', 'towerWinch')).toMatch(/rootWind/);
+    expect(without('rootcellar', 'rootHook')).toMatch(/rootHandle/);
+    expect(without('rootcellar', 'rootBox')).toMatch(/rootBurnt|rootFit|rootLever/);
+    expect(without('rootcellar', 'rootTable')).toMatch(/rootBell/);
+    expect(without('rootcellar', 'rootDesk')).toBeNull();
+    // Once it is fitted nobody needs what it took to get it.
+    Object.assign(sim.state.puzzles, { rootcellar: { steps: { rootBurnt: 1, rootHandle: 1, rootWind: 1, rootFit: 1 }, seen: [], idle: 0, day: 0, noted: 0, open: false, by: null } });
+    sim.state.parts = { handle: 'held', breaker: 'fitted' };
+    expect(without('island', 'towerWinch')).toBeNull();
+    expect(without('rootcellar', 'rootBox')).toMatch(/rootLever/);
   });
 });
