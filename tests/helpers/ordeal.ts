@@ -6,6 +6,7 @@ import { ITEM_IDS, ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
+import { GATES, STATION, STATIONS, STATION_IDS, STEP_IDS, STEPS } from '../../src/data/puzzles.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -15,6 +16,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
+import { canDo, gateOpen, isDone, rightCount } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
@@ -44,6 +46,8 @@ const JUNK = ITEM_IDS.filter((id) => !ITEMS[id].required && id !== 'satchel');
 
 export function ordeal(seed: number, turns: number, { log, from }: { log?: ((line: string) => void) | undefined; from?: Sim } = {}): Ordeal {
   const rng = Rng.seeded(seed ^ 0x51ab);
+  // With dice of its own, so that the games which once found something still go as they did.
+  const mood = Rng.seeded(seed ^ 0x205);
   // Or in a game that is there already, on the island, in which nobody is about either from now on.
   let sim = from ?? newGame({ seed, area: 'island', peaceful: true });
   Object.assign(sim.state, { animals: [], visits: null });
@@ -128,6 +132,45 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     standAt(sim, at.x, at.y, work);
   };
 
+  /** The next thing that there is to do at a puzzle, with the button and what the page sends. False if they cannot get there now. */
+  const solveOn = (id: CaveId): boolean => {
+    const step = mood.pick(STEP_IDS.filter((s) => STEPS[s].puzzle === id && canDo(sim, s)));
+    if (STEPS[step].by) {
+      // Nobody waits for the morning here.
+      sim.state.tick += 240 * TICK_RATE;
+      run(sim, 0.1);
+      note('puzzle', step);
+      return true;
+    }
+    // A question is read where its answer is given.
+    const station = STATION_IDS.find((s) => STATIONS[s].step === step) ?? STATION_IDS.find((s) => STATIONS[s].step && STEPS[STATIONS[s].step].needs.includes(step))!;
+    if (STATIONS[station].outside ? !goOut() : !goIn(id)) return false;
+    const it = sim.area.stations.find((s) => s.id === station)!;
+    const reach = around();
+    const { w } = sim.area;
+    const places = [...reach.keys()].filter((t) => reach[t] && !sim.base.blocks(sim.area, t, 'player')).map((t) => ({ x: (t % w) + 0.5, y: Math.floor(t / w) + 0.5 })).filter((o) => Math.hypot(o.x - it.x, o.y - it.y) < STATION.reach);
+    // Behind the door of the cell. Whether anybody can get there at all is for the check.
+    if (!places.length) return false;
+    for (const o of places) {
+      // The thumb comes up first, and whatever else there is to do there is done on the way.
+      for (let i = 0; i < 4; i++) {
+        standAt(sim, o.x, o.y, Math.atan2(it.y - o.y, it.x - o.x));
+        run(sim, 0.2);
+        const t = pickTarget(sim);
+        if (t?.verb === 'station' && t.station === station) break;
+        until(sim, 2, () => false, tapping);
+        if (sim.area.stations.every((s) => s.id !== station)) return false;
+      }
+      const t = pickTarget(sim);
+      if (t?.verb !== 'station' || t.station !== station) continue;
+      until(sim, STATIONS[station].seconds + 2, () => isDone(sim, step), () => ({ action: true }));
+      if (!isDone(sim, step)) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }] });
+      if (!isDone(sim, step)) fail(`${step} cannot be done at ${station}`);
+      note('puzzle', step);
+      return true;
+    }
+    return fail(`nobody can lay a hand on ${station}: the button says ${JSON.stringify(pickTarget(sim)?.verb)}`);
+  };
   /** Goes for one of the things that it takes, wherever that is, with the button or from the page of the box. */
   const gather = (what?: ItemId) => {
     const missing = KEY_GEAR.filter((item) => !bag().has(item));
@@ -135,6 +178,14 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     const item = what ?? rng.pick(missing);
     const [w] = whereabouts(sim, item);
     if (!w) return fail(`the game does not know where the ${item} is`);
+    // What a puzzle keeps has to be got at first, wherever it was left off. Some have had enough in the middle of it, and whatever happens next happens then.
+    const { cave } = getArea(w.area);
+    if (cave && w.in === 'source' && GATES[cave.id]?.gear === item) {
+      for (let i = 0; !gateOpen(sim, cave.id); i++) {
+        if (i > STEP_IDS.length) fail(`the puzzle of the ${cave.id} does not come to an end`);
+        if (!solveOn(cave.id) || mood.chance(0.1)) return;
+      }
+    }
     if (getArea(w.area).cave ? !goIn(w.area as CaveId) : !goOut()) return;
     if (!getArea(w.area).cave && !p().area.includes(w.area)) return;
     const [now] = whereabouts(sim, item);

@@ -677,61 +677,7 @@
    "y": "number"
   },
   "puzzles": {
-   "choir?": {
-    "by": {
-     "or": [
-      "null",
-      "string"
-     ]
-    },
-    "day": "number",
-    "idle": "number",
-    "lamps": "number",
-    "open": "boolean",
-    "seen": [
-     "#21"
-    ],
-    "steps": {
-     "#46?": "number"
-    }
-   },
-   "rootcellar?": {
-    "by": {
-     "or": [
-      "null",
-      "string"
-     ]
-    },
-    "day": "number",
-    "idle": "number",
-    "lamps": "number",
-    "open": "boolean",
-    "seen": [
-     "#21"
-    ],
-    "steps": {
-     "#46?": "number"
-    }
-   },
-   "sump?": {
-    "by": {
-     "or": [
-      "null",
-      "string"
-     ]
-    },
-    "day": "number",
-    "idle": "number",
-    "lamps": "number",
-    "open": "boolean",
-    "seen": [
-     "#21"
-    ],
-    "steps": {
-     "#46?": "number"
-    }
-   },
-   "tidewell?": {
+   "#24?": {
     "by": {
      "or": [
       "null",

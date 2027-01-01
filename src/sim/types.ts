@@ -680,7 +680,7 @@ export interface GameState {
   woken: number;
   finale: Finale;
   /** Those that somebody has begun. */
-  puzzles: Partial<Record<CaveId, PuzzleState>>;
+  puzzles: Partial<Record<AreaId, PuzzleState>>;
   /** What is on the ring, or fitted where it was wanted. What is in neither is where it belongs. */
   parts: Partial<Record<PartId, 'held' | 'fitted'>>;
   /** The beacon's note is thin from one tick until another, or null. `gone`: it is not there at all. */

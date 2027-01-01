@@ -34,7 +34,7 @@ export const MARKS = {
   beast: { ms: 1000, size: 22 },
   /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: a point with waves around it. */
   beacon: { ms: 3000, size: 38 },
-  /** The beacon again, while somebody takes power from it: the same point with waves that break up. */
+  /** The beacon again, while somebody takes power from it: only the waves, thin and broken. Nobody is to follow that, so there is no arrow. */
   thin: { ms: 3000, size: 38 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
@@ -143,7 +143,7 @@ export const SOUND_CUES = {
   defeat: { told: 'the fall and a page' },
   signal: { mark: 'beacon', far: true },
   /** Its note while somebody takes power from it. */
-  thin: { told: 'the mark of the beacon with broken waves, for as long as it lasts, and the Kept lift their heads' },
+  thin: { told: 'the two waves of the mark of the beacon, thin and broken, for as long as it lasts, and the Kept lift their heads' },
   /* The stations of the puzzles. All of them are right where the player has a hand on them, so none has a mark, which would say that somebody is there. */
   /** The big lever stays up, or falls back on its stop. */
   clack: { told: 'the lever that stays up, and the lamps that come on' },

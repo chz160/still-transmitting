@@ -54,7 +54,7 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 
 **The Kept and the stations.** With one of the Kept within 8 m and after the player, a station is not offered, as with building. Pages stop the world, as all pages do. The one exception is the desk in the Choir, and there it is the point.
 
-**The thin note.** All Kept lift their heads for 2 s, which is a warning and not an attack. Then they move 1.15 times as fast, *but never faster than 5.4 m/s*, so that a run (5.6) still gets away while breath lasts. Wind-ups, damage and the engineer stay as they are. When the note is *gone* they also search twice as long. It never starts a raid, and does not add to one that is under way. It is seen as the signal's mark with its three arcs broken and thin, for as long as it lasts, and heard as the beacon's note sagging.
+**The thin note.** All Kept lift their heads for 2 s, which is a warning and not an attack. Then they move 1.15 times as fast, *but never faster than 5.4 m/s*, so that a run (5.6) still gets away while breath lasts. Wind-ups, damage and the engineer stay as they are. When the note is *gone* they also search twice as long. It never starts a raid, and does not add to one that is under way. It is seen as the signal's mark with nothing left of it but its two waves, thin and broken and without the arrow, for as long as it lasts, and heard as the beacon's note sagging.
 
 **The cable.** Every cave has a thick yellow cable on the floor between its stations, with a dark stripe along it, so that it is a line also for somebody who does not see yellow. The Tidewell teaches that following it leads somewhere. After that it needs no words.
 
@@ -156,7 +156,7 @@ New in it: that the Kept still come when they are called by something they know,
 | 2 | the water out | Pump house: a desk with two pumps, dead. The cable goes back west | "Look" | | The pump log: "I have stopped the pumps and opened the sluice" | Do it backwards |
 | 3 | power for the pumps | Workshop: a board with five levers. Each has a picture and a bar as long as what it takes. A red line at 9 | Move the levers | | Lamps 1, heater 2, pump 3, pump 3, and one that is up already and takes 5 | It is a sum |
 | 4 | both pumps | Over 9 all of it drops out with a clack. One pump alone lowers the water by a hand, and no more | Try | | The desk now has light and shows the water: as much runs in as one pump takes out | Both, and there is no room for both |
-| 5 | room for both | The lever with 5 has wire around it, and its picture is a mast with three arcs: **the mark of the signal** | Unwind the wire, held 2 s, and pull it down | | They have followed that mark since the first day | **It was the beacon that took the power. And I am switching it down myself** |
+| 5 | room for both | The lever with 5 has wire around it, and its picture is a mast with two waves: **those of the signal's mark** | Unwind the wire, held 2 s, and pull it down | | They have followed that mark since the first day | **It was the beacon that took the power. And I am switching it down myself** |
 | 6 | the light | Long thin note, 240 s. The water sinks. Out of it come a head, and shoulders | Wait, or go and look | 5, both pumps | | **The moment.** She has been standing there all the time. The light is the lichen in her hair |
 | 7 | the rest of the water out | It stops half way. The desk shows water still running in, and a page of Renn's: he threw the wheel in after it | Read | 5 | "I have thrown the wheel in after it" | The sluice, and its wheel |
 | 8 | the wheel | It lies on the ledge of the pit, an arm's length from her. She does not move | "Take" | 6 | It glints beside her | Nobody has to fight. They only have to dare |
@@ -324,7 +324,7 @@ Wiping, winding, fitting and unwinding are done with the context button, held, w
 | The lever that drops back, the bang | It moves; smoke. No flash with "less flashing", no jolt with "less shaking" |
 | Hugh's spoon | A high or a low swing, a wide or a narrow ring |
 | The bell, the supper | Rings from the bell; the Kept come |
-| The thin note | The signal's mark with broken arcs, for as long as it lasts |
+| The thin note | The two waves of the signal's mark, thin and broken, without the arrow, for as long as it lasts |
 | The ticking lever | It trembles, and a bar beside it runs out |
 | The silence | The mast goes dark from the top. The mark is an empty circle |
 | The song | The two lines. It can be played without any sound |
