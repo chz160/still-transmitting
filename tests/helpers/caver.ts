@@ -5,7 +5,7 @@ import type { Layer } from '../../src/bot/mind.ts';
 import type { StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { ItemId } from '../../src/data/items.ts';
-import type { CaveId } from '../../src/data/places.ts';
+import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -39,6 +39,9 @@ export function before(id: CaveId, seed: number): Sim {
   return sim;
 }
 
+/** Ticks in which it may do something else before it counts as done. */
+const PONDERS = 5;
+
 export interface Outing {
   /** What it got to: the gear in the bag, what it looked at, and the rooms that it was in. */
   gear: ItemId[];
@@ -54,8 +57,8 @@ export interface Outing {
   wrong: string | null;
 }
 
-/** Lets the bot go into one cave and out again, with nothing but its inputs. */
-export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, log = undefined as ((line: string) => void) | undefined } = {}): Outing {
+/** Lets the bot go into one cave and out again, with nothing but its inputs. `past`: what it has come past on the days before, so that it knows where that is. */
+export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, past = [] as readonly PlaceId[], log = undefined as ((line: string) => void) | undefined } = {}): Outing {
   const bot = new Bot({ seed, style, ears, ...(log && { log }) });
   // It is on its way already, and does not begin a camp first.
   const { step } = GOALS.find((g) => g.name === id)!;
@@ -63,16 +66,24 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as St
   const at = (name: string) => layers.findIndex((l) => l.name === name);
   layers.splice(at('bag'), 0, ...layers.splice(at('puzzles'), 1), { name: 'goals', think: step });
   const p = sim.state.player;
+  const { x, y } = p;
+  for (const place of past) {
+    const at = sim.area.places.find((o) => o.id === place)!;
+    Object.assign(p, { x: at.x - 3, y: at.y + 3 });
+    bot.think(sim);
+  }
+  Object.assign(p, { x, y });
   const from = sim.seconds;
   let [was, wrong, least] = [false, null as string | null, p.hp];
-  let back = false;
+  let [back, idle] = [false, 0];
   while (sim.seconds - from < limit && !back && !p.defeated && !wrong) {
     sim.step(bot.think(sim));
     least = Math.min(least, p.hp);
     if (sim.state.tick % 15 === 0) wrong = wrongWith(sim);
     if (p.area === id) was = true;
-    // What is left to do at the mouth belongs to it.
-    else back = was && bot.doing.layer !== 'puzzles' && bot.doing.layer !== 'escape';
+    // What is left to do outside belongs to it. It may think about the way there for a moment.
+    else idle = was && bot.doing.layer !== 'puzzles' && bot.doing.layer !== 'escape' ? idle + 1 : 0;
+    back = idle > PONDERS;
   }
   const rooms = sim.state.caves[id]?.rooms ?? 0;
   return { gear: p.pack.map((o) => o.item), clues: sim.state.known.clues.length, rooms: rooms.toString(2).split('1').length - 1, seconds: Math.round(sim.seconds - from), back, taken: p.defeated, hp: Math.round(least), wrong };

@@ -4,10 +4,11 @@ import { GATES, HINT_AFTER, PART_IDS, PARTS, PUZZLE_LINES, ROUND, STATION, STATI
 import { LIGHTS } from '../../src/data/light.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { PLACE, PLAYER } from '../../src/data/tuning.ts';
+import { packSize } from '../../src/sim/pack.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { shownRooms } from '../../src/sim/systems/caves.ts';
-import { pickTarget } from '../../src/sim/systems/context.ts';
+import { leftLying, pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { caveLamps, inSight } from '../../src/sim/systems/light.ts';
 import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
@@ -365,6 +366,21 @@ describe('the note of the beacon, when somebody takes power from it', () => {
   });
 });
 
+describe('a closed cage', () => {
+  it('has nothing in it that a full bag would be marked for, and an open one has', () => {
+    const sim = atMouth();
+    const [dx, dy] = ([[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const).find(([x, y]) => !solidGround(cave, Math.floor(machete.x + x), Math.floor(machete.y + y)))!;
+    goThrough(sim, 'tidewell');
+    sim.state.player.pack = Array.from({ length: packSize(sim.state.player) }, () => ({ item: 'stoneAxe' as const, n: 1 }));
+    standAt(sim, machete.x + dx, machete.y + dy);
+    wait(sim, 0.1);
+    expect(leftLying(sim)).toEqual([]);
+    solve(sim);
+    standAt(sim, machete.x + dx, machete.y + dy);
+    expect(leftLying(sim).map((d) => d.item)).toEqual(['machete']);
+  });
+});
+
 describe('a station', () => {
   it('lets go of a thumb that goes on tapping after the lever, and not out of the cave with it', () => {
     const sim = atMouth();
@@ -417,6 +433,11 @@ describe('a station', () => {
     k.mode = 'circle';
     expect(openStations(sim)).toEqual([]);
     k.y = p.y + STATION.foes + 1;
+    expect(openStations(sim)).toHaveLength(4);
+    // One on another map is not close by, whatever the numbers of its place say.
+    k.y = p.y + 5;
+    expect(openStations(sim)).toEqual([]);
+    k.area = 'tidewell';
     expect(openStations(sim)).toHaveLength(4);
   });
 

@@ -18,7 +18,8 @@ import { makeRoom, roomForKey } from '../work.ts';
 import { fitForHim } from './ending.ts';
 import type { Fight } from './fight.ts';
 import { treat } from './needs.ts';
-import { buttonIn, Puzzles, type Go } from './puzzles.ts';
+import { buttonIn, Puzzles } from './puzzles.ts';
+import type { Go } from './solver.ts';
 
 /**
  * Under the ground. Out of a cell: breaks the door, looks for the pack, and leaves by the light of day, softly and with a berth around every guard that it has seen or heard.
@@ -47,7 +48,7 @@ export class Escape implements Layer {
     const { cave, spawn } = memory.area;
     if (!cave) {
       // Whoever did not find everything has had enough of it for a day.
-      if (this.inside && !this.puzzles.outside) memory.avoid(this.inside, TIME.day);
+      if (this.inside && !this.puzzles.outside(m, this.inside)) memory.avoid(this.inside, TIME.day);
       this.inside = null;
       this.guards = [];
       this.spotted.clear();
@@ -57,7 +58,7 @@ export class Escape implements Layer {
     if (!this.inside) {
       [this.since, m.fought] = [v.tick, 0];
       // It has been everywhere, perhaps as a captive who only wanted to get out, and something must still lie here. So it goes through the rooms again.
-      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !this.puzzles.knows && !unlit(m, [])) {
+      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !this.puzzles.knows(m, cave.id) && !unlit(m, [])) {
         memory.lookAgain();
         return { why: 'goes through the rooms again' };
       }
@@ -79,7 +80,7 @@ export class Escape implements Layer {
       return blow ?? this.shake(m, after);
     }
     // Those who see do not lose anybody who only goes softly.
-    if (v.kept.some((k) => !KEPT[k.type].blind && k.doing !== 'guard' && k.d < BOT.fightWithin)) {
+    if (v.kept.some((k) => !KEPT[k.type].blind && !k.calm && k.doing !== 'guard' && k.d < BOT.fightWithin)) {
       const act = this.fight.think(m);
       if (act) return act;
     }
@@ -116,7 +117,7 @@ export class Escape implements Layer {
     }
     // What is left to do outside may be right before the mouth.
     const wants = !p.held && this.wants(m, spent);
-    const step = wants ? this.puzzles.within(m, go, (o) => this.fight.think(o)) : null;
+    const step = wants ? this.puzzles.within(m, cave.id, go, (o) => this.fight.think(o)) : null;
     if (step) return step;
     const button = p.held ? buttonIn(v) : undefined;
     if (button && !memory.avoided('button')) {
@@ -135,7 +136,7 @@ export class Escape implements Layer {
     // The light can be seen from far off, over ground that it does not know yet.
     const out = memory.isKnown(spawn.x, spawn.y) && memory.route(p, spawn, 0) !== null;
     // Whoever was taken with nothing on them looks around for it before they give that up.
-    if (!out || (p.held ? !p.pack.length && spent < BOT.misses : wants && !this.puzzles.outside)) {
+    if (!out || (p.held ? !p.pack.length && spent < BOT.misses : wants && !this.puzzles.outside(m, cave.id))) {
       const act = this.search(m, go) ?? (p.held ? null : this.clear(m, go));
       if (act) return act;
       if (!p.held) m.through.add(cave.id);
@@ -183,7 +184,7 @@ export class Escape implements Layer {
   }
 
   private listen({ view: v }: Mind): void {
-    const now = [...v.kept, ...v.heard.filter((h) => h.what === 'sign' && h.at === v.tick)].map(({ x, y }) => ({ x, y, at: v.tick }));
+    const now = [...v.kept.filter((k) => !k.calm), ...v.heard.filter((h) => h.what === 'sign' && h.at === v.tick)].map(({ x, y }) => ({ x, y, at: v.tick }));
     if (now.length) this.guards = [...this.guards.filter((g) => !now.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < BOT.sameGuard)), ...now];
     this.guards = this.guards.filter((g) => v.tick - g.at < BOT.minds * TICK_RATE);
   }
