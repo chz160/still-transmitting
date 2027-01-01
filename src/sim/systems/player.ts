@@ -65,7 +65,8 @@ export function stepPlayer(sim: Sim, input: Input): void {
     let foe: Foe | null = null;
     // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
     if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
-    if (p.act?.kind === 'station' && p.act.done && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
+    // The rest after the lever ends as soon as they walk on, or press for a blow at somebody who has come.
+    if (p.act?.kind === 'station' && p.act.done && (Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone || (input.action && pickTarget(sim)?.verb === 'attack'))) p.act = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);

@@ -5,7 +5,9 @@ import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Animal, Kept, SimEvent, Structure, Turn } from '../../src/sim/types.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { stage, type Stage } from '../helpers/screens.ts';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -50,6 +52,8 @@ declare const window: Window & TestWindow & {
   /** What is played from now on. Only what has a direction has a `pan`. */
   __played: { name: string; pan?: number }[];
   react(e: object): void;
+  __stage: Stage;
+  __settings: PhoneSettings;
 };
 type Private = {
   react(e: object[]): void;
@@ -425,6 +429,84 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
   }
   expect(result.far).toEqual({ played: [], marks: [] });
 });
+
+/** With "less flashing" a room comes out of the black more slowly. */
+const COMES = { quick: 0.6, slow: 1.6 };
+for (const [width, height] of [[915, 412], [568, 260]] as const) {
+  for (const set of [{}, { lessShake: true }, { lessFlash: true }]) {
+    test.describe('on the island', () => {
+      test.use(ON_ISLAND);
+      test(`somebody who has only been in the first room sees every lamp that they hear coming on, at ${width}x${height}${Object.keys(set).map((k) => `, ${k}`).join('')}`, async ({ page }) => {
+        await stage(page, width, height);
+        const out = await page.evaluate(([set, comes, RIM]) => {
+          const { __stage: s, __game: g, __settings: settings } = window;
+          settings.set({ left: false, buttons: 'normal', lessFlash: false, lessShake: false, ...set });
+          // Which lamps are broken goes by the seed.
+          s.fresh().sim.state.seed = 1;
+          s.cave('J');
+          const { sim, engine } = g;
+          const { cave, w } = sim.area;
+          const known = sim.state.caves.tidewell!.rooms;
+          const past = sim.state.tick - 900;
+          sim.state.puzzles.tidewell = { steps: { tideWipe1: past, tideWipe2: past, tideWipe3: past, tideSun: past }, seen: [], idle: 0, day: 0, lamps: 0, open: false, by: null };
+          const heard: { x: number; y: number; at: number; black: number; bright: number }[] = [];
+          const silent: { x: number; y: number; inside: boolean }[] = [];
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+          /** The brightest that there is around a lamp in the picture, out of 765, or -1 outside of it. */
+          const lightAt = ({ x, y }: { x: number; y: number }, rim = 0) => {
+            const at = engine.onScreen(x, y, 1.9);
+            if (at.x < rim || at.y < rim || at.x > innerWidth - rim || at.y > innerHeight - rim) return -1;
+            s.draw(true);
+            engine.render(1, 0, null);
+            const src = engine.renderer.domElement;
+            canvas.width = src.width;
+            canvas.height = src.height;
+            ctx.drawImage(src, 0, 0);
+            s.draw(false);
+            const scale = src.width / innerWidth;
+            const r = Math.round(14 * scale);
+            const { data } = ctx.getImageData(Math.round(at.x * scale) - r, Math.round(at.y * scale) - r, 2 * r, 2 * r);
+            let most = 0;
+            for (let i = 0; i < data.length; i += 4) most = Math.max(most, data[i]! + data[i + 1]! + data[i + 2]!);
+            return most;
+          };
+          const inner = g as unknown as { playAt(name: string, x: number, y: number, ...more: unknown[]): void };
+          const play = inner.playAt.bind(g);
+          let calls: { x: number; y: number }[] = [];
+          inner.playAt = (name, x, y, ...more) => {
+            if (name === 'lampOn') calls.push({ x, y });
+            play(name, x, y, ...more);
+          };
+          // As long as the lever takes, and then until the last one is on.
+          const time = (i: number) => i / 30;
+          for (let i = 0; i < 11 * 30; i++) {
+            calls = [];
+            s.play(1, i < 17);
+            const events = sim.events.filter((e) => e.type === 'lampOn');
+            engine.render(1, 1 / 30, null);
+            for (const e of events) {
+              if (calls.some((c) => c.x === e.x && c.y === e.y)) heard.push({ x: e.x, y: e.y, at: time(i), black: cave!.rooms[Math.floor(e.y) * w + Math.floor(e.x)]! & known ? -1 : lightAt(e), bright: -2 });
+              else silent.push({ x: e.x, y: e.y, inside: lightAt(e, RIM) >= 0 });
+            }
+            for (const h of heard) if (h.bright === -2 && time(i) >= h.at + comes) h.bright = lightAt(h);
+          }
+          const marks = document.querySelectorAll('.cues i:not([data-look=thin])').length;
+          return { heard, silent, marks, known, after: sim.state.caves.tidewell!.rooms, first: (known & (known - 1)) === 0 };
+        }, [set, 'lessFlash' in set ? COMES.slow : COMES.quick, 40] as const);
+        console.log(JSON.stringify(out));
+        expect(out.first, 'they know one room').toBe(true);
+        expect(out.after, 'and no more on the map afterwards').toBe(out.known);
+        // With the picture drawn back there is more than that.
+        expect(out.heard.length).toBeGreaterThanOrEqual('lessShake' in set ? 2 : 5);
+        for (const h of out.heard) expect(h.bright, `the lamp at ${h.x}, ${h.y}`).toBeGreaterThan(300);
+        // None that could be seen goes on without a sound, but for the very rim of the picture, and those outside have neither a sound nor a mark.
+        expect(out.silent.filter((o) => o.inside)).toEqual([]);
+        expect(out.marks).toBe(0);
+      });
+    });
+  }
+}
 
 test('an animal in the dark or behind a trunk leaves no trace in the picture and costs no draw call, and by day it does', async ({ page }) => {
   await hold(page);

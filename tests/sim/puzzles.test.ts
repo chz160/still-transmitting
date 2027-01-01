@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { CAVES } from '../../src/data/caves.ts';
-import { GATES, HINT_AFTER, PART_IDS, PUZZLE_LINES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type StepId } from '../../src/data/puzzles.ts';
+import { GATES, HINT_AFTER, PART_IDS, PARTS, PUZZLE_LINES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type StepId } from '../../src/data/puzzles.ts';
+import { LIGHTS } from '../../src/data/light.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { PLACE, PLAYER } from '../../src/data/tuning.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { shownRooms } from '../../src/sim/systems/caves.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { caveLamps } from '../../src/sim/systems/light.ts';
+import { hurtPlayer } from '../../src/sim/systems/player.ts';
+import { caveLamps, inSight } from '../../src/sim/systems/light.ts';
 import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, withinReach } from '../../src/sim/systems/required.ts';
-import { canDo, canDoIn, doIn, gateOpen, isDone, isDoneIn, isFinished, loseIn, openStations, progress, puzzleLine, rightCount, roundSeen, turnsGone, wholeLamps, type Progress, type Steps } from '../../src/sim/systems/puzzles.ts';
+import { canDo, canDoIn, doIn, gateOpen, isDone, isDoneIn, isFinished, loseIn, openStations, partBack, progress, puzzleLine, rightCount, roundSeen, turnsGone, wholeLamps, type Progress, type Steps } from '../../src/sim/systems/puzzles.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { G, solidGround } from '../../src/sim/world/area.ts';
@@ -424,7 +427,125 @@ describe('a station', () => {
     for (let i = 0; i < 40; i++) sim.step({ move: { x: 0, y: 1 }, action: false, dodge: false, commands: [] } as never);
     expect(sim.state.player.act).toBeNull();
     expect(progress(sim, 'tidewell')?.steps ?? {}).toEqual({});
+    goTo(sim, 'tidePanel2');
+    hold(sim, 1);
+    expect(sim.state.player.act?.kind).toBe('station');
+    expect(hurtPlayer(sim, 5, 0, 1)).toBe(true);
+    expect(sim.state.player.act).toBeNull();
+    wait(sim, STATIONS.tidePanel2.seconds);
+    expect(progress(sim, 'tidewell')?.steps ?? {}).toEqual({});
   });
+
+  it('leaves the thumb free for a blow right after the lever, and for nothing else', () => {
+    for (const near of [true, false]) {
+      const sim = armed(atMouth());
+      for (const id of PANELS) work(sim, id);
+      goTo(sim, 'tideBox');
+      hold(sim, STATIONS.tideBox.seconds + 0.1);
+      expect(isDone(sim, 'tideLever')).toBe(true);
+      const p = sim.state.player;
+      if (near) Object.assign(spawnKept(sim, 'watcher', p.x + 1, p.y), { mode: 'circle' });
+      sim.step(idleInput());
+      sim.step({ ...idleInput(), action: true });
+      expect(p.act?.kind, near ? 'somebody is there' : 'nobody is there').toBe(near ? 'attack' : 'station');
+    }
+  });
+
+  it('takes an answer only from somebody who stands at it', () => {
+    const sim = atMouth();
+    for (const id of [...PANELS, 'tideBox', 'tideScreen'] as const) work(sim, id);
+    const screen = cave.stations.find((s) => s.id === 'tideScreen')!;
+    const far = STATION.reach + PLACE.enterReach + 0.5;
+    for (const at of [own.round[0]!, { x: screen.x - far, y: screen.y + 1 }]) {
+      standAt(sim, at.x, at.y);
+      expect(tell(sim).filter((e) => e.type === 'solved' || e.type === 'wrong')).toEqual([]);
+      expect(gateOpen(sim, 'tidewell')).toBe(false);
+    }
+    goTo(sim, 'tideScreen');
+    expect(types(tell(sim))).toContain('solved');
+  });
+});
+
+describe('the light of the lamps', () => {
+  /** Somebody who has come in, cleaned up, and been nowhere but at the box. */
+  function fresh(): Sim {
+    const sim = atMouth();
+    for (const id of PANELS) work(sim, id);
+    goTo(sim, 'tideBox');
+    return sim;
+  }
+  const bits = (at: { x: number; y: number }) => own.rooms[Math.floor(at.y) * cave.w + Math.floor(at.x)]!;
+
+  it('shows each room from the moment its first lamp comes on, and the map knows nothing of it', () => {
+    const sim = fresh();
+    const been = sim.state.caves.tidewell!.rooms;
+    hold(sim, STATIONS.tideBox.seconds + 0.1);
+    const whole = wholeLamps(1, 'tidewell');
+    let on = been;
+    for (let i = 0; i < (ROUND.first + ROUND.every * own.round.length + 1) * 30; i++) {
+      for (const e of sim.events) if (e.type === 'lampOn') on |= bits(e);
+      expect(shownRooms(sim, 'tidewell')).toBe(on);
+      sim.step(idleInput());
+    }
+    expect(on).toBe(own.round.reduce((all, l, k) => (whole[k] ? all | bits(l) : all), been));
+    expect(on).not.toBe(been);
+    for (const l of own.round.filter((_, k) => whole[k])) expect(inSight(sim, l.x, l.y)).toBe(true);
+    expect(sim.state.caves.tidewell!.rooms).toBe(been);
+    // Also after the game was closed, and for whoever comes next.
+    expect(shownRooms(reload(sim), 'tidewell')).toBe(on);
+    die(sim);
+    next(sim);
+    expect(shownRooms(sim, 'tidewell')).toBe(on);
+  });
+
+  it('shows whoever stands in it, and nobody in a black room or in the dark part of a lit one', () => {
+    const sim = fresh();
+    const whole = wholeLamps(1, 'tidewell');
+    const lamp = own.round.find((l, k) => whole[k] && !(bits(l) & sim.state.caves.tidewell!.rooms) && Math.hypot(l.x - sim.state.player.x, l.y - sim.state.player.y) > 8)!;
+    expect(inSight(sim, lamp.x, lamp.y)).toBe(false);
+    hold(sim, STATIONS.tideBox.seconds + 0.1);
+    wait(sim, ROUND.first + ROUND.every * own.round.length + 1);
+    expect(inSight(sim, lamp.x, lamp.y)).toBe(true);
+    const tiles = Array.from(own.rooms, (b, t) => ({ b, x: (t % cave.w) + 0.5, y: Math.floor(t / cave.w) + 0.5 })).filter((o) => o.b && Math.hypot(o.x - sim.state.player.x, o.y - sim.state.player.y) > 8);
+    const isLitBy = (o: { x: number; y: number }) => caveLamps(sim).some((l) => Math.hypot(l.x - o.x, l.y - o.y) < LIGHTS[l.kind].radius);
+    for (const o of tiles) expect(inSight(sim, o.x, o.y), `${o.x}, ${o.y}`).toBe((o.b & shownRooms(sim, 'tidewell')) !== 0 && isLitBy(o));
+    expect(tiles.some((o) => o.b & shownRooms(sim, 'tidewell') && !isLitBy(o))).toBe(true);
+  });
+
+  it('is noted in the journal only by somebody who is in the same room', () => {
+    const sim = fresh();
+    hold(sim, STATIONS.tideBox.seconds + 0.1);
+    wait(sim, ROUND.first + ROUND.every * own.round.length + 1);
+    let tried = 0;
+    own.round.forEach((l, k) => {
+      const beside = Array.from(own.rooms, (b, t) => ({ b, x: (t % cave.w) + 0.5, y: Math.floor(t / cave.w) + 0.5 }))
+        .find((o) => o.b && !(o.b & bits(l)) && !solidGround(cave, Math.floor(o.x), Math.floor(o.y)) && Math.hypot(o.x - l.x, o.y - l.y) < ROUND.noted - 0.5);
+      if (!beside) return;
+      tried++;
+      sim.state.puzzles.tidewell!.lamps = 0;
+      standAt(sim, beside.x, beside.y);
+      wait(sim, 0.1);
+      expect(sim.state.puzzles.tidewell!.lamps & (1 << k), `lamp ${k}`).toBe(0);
+    });
+    expect(tried).toBeGreaterThan(5);
+  });
+});
+
+it('whoever dies leaves the parts where they belong, and those that are fitted stay where they are', () => {
+  const sim = atMouth();
+  sim.state.parts = { handle: 'held', coat: 'held', breaker: 'fitted' };
+  die(sim);
+  next(sim);
+  expect(sim.state.parts).toEqual({ breaker: 'fitted' });
+  expect(sim.state.fallen.at(-1)!.ring).toEqual(['handle', 'coat']);
+  wait(sim, 1);
+  expect(sim.state.parts).toEqual({ breaker: 'fitted' });
+  expect(partBack(sim)).toBe(`${PARTS.handle.back} ${PARTS.coat.back}`);
+  // Nobody is taken for dead who is only caught.
+  sim.state.parts.wheel = 'held';
+  defeat(sim, 'kept');
+  untilCell(sim);
+  expect(sim.state.parts).toEqual({ breaker: 'fitted', wheel: 'held' });
 });
 
 describe('the cell', () => {

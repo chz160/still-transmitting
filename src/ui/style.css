@@ -2402,6 +2402,21 @@ button.tile {
   border-radius: 50%;
 }
 
+@media (max-width: 660px) {
+  .round > div {
+    grid-template-columns: 52px 1fr;
+    gap: 6px;
+  }
+  .round > div > svg {
+    width: 52px;
+    height: 32px;
+  }
+  .round span > * {
+    width: 22px;
+    height: 22px;
+  }
+}
+
 /* Full-screen pages */
 .page {
   position: absolute;
@@ -2906,9 +2921,21 @@ button.tile {
   .station .go.quiet {
     min-height: 52px;
   }
+  /* With a notch on both sides all of this is needed for six buttons as wide as a thumb. */
+  .page.count {
+    grid-template-columns: minmax(0, 1fr) 118px;
+    gap: 10px;
+  }
+  .count .go {
+    padding: 0 4px;
+  }
+  .count .screen {
+    padding: 4px 3px;
+    border-width: 5px;
+  }
   .dial {
     grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 6px;
+    gap: 0 4px;
   }
   .dial output {
     grid-area: 2 / 1 / span 1 / span 2;

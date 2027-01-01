@@ -58,6 +58,7 @@ import { canChoose, outside, tellWhere } from './sim/systems/ending.ts';
 import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
+import { isOpen } from './sim/systems/caves.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
@@ -1954,7 +1955,7 @@ class Game {
           break;
         case 'lampOn':
           // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
-          if (this.onScreen(e.x, e.y)) at('lampOn', e.x, e.y);
+          if (this.onScreen(e.x, e.y) && isOpen(this.sim, e.x, e.y)) at('lampOn', e.x, e.y);
           break;
         case 'hum': {
           const b = e.at && this.engine.bearing(e.at.x, e.at.y);

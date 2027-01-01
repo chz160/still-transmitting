@@ -132,20 +132,28 @@ export function turnsGone(sim: Sim, id: CaveId): number {
   const since = poweredAt(sim, id);
   if (since === undefined) return 0;
   const { length } = getArea(id).cave!.round;
-  const t = (sim.state.tick - since) / TICK_RATE - ROUND.first;
-  return t < 0 ? 0 : Math.min(length, Math.floor(t / ROUND.every + 1e-6) + 1);
+  // In the very tick in which each of them says so: whoever hears one asks at once whether it can be seen.
+  let n = Math.max(0, Math.min(length, Math.floor(((sim.state.tick - since) / TICK_RATE - ROUND.first) / ROUND.every)));
+  while (n < length && dueAt(since, n) <= sim.state.tick) n++;
+  return n;
 }
 
 /** All lights of a cave that burn now: those that always do, and those of the expedition as far as they have come on. Asked for every tile that is looked at, so the list is made once for each number of them. */
 export function withRound(sim: Sim, id: CaveId, always: readonly Lamp[]): readonly Lamp[] {
   const n = turnsGone(sim, id);
-  if (!n) return always;
+  return n ? roundOf(sim, id, n, always).lamps : always;
+}
+function roundOf(sim: Sim, id: CaveId, n: number, always: readonly Lamp[] = getArea(id).cave!.lamps): NonNullable<Sim['round']> {
   const known = sim.round;
-  if (known?.id === id && known.n === n) return known.lamps;
+  if (known?.id === id && known.n === n) return known;
   const whole = wholeLamps(sim.state.seed, id);
-  const lamps = [...always, ...getArea(id).cave!.round.slice(0, n).filter((_, k) => whole[k]).map(({ x, y }): Lamp => ({ kind: 'watch', area: id, x, y }))];
-  sim.round = { id, n, lamps };
-  return lamps;
+  const burn = getArea(id).cave!.round.slice(0, n).filter((_, k) => whole[k]);
+  return (sim.round = { id, n, lamps: [...always, ...burn.map(({ x, y }): Lamp => ({ kind: 'watch', area: id, x, y }))], rooms: burn.reduce((bits, l) => bits | bitOf(getArea(id), l), 0) });
+}
+/** The rooms of a cave in which a lamp of the expedition burns by now, as bits. What their light falls on can be seen from elsewhere, also by somebody who has never been in them. */
+export function litRooms(sim: Sim, id: CaveId): number {
+  const n = turnsGone(sim, id);
+  return n ? roundOf(sim, id, n).rooms : 0;
 }
 
 /** Whether one of the Kept is after the player, and so near that nobody would turn their back on them. */
@@ -166,8 +174,8 @@ export function stationJob(sim: Sim, id: StationId): { idle: boolean } | null {
   const at = progress(sim, puzzle);
   const powered = poweredAt(sim, puzzle) !== undefined;
   switch (id) {
-    // It can be read again at any time. While it is dead there is no more to it than the first look tells.
-    case 'tideScreen': return { idle: powered ? isDone(sim, 'tideCount') : at?.seen.includes(id) === true };
+    // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before the machete in a cage that stood open from before.
+    case 'tideScreen': return { idle: powered ? isDone(sim, 'tideCount') : at?.seen.includes(id) === true || at?.open === true };
     case 'tideBox': return powered ? null : { idle: at?.seen.includes(id) === true && !canDo(sim, 'tideLever') };
     case 'cellButton': return powered && doorOf(sim, sim.area.stations.find((s) => s.id === id)!) !== undefined ? { idle: false } : null;
     default: return step && canDo(sim, step) ? { idle: false } : null;

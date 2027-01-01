@@ -15,7 +15,7 @@ import { RAIN } from '../data/weather.ts';
 import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isSilent } from '../sim/systems/after.ts';
-import { isOpen } from '../sim/systems/caves.ts';
+import { isOpen, shownRooms } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
@@ -1269,9 +1269,9 @@ export class Engine {
 
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
-    // A little of everything comes through, but in a cave only of the rooms that somebody has been in.
+    // A little of everything comes through, but in a cave only of the rooms that somebody has been in or that have a lamp in them.
     const { cave } = sim.area;
-    this.rooms.update(sim.area, there ? ALL_ROOMS : ((cave && sim.state.caves[cave.id]?.rooms) ?? 0), dt);
+    this.rooms.update(sim.area, there ? ALL_ROOMS : cave ? shownRooms(sim, cave.id) : 0, dt);
     uniforms.uVeil.value = cave ? 1 - CAVE_DIM : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);

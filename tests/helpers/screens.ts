@@ -382,21 +382,6 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
-  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
-  { name: 'a lever that is thrown', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
-  { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
-  { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
-  { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
-  { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
-  { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
-  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count [data-act=report]' },
-  { name: 'the screen has seen something else', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=report]')), sees: '.station .wrong' },
-  { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
-  { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
-  { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
-  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.lamps = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
-  { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
-  { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
   ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
   ...Object.keys(NEED_CARDS).map((need) => ({ name: `the card about ${need}`, open: new Function('s', `s.g.sim.state.player.needs.${need} = 10, s.g.explain('need')`) as Screen['open'], sees: '.card .go' })),
   { name: 'the card about warmth, in the rain', open: (s) => (s.g.setWeather('rain'), (s.g.sim.state.player.needs.warmth = 10), s.g.explain('need')), sees: '.card .go' },
@@ -478,7 +463,26 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
-export const SCREENS = [...HUD_SCREENS, ...CAVE_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
+/** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
+export const PUZZLE_SCREENS: Screen[] = [
+  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a lever that is thrown', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
+  { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
+  { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
+  { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
+  { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
+  { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
+  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count [data-act=report]' },
+  { name: 'the screen has seen something else', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=report]')), sees: '.station .wrong' },
+  { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
+  { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
+  { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
+  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.lamps = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
+  { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
+  { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
+];
+
+export const SCREENS = [...HUD_SCREENS, ...CAVE_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS, ...PUZZLE_SCREENS];
 
 /** Wider than that of most phones, and not that of every machine that runs the tests. */
 export const WIDE = 'DejaVu Sans';

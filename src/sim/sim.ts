@@ -69,8 +69,8 @@ export class Sim {
   choked = -Infinity;
   /** Seconds that they have been leaning into some. */
   leans = 0;
-  /** The lights of the cave with its power back, for as many lamps as have come on (`withRound`). Rebuilt when that changes. */
-  round: { id: CaveId; n: number; lamps: readonly Lamp[] } | null = null;
+  /** The lights of the cave with its power back, for as many lamps as have come on (`withRound`), and the rooms that those hang in. Rebuilt when that changes. */
+  round: { id: CaveId; n: number; lamps: readonly Lamp[]; rooms: number } | null = null;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */

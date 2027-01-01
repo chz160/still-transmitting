@@ -153,7 +153,7 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     Object.assign(s.finale, { seeks: false, end: null });
   },
   // #205. The puzzles of the caves. What somebody has reached stays reached: whoever has had the machete in their hands finds its cage open, whatever has become of it since, and so does everybody in
-  // a game in which the cave behind it has been opened. All else about that puzzle can still be played.
+  // a game in which the cave behind it has been opened, who stands at it, or whose bag was too full for it. All else about that puzzle can still be played.
   17: (s) => {
     s.puzzles = {};
     s.parts = {};
@@ -161,8 +161,14 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     for (const f of s.fallen) f.ring = [];
     const things = [...s.player.pack, ...s.packs.flatMap((k: OldState) => k.pack), ...s.structures.flatMap((o: OldState) => o.box ?? [])];
     const lie = s.drops.filter((d: OldState) => d.item === 'machete');
-    const hangs = lie.some((d: OldState) => d.area === 'tidewell' && Math.hypot(d.x - 51.5, d.y - 19.5) < 0.1);
-    const had = [...things, ...lie.slice(hangs ? 1 : 0)].some((o: OldState) => o.item === 'machete') || (s.caves.tidewell?.laid.includes('machete') && !hangs);
+    const hangs = lie.find((d: OldState) => d.area === 'tidewell' && Math.hypot(d.x - 51.5, d.y - 19.5) < 0.1);
+    // One that nobody could get at any more was put back there. It tells by its number: what was laid out after the first one, the lantern and then the guards, has a lower one. Or somebody is known to
+    // have died with it, or to have been caught.
+    const first = [...s.drops.filter((d: OldState) => d.item === 'lantern' && d.area === 'tidewell' && Math.hypot(d.x - 49.5, d.y - 34.5) < 0.1), ...s.kept.filter((k: OldState) => k.area === 'tidewell' && k.post)];
+    const lost = [s.player.lost, ...s.fallen.flatMap((f: OldState) => f.bags)].flatMap((b: OldState) => b?.carried ?? []);
+    const back = hangs && (first.some((o: OldState) => o.id < hangs.id) || lost.some((o: OldState) => o.item === 'machete'));
+    const at = hangs && (hangs.left || (s.player.area === 'tidewell' && Math.hypot(s.player.x - 51.5, s.player.y - 19.5) < 2.4));
+    const had = back || at || [...things, ...lie.filter((d: OldState) => d !== hangs)].some((o: OldState) => o.item === 'machete') || (s.caves.tidewell?.laid.includes('machete') && !hangs);
     const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'rootcellar'));
     if (had || cleared || s.finale.end) s.puzzles.tidewell = { steps: {}, seen: [], idle: 0, day: 0, lamps: 0, open: true, by: null };
   },

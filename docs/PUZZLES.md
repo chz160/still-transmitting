@@ -345,7 +345,7 @@ thin: { until: number, gone: boolean } | null
 
 What the seed decides (lamps, rhythm, order of the coats) is worked out from it and not saved. Backups are games of an older version and go the same way.
 
-**Games that are already on their way.** The rule is: *what somebody has reached stays reached.* What a puzzle guards stands open if any of this is true: the gear is not at its source any more; the cave behind it has been opened; the player stands behind the gate; for the Choir, room 5 has been entered or Vale has been met. Then:
+**Games that are already on their way.** The rule is: *what somebody has reached stays reached.* What a puzzle guards stands open if any of this is true: the gear is not at its source any more, or is there again after somebody has had it; the cave behind it has been opened; somebody was told that they have no room for it; the player stands behind the gate or within reach of the gear; for the Choir, room 5 has been entered or Vale has been met. Then:
 
 | Game | What it finds |
 |---|---|
@@ -465,9 +465,10 @@ Where this section and those above differ, this one is right.
 | The lamps of the Kept burn in the counted rooms | There are embers in tins now | Somebody who counts "lamps that burn" would have counted them, and would have been right. What is to be counted is now one kind of thing: white, high on a bracket of its own, always with a frame, and dark with broken glass if it is dead |
 | 12 lamps | 12 that are asked about, and 3 more at the way in that are always whole | The wave has to begin right beside the one who throws the lever. In the first version the nearest lamp was out of the picture, and the best moment of the cave could only be heard |
 | The lamps come on | The picture draws back for it, to about 0.6 of its size and some of the way towards the middle of the lamps, for as long as they come on (about 9 s), and comes back at once when somebody walks on. Not with "less shaking" | Without that 4 of the 15 lamps could be seen, and the moment told nobody how large the cave is. It is the only time that somebody sees it |
-| Each lamp is heard | Only those in the picture | A sound from outside of it needs a mark at the edge, and nine marks in a row looked like an attack |
+| Rooms that nobody has entered are black | One in which a lamp of the expedition burns is not, from the moment that it comes on, and for good. The map still shows only rooms that somebody has entered. Whoever stands in the light there is seen, as in any other room, and whoever stands in the dark there is not | The shortest way leads from the panels straight to the box. Whoever takes it knows one room, and saw and understood nothing of the largest moment of the cave. To go black again with the lamps still burning would be odd |
+| Each lamp is heard | Only those in the picture, and so all that are heard are seen | A sound from outside of it needs a mark at the edge, and nine marks in a row looked like an attack |
 | "Wipe" is held for 3 s | One press is enough, and it goes on by itself. Walking off or a blow ends it. A thumb that stays down goes on to the next panel | Holding a thumb still for 3 times 3 s is the kind of work that wiping is, but not one that a phone should ask for. Whoever holds the button, as everywhere else, notices no difference |
-| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing | The box is beside the way out. Somebody who tapped twice stood outside, while inside the lamps came on |
+| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing but strike, if somebody has come | The box is beside the way out. Somebody who tapped twice stood outside, while inside the lamps came on |
 | The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
 | After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
 | Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
@@ -476,7 +477,7 @@ Where this section and those above differ, this one is right.
 | The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
 | The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
 
-**Games from before.** As section 9 says. Somebody whose game was saved right beside the machete without having taken it finds it behind the wire. That is the one place where a game that is under way sees a difference.
+**Games from before.** As section 9 says, and on the generous side: the cage is open for whoever has ever had the machete, also if it has been put back since, for whoever was told that their bag is too full for it, and for whoever was saved within reach of it (2.4 m). That it was put back can be told by its number: the lantern and the guards, which came into the cave right after it, have lower ones. Only if neither of them is left and nobody is known to have died with it is that missed. The screen that is dead does not take the button from a machete in an open cage.
 
 **Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
 
