@@ -488,6 +488,8 @@ Where this section and those above differ, this one is right.
 
 **Budgets.** Section 10 says that sounds stand at 13.3 MB. They stood at 15.3, because that number was old, and stand at 15.5 now. So the other caves have room for about 4 s of recordings together and not for 10. Everything that is heard a few times in a game is made live (`LIVE`), not only tones.
 
+**The ring on the main screen** stands where the names of places do, and a name waits until it has gone. On phones narrower than 860 px it shows only the part that has just come or gone, because all five do not fit between the thumbs.
+
 **What was left open and is decided:** the lever makes no noise that the Kept would come for. The lifted heads are a warning, and an attack right after it, in the first puzzle of the game, would teach people never to touch a lever again. Somebody without a radio sees and hears nothing of the thin note, only the Kept.
 
 **Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.

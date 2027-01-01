@@ -415,10 +415,13 @@ export class Hud {
     this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
   }
 
-  /** Whether the words next to a piece reach into this part of the screen. */
-  tagCovers(box: DOMRect): boolean {
-    const o = this.tag.getBoundingClientRect();
-    return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+  /** Whether the words next to a piece, or what is on the ring, reach into this part of the screen. */
+  covers(box: DOMRect): boolean {
+    return [this.tag, this.ring].some((e) => {
+      if (e.hidden) return false;
+      const o = e.getBoundingClientRect();
+      return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+    });
   }
 
   /**
@@ -513,7 +516,8 @@ export class Hud {
     this.ring.innerHTML = `<div>${ringOf(sim, news)}</div>`;
     this.ring.hidden = false;
     // Counted by the browser, as with the messages, so that a slow frame does not take it away unseen.
-    this.ring.firstElementChild!.addEventListener('animationend', () => (this.ring.hidden = true));
+    this.ring.firstElementChild!.addEventListener('animationend', () => (this.ring.hidden = this.marks.stale = true));
+    this.marks.stale = true;
   }
 
   /** Blows at the Warden, one after the other, that have done next to nothing. */

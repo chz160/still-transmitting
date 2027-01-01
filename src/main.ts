@@ -1601,8 +1601,8 @@ class Game {
     this.hud.showPlacing(this.sim, this.placing);
     const tag = tagFor(this.sim, this.placing, target);
     if (!tag) {
-      this.banner.waits = false;
-      return this.hud.showTag(null);
+      this.hud.showTag(null);
+      return this.makeWay();
     }
     const p = this.sim.state.player;
     // On the side that is away from the player, so that it covers neither them nor the piece.
@@ -1616,14 +1616,18 @@ class Game {
     // The name of a place stands under the player for a moment.
     else if (this.banner.box) at.y = Math.min(at.y, this.banner.box.top - 36);
     this.hud.showTag(tag, at, below);
-    // On a low phone there is not always room for both. The name can come later.
-    this.banner.waits = !!this.banner.box && this.hud.tagCovers(this.banner.box);
-    if (this.banner.waits) this.banner.root.hidden = true;
+    this.makeWay();
     if (!this.placing.refused || p.defeated) return;
     this.placing.refused = false;
     this.hud.shakeTag();
     this.sound.play('tap', { as: ['ui/no'] });
     vibrate('refused');
+  }
+
+  /** There is not always room for a name below the words about a piece or a part, least of all for one of two lines. The name can come later. */
+  private makeWay(): void {
+    this.banner.waits = !!this.banner.box && this.hud.covers(this.banner.box);
+    if (this.banner.waits) this.banner.root.hidden = true;
   }
 
   /**

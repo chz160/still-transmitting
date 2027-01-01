@@ -206,6 +206,9 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'moved', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.moved = 900)), sees: '.tag' },
   { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
+  { name: 'a part comes onto the ring, and another is fitted', open: (s) => ((s.g.sim.state.parts = { handle: 'held', coat: 'held', wheel: 'held', breaker: 'fitted' }), s.on({ type: 'part', part: 'breaker', to: 'fitted' })), sees: '.ring .gone' },
+  // The name of whoever plays stands there at the start of a game, and over the first of the parts that of the place they are in.
+  { name: 'the longest name of a place, and a part comes onto the ring', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.g.banner.clear(), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 }), (s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.on({ type: 'part', part: 'breaker', to: 'held' })), sees: '.ring .news' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
@@ -384,7 +387,6 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
   { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
   { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
-  { name: 'a part comes onto the ring, and another is fitted', open: (s) => ((s.g.sim.state.parts = { handle: 'held', coat: 'held', wheel: 'held', breaker: 'fitted' }), s.on({ type: 'part', part: 'breaker', to: 'fitted' })), sees: '.ring .gone' },
   { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
   { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
   { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count [data-act=report]' },
@@ -530,6 +532,9 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.stick.classList.remove('hint');
         const { sim } = g;
         const { state } = sim;
+        // Every game has somebody else in it, and only some of their names need two lines. Here it is always the one that takes the most room.
+        state.player.name = consts.LONGEST.name;
+        g.banner.introduce(state.player);
         g.setWeather('clear');
         Object.assign(state, { kept: [], animals: [], visits: null });
         const wide = Math.ceil(sim.area.w / 4);

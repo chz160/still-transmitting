@@ -573,6 +573,8 @@ Small choices made without asking. Newest last.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The dark never gets lighter on its way to darker.** Whoever falls or lies down within the 0.8 or 2 s in which the dark of a cave or a night still goes stays in it until the new one is as dark. To begin again at the light was one flash, with the setting and without.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+- **It also waits for what comes onto the ring (#205), and both stand in the same place.** The ring first stood above the name. But one name in five takes two lines beside the largest buttons, and on the narrowest phones most do, so the two lay on
+  each other. The name has no hurry. Below 860 px of width only the part that is new is shown, because all of them together reached over the Dodge button; the rest are in the bag.
 
 ## Gear (#28)
 
