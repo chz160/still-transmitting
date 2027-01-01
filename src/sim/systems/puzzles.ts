@@ -191,7 +191,6 @@ function sawCage(sim: Sim, id: CaveId): boolean {
 /**
  * Whether anybody in this world has met the reason to touch the panels: they have flipped the breaker in vain, or have seen the lock without power. Not whoever plays now but the puzzle remembers it, so the next one
  * knows it too. In older games some of the panels were cleaned before, and nobody is sent back from there.
-
  * The lock hangs in that room, so whoever is in there is past it already: the journal says from then on that it is dead, and where the cable goes.
  */
 export function knowsWhy(sim: Sim): boolean {
