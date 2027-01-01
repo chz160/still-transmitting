@@ -1096,7 +1096,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 ## Puzzles (#205)
 - **What the puzzles are stands only in `docs/PUZZLES.md`.** All other pages, commits and pull requests say how they are built and not how they go, because Noah wants to be surprised. What was changed while building is in section 15 there.
 - **A puzzle belongs to the world and not to the survivor.** Otherwise each death would ask for the same work again, and the second time it is no puzzle.
-- **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. Whoever had only been in the cave, even right beside it, finds it shut: nothing that they had is taken from them.
+- **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. So does whoever had been told that there is no room for it, and whoever had saved within reach of it. Whoever had only been in the cave finds it shut: nothing that they had is taken from them.
 - **The camera draws back once in the Tidewell,** because what happens there is larger than the picture. Not with "less shaking", and it comes back as soon as the thumb is on the stick.
 - **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
 - **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.

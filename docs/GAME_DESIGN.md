@@ -321,7 +321,7 @@ There is one for every captive who gets out. Others have one again only when the
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette. The one exception is what fog hides: it is heard dull and from no side, and has no mark (section 10).
-- Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there, or until lamps of the expedition come on in them. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
+- Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there, or for some of them until there is light enough in them. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
 ### Who is heard
