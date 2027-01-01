@@ -5,6 +5,7 @@ import { Escape } from './layers/escape.ts';
 import { exploring } from './layers/explore.ts';
 import { Fight } from './layers/fight.ts';
 import { goals } from './layers/goals.ts';
+import { Hunt } from './layers/hunt.ts';
 import { Puzzles } from './layers/puzzles.ts';
 import { needs } from './layers/needs.ts';
 import { sleeping } from './layers/sleep.ts';
@@ -21,7 +22,7 @@ export class Bot {
   readonly mind: Mind;
   private fight = new Fight();
   private puzzles = new Puzzles();
-  readonly layers: readonly Layer[] = [new Ending(), new Escape(this.fight, this.puzzles), this.fight, needs, tidy, sleeping, loot, this.puzzles, goals, exploring];
+  readonly layers: readonly Layer[] = [new Ending(), new Escape(this.fight, this.puzzles), this.fight, needs, tidy, sleeping, loot, this.puzzles, new Hunt(), goals, exploring];
   private nth = 1;
   /** The one whom it plays is dead. */
   private over = false;

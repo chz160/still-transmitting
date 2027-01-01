@@ -14,7 +14,7 @@ import { gathering, homeNear, hushed, stepAttention, stir, turnOf } from '../../
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { canGetAt } from '../../src/sim/systems/keptErrands.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import { raidParty } from '../../src/sim/systems/raid.ts';
+import { endRaid, raidParty } from '../../src/sim/systems/raid.ts';
 import { sleep, stageNow } from '../../src/sim/systems/sleep.ts';
 import { tilesAround } from '../../src/sim/systems/structures.ts';
 import { closeBox, rob } from '../../src/sim/systems/theft.ts';
@@ -87,7 +87,7 @@ describe('what raises and lowers it', () => {
     expect(gain(node('nodeHit', rock))).toBe(0.3);
     expect(gain(node('nodeGone', rock))).toBe(0);
     expect(gain(hit(false))).toBe(0.3);
-    expect(gain(hit(true))).toBe(9.3);
+    expect(gain(hit(true))).toBe(4.3);
     expect(gain({ type: 'playerHurt', x: 0, y: 0, dx: 1, dy: 0, damage: 1 })).toBe(0.3);
     // An animal that is hit sounds like a fight. That it dies is worth nothing more: the table has only the Kept.
     for (const dead of [false, true]) expect(gain({ type: 'animalHit', id: 1, kind: 'boar', x: 0, y: 0, dx: 1, dy: 0, damage: 1, dead })).toBe(0.3);
@@ -110,7 +110,7 @@ describe('what raises and lowers it', () => {
       all.push(...sim.events);
     }
     expect(count(all, 'nodeGone')).toBe(1);
-    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (3.5 * ticks) / 30 / 60, 5);
+    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (2 * ticks) / 30 / 60, 5);
   });
 
   it('finishing one that is down costs as much as a kill, and being dragged off costs nothing', () => {
@@ -125,13 +125,14 @@ describe('what raises and lowers it', () => {
       return { sim, one: all[0]! };
     };
     const saved = downed();
-    wait(saved.sim, 40);
+    // The other two may hit the player meanwhile, and that is heard.
+    const blows = count(wait(saved.sim, 40), 'playerHurt');
     expect(saved.sim.state.kept).not.toContain(saved.one);
-    expect(value(saved.sim)).toBeLessThan(40);
+    expect(value(saved.sim)).toBeLessThan(40 + blows * 0.3);
     const { sim, one } = downed();
     hurtKept(sim, one, 10, 1, 0);
     stepAttention(sim);
-    expect(value(sim)).toBeCloseTo(49.3, 1);
+    expect(value(sim)).toBeCloseTo(44.3, 1);
   });
 
   it('time, more of it far from the base and from the last noise', () => {
@@ -146,12 +147,12 @@ describe('what raises and lowers it', () => {
       wait(sim, 6);
       return Math.round((value(sim) - before) * 10 * 100) / 100;
     };
-    expect(minute(() => {})).toBe(-3.5);
+    expect(minute(() => {})).toBe(-2);
     const far = [...LAND(sim)].find((o) => Math.hypot(o.x - home.x, o.y - home.y) > 70)!;
-    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-7);
+    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-4);
     // Somebody who chops there is not hiding.
     sim.state.attention.loud = { area: 'island', x: p.x + 5, y: p.y };
-    expect(minute(() => {})).toBe(-3.5);
+    expect(minute(() => {})).toBe(-2);
   });
 
   it('a noise that carries is remembered, a quiet step is not', () => {
@@ -177,10 +178,10 @@ describe('what raises and lowers it', () => {
       wait(sim, 3);
       return Math.round((value(sim) - before) * 20 * 100) / 100;
     };
-    expect(change(345, 0)).toBe(-3.5);
-    expect(change(345, 1)).toBe(-1.5);
-    expect(change(345, 2)).toBe(0.5);
-    expect(change(150, 1)).toBe(-3.5);
+    expect(change(345, 0)).toBe(-2);
+    expect(change(345, 1)).toBe(6);
+    expect(change(345, 2)).toBe(14);
+    expect(change(150, 1)).toBe(-2);
   });
 
   it('a night slept through takes 8 more', () => {
@@ -662,8 +663,9 @@ describe('a raid', () => {
       return raidParty(sim);
     };
     expect(n(3, 75)).toHaveLength(3);
-    expect(n(3, 99).length).toBeGreaterThan(3);
-    expect(n(9, 75).length).toBeGreaterThan(3);
+    // One more for every 9 points, and for every three days.
+    expect([83, 84, 92, 93].map((v) => n(3, v).length)).toEqual([3, 4, 4, 5]);
+    expect([5, 6, 8, 9].map((day) => n(day, 75).length)).toEqual([3, 4, 4, 5]);
     expect(n(30, 100)).toHaveLength(7);
     for (let day = 3; day < 20; day++) for (let v = 75; v <= 100; v += 5) expect(n(day, v)).toContain('breaker');
     expect([RAID.least, RAID.most]).toEqual([3, 7]);
@@ -752,12 +754,25 @@ describe('a raid', () => {
     }
   });
 
+  it('leaves 25 behind, whatever there was before', () => {
+    for (const value of [76, 92]) {
+      const sim = untilThen(evening('raid', { value }), (s) => Boolean(s.state.attention.raid?.group));
+      endRaid(sim);
+      expect(sim.state.attention.value).toBe(25);
+      expect(sim.state.attention.raid!.over).toBe(true);
+    }
+  });
+
   it('ends when their nerve breaks, and nobody else comes until morning', () => {
     let beaten = -1;
     let later = 0;
     let broke = false;
+    // The fires of the camp go on drawing them, and nothing else does.
+    let most = ATTENTION.afterRaid;
     const { sim, events } = raid({
       each: (s) => {
+        if (beaten > 0) most += (s.lamps.filter((l) => l.kind === 'campfire').length * ATTENTION.fire) / 60 / TICK_RATE;
+        if (beaten > 0 && dayTime(s) > beaten + 1 && dayTime(s) < TIME.day - 1) expect(s.state.attention.value).toBeLessThanOrEqual(most);
         const all = s.state.kept.filter((k) => s.state.groups[k.group]?.raid && k.mode !== 'down');
         if (beaten < 0 && all.length && s.state.attention.raid?.group && all.some((k) => ['charge', 'wreck', 'strike', 'sweep'].includes(k.mode))) {
           for (const k of all.slice(0, Math.ceil(all.length * 0.6))) hurtKept(s, k, 999, 1, 0);
@@ -768,7 +783,6 @@ describe('a raid', () => {
         }
         if (beaten > 0 && dayTime(s) > beaten + 1 && dayTime(s) < beaten + 2) {
           expect(s.state.attention.raid?.over).toBe(true);
-          expect(s.state.attention.value).toBeLessThanOrEqual(ATTENTION.afterRaid);
           expect(stageNow(s)).toBe('watch');
         }
       },
@@ -777,7 +791,7 @@ describe('a raid', () => {
     expect(broke).toBe(true);
     expect(count(events, 'raid')).toBe(1);
     expect(later).toBe(0);
-    expect(sim.state.attention.value).toBeLessThan(ATTENTION.afterRaid + 1);
+    expect(sim.state.attention.value).toBeLessThanOrEqual(most);
   });
 
   /** A raid that came and was beaten to the last of them before it did any harm, and the shelter. */
@@ -1012,5 +1026,17 @@ describe('six days', () => {
       expect(l.raids.every((d) => d >= 3)).toBe(true);
       expect(new Set(l.raids).size, 'at most one in a night').toBe(l.raids.length);
     }
+  });
+
+  // It is the fire that they come for. Before the balance pass (#40) the first of these was at 1, 7, 0, 9 and 12 at dusk, and nobody ever came nearer. In the first round of it the
+  // second was at 11, 17, 30, 43 and 57: whoever only worked and fought by day was scouted and probed as well, and many more careless players died of that.
+  it('do not go unnoticed for somebody who works, fights and sits by a fire at night, and do for the same without the fire', { meta: { seconds: 200 } }, () => {
+    const [lit, dark] = [1, 0].map((fires) => {
+      const l = live(2, { fells: 7, fires, fights: true }, 5);
+      console.log(`${fires} fires: raids on days [${l.raids.join(', ')}], ${l.nights.join(' ')}, ${l.values.map((v) => v.toFixed(0)).join(' ')}`);
+      return l;
+    });
+    expect(lit!.nights.filter((s) => s !== 'watch').length).toBeGreaterThanOrEqual(3);
+    expect(dark!.nights).toEqual(Array(5).fill('watch'));
   });
 });

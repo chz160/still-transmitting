@@ -288,6 +288,6 @@ it('puts down to the spores what a cough takes, which is no blow', () => {
   const out = { harm: {}, met: { kept: [], animals: [], weather: [] } } as unknown as Result;
   sim.state.player.hp = 88;
   sim.events = [{ type: 'cough', x: 0, y: 0, dx: 0, dy: 1, damage: 12 }];
-  new Diary(out, 1).write(sim, { hp: 100, tick: 0 }, m.view);
+  new Diary(out, 1).write(sim, { hp: 100, tick: 0 }, m.view, idleInput(), { layer: 'goals', why: 'walks' });
   expect(out.harm).toEqual({ spores: 12 });
 });

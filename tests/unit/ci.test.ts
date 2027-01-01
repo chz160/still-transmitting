@@ -40,6 +40,17 @@ test('both halves of the simulation tests run, and the file that is kept out of 
   expect(readdirSync('tests/sim')).toContain('story.test.ts');
 });
 
+// Nobody would notice otherwise if a number of the balance made the island far deadlier for those who play carelessly (#40).
+test('somebody careless plays ten days on enough seeds to tell, on every merge', () => {
+  const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const job = /^ {2}bot:\n([\s\S]*?)(?=^ {2}(?:#|\w))/m.exec(yml)![1]!;
+  const [, seeds, need] = /- run: npm run bot -- --seeds (\d+) --from \d+ --days 10 --style careless --need ([\d.]+) \| tee -a "\$GITHUB_STEP_SUMMARY"\n/.exec(job)!;
+  expect(Number(seeds)).toBeGreaterThanOrEqual(20);
+  expect(Number(need)).toBeGreaterThanOrEqual(0.65);
+  expect(job).toContain('run: { shell: bash }');
+  expect(job).not.toMatch(/continue-on-error|\bif: /);
+});
+
 // The same for the games that are played through (#35): twenty in a row, and some in which somebody dies, on every merge.
 test('the whole story is played on seeds 1 to 20 and after a death, whenever something is merged', () => {
   const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
