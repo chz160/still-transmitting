@@ -387,7 +387,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a part comes onto the ring, and another is fitted', open: (s) => ((s.g.sim.state.parts = { handle: 'held', coat: 'held', wheel: 'held', breaker: 'fitted' }), s.on({ type: 'part', part: 'breaker', to: 'fitted' })), sees: '.ring .gone' },
   { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
   { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
-  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count' },
+  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count [data-act=report]' },
   { name: 'the screen has seen something else', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=report]')), sees: '.station .wrong' },
   { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
   { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
