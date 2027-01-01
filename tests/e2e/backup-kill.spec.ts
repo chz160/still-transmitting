@@ -231,6 +231,8 @@ for (const way of ['is lost', 'arrives, but the answer is lost', 'arrives'] as c
 test('a code that was just shown is still there after the browser was killed, and one that was just forgotten does not come back', async () => {
   let page = await phone.on();
   await play(page, 'Play');
+  // The browser is closed without a word to the page, so nothing else would wait for this.
+  await expect.poll(() => page.evaluate(() => window.__log.includes('game: written'))).toBe(true);
   await phone.off();
   page = await phone.on();
   await button(page, 'Backup').tap();
