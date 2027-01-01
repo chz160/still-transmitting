@@ -475,6 +475,8 @@ Where this section and those above differ, this one is right.
 | The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
 | The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
 
+**Games from before.** As section 9 says. Somebody whose game was saved right beside the machete without having taken it finds it behind the wire. That is the one place where a game that is under way sees a difference.
+
 **Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
 
 **How it is kept**

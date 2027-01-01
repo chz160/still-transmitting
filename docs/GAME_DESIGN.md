@@ -588,9 +588,19 @@ crates, not the map.
 | 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 4 clues, Vale, the Warden, the way out |
 
 **The Tidewell** is drawn as a text map in `src/data/caves.ts`: that is the map, and nothing here repeats it. Its mouth is open to everybody at any time, in and out. Eight rooms lie around two pools: from the mouth one doorway leads up to the
-hall, with the cell and the captive's pack off it, and a passage leads east to the drowned room with the lantern. A gallery and the store, with the machete, join the two, so no way in there is a dead end for long. Four Hollows keep it, at fixed posts:
+hall, with the cell and the captive's pack off it, and a passage leads east to the drowned room with the lantern. A gallery and the store, with the machete behind wire, join the two, so no way in there is a dead end for long. Four Hollows keep it, at fixed posts:
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
+
+**Each cave asks for something before it gives up what it keeps.** What is wanted can be seen from the start, and whoever does not know how to get at it is stuck in front of something. The Tidewell has the first of these puzzles; the other caves get theirs later. **How they go is in `docs/PUZZLES.md` and nowhere else, because that gives them away.** What holds for all of them:
+
+- They are required. What needs doing can be done in any order that makes sense, at any hour and in any weather, and no wrong answer costs more than a few seconds or a short walk.
+- What somebody has done stays done, for them and for everybody who comes after them. Parts that belong to a puzzle take no place in the bag and cannot be dropped, stolen or used up. Whoever dies with one leaves it where it belongs, and the journal says so.
+- Nothing that a puzzle needs can be broken or built over, and it is not offered while one of the Kept near it is after the player.
+- The journal has one sentence about it under the goal, and another one after 8 minutes of play in which nothing has come of it. Neither says what to do. The map marks what somebody has laid a hand on. The signal never leads to any of it.
+- Nothing is told by colour alone or by sound alone.
+- Somebody who is brought into the Tidewell as a captive gets out as before and needs none of it.
+- In games from before there were puzzles, whatever somebody had reached stays open.
 
 **Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside. What gets past them is for the player to find out: nothing names the tool before they have it.
 
