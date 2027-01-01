@@ -4,7 +4,8 @@ import type { Play } from '../../src/platform/playsBody.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { cloneState } from '../../src/sim/save.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { armed, untilCell } from '../helpers/captive.ts';
 import { playsServer, type PlaysServer } from '../helpers/playsServer.ts';
@@ -380,6 +381,28 @@ describe('without a connection', () => {
     net = 'fine';
     await vi.advanceTimersByTimeAsync(200_000);
     expect(server.games().map(names)).toEqual([['begun', 'region fen']]);
+  });
+
+  it('two tabs with the same game never give one number twice, and neither takes anything back that the other has told', async () => {
+    const { state } = game();
+    const other = new Sim(cloneState(state)).state;
+    const a = open();
+    a.look(state);
+    await run(a, state, 30);
+    // The second one goes on with the game, and then the first again, as somebody does who has lost sight of a tab. Each of them has its own count in its memory.
+    const b = open();
+    b.look(other);
+    other.player.deeds.regions.push('fen');
+    for (let i = 0; i < 4; i++) {
+      await run(b, other, 320);
+      await run(a, state, 320);
+    }
+    const ids = new Set(sent.map(({ play }) => play.id));
+    expect(ids.size).toBe(1);
+    const numbers = sent.map(({ play }) => play.n);
+    expect(numbers.length).toBeGreaterThan(6);
+    expect(numbers).toEqual([...numbers].sort((x, y) => x - y));
+    expect(new Set(numbers).size).toBe(numbers.length);
   });
 
   it('an answer that got lost makes no second game and no second death', async () => {

@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import type { Result } from '../../src/bot/play.ts';
+import { ENDS } from '../../src/data/after.ts';
+import { STYLES } from '../../src/data/bot.ts';
 import { WAITS } from '../helpers/busy.ts';
 
 const bot = (...args: string[]) => botWith([], ...args);
@@ -66,6 +68,31 @@ it('tells what one of them does', () => {
   const one = bot('--seed', '4', '--days', '1');
   expect(one.code).toBe(0);
   expect(one.out).toMatch(/^day 1 .* goals: /m);
+});
+
+it('names every style, map and end that it takes in its help, and no other style', () => {
+  const { code, out, err } = bot('--help');
+  expect([code, err]).toEqual([0, '']);
+  const line = (option: string) => out.split('\n').find((l) => l.trimStart().startsWith(`--${option} `))!;
+  // Without what stands in brackets about one of them.
+  const styles = line('style').replace(/^ *--style +\S+ +/, '').replace(/\([^)]*\)/g, '').split(/,|\bor\b/).map((s) => s.trim()).filter(Boolean);
+  expect(styles.sort()).toEqual([...Object.keys(STYLES), 'all'].sort());
+  for (const end of [...ENDS, 'both']) expect(line('end')).toMatch(new RegExp(`\\b${end}\\b`));
+  for (const map of ['island', 'test']) expect(line('map')).toMatch(new RegExp(`\\b${map}\\b`));
+});
+
+it('takes the ends in turn by the seed with --end both, as a story does if nothing is said, and one end for all if it is named', () => {
+  /** What each process was told to play, without playing it. */
+  const ends = (...args: string[]) => {
+    const { out } = botWith(['--import', './tests/helpers/toldBot.mjs'], '--seeds', '4', '--from', '5', '--days', '1', '--need', '0', '--jobs', '2', ...args);
+    return Object.fromEntries([...out.matchAll(/^told (\d+) (\w+)$/gm)].map(([, seed, end]) => [seed, end]));
+  };
+  // By the seed and not by the place in the row, so that `--seed 6` plays the same game once more.
+  const turns = { 5: 'silence', 6: 'transmit', 7: 'silence', 8: 'transmit' };
+  expect(ends('--end', 'both')).toEqual(turns);
+  expect(ends('--story')).toEqual(turns);
+  expect(ends('--end', 'transmit')).toEqual({ 5: 'transmit', 6: 'transmit', 7: 'transmit', 8: 'transmit' });
+  expect(ends()).toEqual({ 5: 'none', 6: 'none', 7: 'none', 8: 'none' });
 });
 
 it('fails if a story does not come to its end in time, and writes all of it down', () => {

@@ -3,7 +3,7 @@ import { TICK_RATE } from '../../data/tuning.ts';
 import type { Layer } from '../mind.ts';
 import { middle } from '../places.ts';
 import { staysThere } from '../../sim/systems/capture.ts';
-import { goNear, makeRoom, spare, wants, workAt } from '../work.ts';
+import { goNear, holdsKey, makeRoom, roomForKey, spare, wants, workAt } from '../work.ts';
 
 /** Keeps room in the bag, and picks up what lies around. */
 
@@ -39,9 +39,11 @@ export const loot: Layer = {
     const t = v.target;
     if (t?.verb === 'pickup' && !t.obstacle && !t.noted && !t.drop.shed && wants(m, t.drop.item)) return m.press(t, `picks up ${t.drop.item}`);
     const p = v.me;
-    // The bag of one who died here. What does not go in stays there, and is not worth coming back for.
+    // The bag of one who died here. What does not go in stays there, and is not worth coming back for, unless it is key gear.
+    const room = roomForKey(m);
+    if (room) return room;
     if (t?.verb === 'recover' && !t.obstacle && !memory.avoided(`pack ${t.lost.id}`)) {
-      if (m.held) memory.avoid(`pack ${t.lost.id}`);
+      if (m.held && !holdsKey(m, t.lost)) memory.avoid(`pack ${t.lost.id}`);
       return m.press(t, 'takes the bag that lies there');
     }
     const bag = v.packs.find((k) => !memory.avoided(`pack ${k.id}`) && !staysThere(p, k) && Math.hypot(k.x - p.x, k.y - p.y) < BOT.bagFrom);
