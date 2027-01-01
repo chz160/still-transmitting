@@ -29,6 +29,7 @@ const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<
 
 async function load(page: Page, game: GameState): Promise<void> {
   await page.evaluate((game) => {
+    window.__gl.skip = true;
     const g = window.__game;
     const S = g.sim.constructor as new (state: object) => Sim;
     g.show(new S(game));
@@ -41,9 +42,20 @@ async function load(page: Page, game: GameState): Promise<void> {
     }
   }, game);
 }
-async function start(page: Page, game: GameState, draw = false): Promise<void> {
-  await open(page, draw);
+/**
+ * Nothing is drawn, which would take most of the time on a machine without a graphics chip: up to five minutes for one of these tests (#217). Every call is counted all the same. A test that looks at a picture has the
+ * last moments before it drawn (`picture`). Once for each page: a second one on top of it would never draw. The next game goes into the same page with `load`.
+ */
+async function start(page: Page, game: GameState): Promise<void> {
+  await open(page);
   await load(page, game);
+}
+/** Goes on to a moment of a scene, with its last pictures drawn, and takes one. */
+async function picture(page: Page, shot: string, t: number): Promise<Buffer> {
+  await until(page, shot, t - 0.2);
+  await page.evaluate(() => void (window.__gl.skip = false));
+  await until(page, shot, t);
+  return page.screenshot();
 }
 
 /** Holds the large button until the player is in the cave and what is there has been made. Returns the scene that came with the first picture. */
@@ -137,7 +149,7 @@ const same = async (page: Page, before: string) => {
 
 for (const id of CAVE_IDS) {
   test(`the first way into the ${id} shows its scene out of the dark, gives back the same game, and shows it only once`, async ({ page }) => {
-    await start(page, atMouth(id), true);
+    await start(page, atMouth(id));
     const came = await goIn(page);
     expect(came.scene).toBe(`cave ${id}`);
     expect(came.dark).toBeGreaterThan(0.9);
@@ -157,7 +169,7 @@ for (const id of CAVE_IDS) {
 }
 
 test('coming to the beacon shows the way up along the mast, in the beat of its lamps, and gives back the same game, once', async ({ page }) => {
-  await start(page, nearMast(), true);
+  await start(page, nearMast());
   expect(await walkUp(page)).toBe('beacon');
   expect(await page.evaluate(() => window.__game.sim.state.known.found)).toContain('mast');
   const before = await state(page);
@@ -181,7 +193,7 @@ test('coming to the beacon shows the way up along the mast, in the beat of its l
 interface Drawn { kept: Map<number, unknown>; animals: Map<number, unknown>; fittings: { clues: { visible: boolean }[] }; landmarks: { haloMat: { color: { r: number } } } }
 
 test('every flash of the beacon that is seen is heard, and the reverse, wherever in its beat the scene begins and goes back into play', async ({ page }) => {
-  await start(page, nearMast(), true);
+  await start(page, nearMast());
   for (const beat of [0, 0.3, 0.81, 1.5, 2.8]) {
     const game = nearMast((s) => {
       // The tick is that of the moment in which it comes, so the walk there is left out.
@@ -224,8 +236,9 @@ test('neither the Kept nor an animal nor anything to read is in the picture of a
   const one = newGame({ seed: 5, area: 'island' });
   const { x, y } = one.state.player;
   const [kept, animal] = [spawnKept(one, 'watcher', x, y), spawnAnimal(one, 'hare', x, y)];
+  await open(page);
   for (const [game, come] of [[atMouth('choir'), goIn], [nearMast(), walkUp]] as const) {
-    await start(page, game, true);
+    await load(page, game);
     expect(await come(page as never)).toBeTruthy();
     const seen = await page.evaluate(([kept, animal]) => {
       const g = window.__game;
@@ -358,18 +371,20 @@ for (const [place, { game, come, moments }] of Object.entries(PLACES_OF)) {
 
 const HIDDEN = '.hud, .scene, .night { visibility: hidden !important }';
 test('the picture of play goes into that of the beacon without a blink, and the last picture of each is the first of play', async ({ page }) => {
+  await open(page);
   for (const [come, game, shot, s] of [[walkUp, nearMast(), 'back', AT_BEACON], [goIn, atMouth('choir'), 'back', IN_CAVES.choir]] as const) {
-    await start(page, game, true);
+    await load(page, game);
     expect(await come(page as never)).toBeTruthy();
     if (come === walkUp) expect(await page.evaluate(() => window.__game.scenes.dark)).toBe(0);
-    await page.addStyleTag({ content: HIDDEN });
-    await until(page, shot, s.shots[1]!.seconds - 0.06);
-    const last = await page.screenshot();
+    const hidden = await page.addStyleTag({ content: HIDDEN });
+    const last = await picture(page, shot, s.shots[1]!.seconds - 0.06);
     await page.evaluate(() => {
       while ((window.__game.mode as string) === 'scene') window.__frames(1, 20);
       window.__frames(1, 1);
     });
     const { mean, changed } = await compare(page, last, await page.screenshot());
+    // The next one is gone into by a button.
+    await hidden.evaluate((tag) => (tag as HTMLElement).remove());
     console.log(`${s.id}: mean ${mean.toFixed(2)}, changed ${(changed * 100).toFixed(2)}%`);
     expect(changed).toBeLessThan(0.02);
   }
@@ -377,11 +392,11 @@ test('the picture of play goes into that of the beacon without a blink, and the 
 
 test('each can be told from the others, by its picture alone', async ({ page }) => {
   const pictures: Partial<Record<CaveId, Buffer>> = {};
+  await open(page);
   for (const id of CAVE_IDS) {
-    await start(page, atMouth(id), true);
+    await load(page, atMouth(id));
     await goIn(page);
-    await until(page, 'dark', 2.6);
-    pictures[id] = await page.screenshot();
+    pictures[id] = await picture(page, 'dark', 2.6);
   }
   for (const a of CAVE_IDS) for (const b of CAVE_IDS) if (a < b) {
     const { mean, changed } = await compare(page, pictures[a]!, pictures[b]!);
@@ -391,7 +406,7 @@ test('each can be told from the others, by its picture alone', async ({ page }) 
 });
 
 test('at night the lamps of the mast are what one sees', async ({ page }) => {
-  await start(page, nearMast(() => {}, { after: NIGHT }), true);
+  await start(page, nearMast(() => {}, { after: NIGHT }));
   expect(await walkUp(page)).toBe('beacon');
   fits('beacon at night', await watch(page));
 });

@@ -97,9 +97,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, contrast, choir-views, cave-views, rootcellar-views, growth, playthrough-days, playthrough-raid, playthrough-end]
+        part: [1, 2, 3, 4, 5, 6, 7, contrast, choir-views, cave-views, rootcellar-views, growth, place-scenes, playthrough-days, playthrough-raid, playthrough-end]
     env:
-      APART: contrast|choir-views|cave-views|rootcellar-views|growth|playthrough-days|playthrough-raid|playthrough-end
+      APART: contrast|choir-views|cave-views|rootcellar-views|growth|place-scenes|playthrough-days|playthrough-raid|playthrough-end
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
