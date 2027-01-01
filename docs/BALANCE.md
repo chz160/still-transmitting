@@ -120,7 +120,24 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 | Minutes, middle (from to) | 125 (107 to 143) | 77 (62 to 95) |
 | Awake in the dark outside, minutes a game | 36 | 1 |
 
-(Measured before #216. Since then visitors whom a fire or closed walls keep out go away after some 40 s, so whoever waits for that is no longer up for most of the night.) It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
+(All of this was measured before #216. What is different since then stands below.) It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
+
+### Since visitors give up at a fire or closed walls (#216)
+
+Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. No number for the interest of the Kept was changed. Same seeds, the tables of this page against the version with #216:
+
+| Who | Before | After |
+|---|---|---|
+| Careful stories, seeds 1 to 5 | 5 of 5 to the end, day 7 to 11 | 5 of 5, day 7 to 13. Seeds 1, 3, 4 and 5 are the same game |
+| Careful, 10 days, seeds 21 to 36 | 15 of 16 lived | 15 of 16 |
+| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight to boars, three to the Kept: all three by day, in the open |
+| Newcomer stories, seeds 1 to 12, to the end | 12 of 12 | 12 of 12 |
+| their evenings: watch, scout, probe, raid | 62, 86, 74, 5 | 153, 49, 6, 1 |
+| games with a raid | 5 of 12 | 1 of 12 |
+| minutes, middle (from to) | 125 (107 to 143) | 105 (74 to 124) |
+| awake in the dark outside, minutes a game | 36 | 18 |
+
+**So somebody who sits by the fire for a while and then goes to bed is now mostly only watched,** much like one who goes to bed at dark. The raids that this pass had brought to them came from nights on which they could not sleep. Whether that is too few is a question for chz160.
 
 ### Three and ten days
 
