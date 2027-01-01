@@ -531,6 +531,8 @@ Where this section and those above differ, this one is right.
 
 **Sounds.** All surroundings at once had stood at 15.5 of 16 MB. Now only those are kept that can be heard or were heard last (`BEDS_KEPT`), and the next one is asked for as soon as somebody comes near enough for it to begin, before it can be heard. Measured along a way through all places it is 14.7 MB at the worst. None was late.
 
+**The automated player** needs 121 to 141 s for all of it, from the mouth and back to it, and 20 of 20 careful stories come to the end, on day 11 in the middle (9 before) and after 48 minutes (43). After a death for good right after the bang, the hook, the winch or the lever somebody else finishes it in every case.
+
 **Still not sure**
 - Whether people see that he taps the same thing over and over, or take him for a guard with a habit. The second line in the journal says it.
 - Whether the sixth hook is seen. The button finds it from 1.7 m, and it glints.

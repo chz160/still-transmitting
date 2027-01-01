@@ -260,7 +260,7 @@ Measured on a computer without a graphics chip.
 
 | | Before | After |
 |---|---|---|
-| First load, compressed | 638.2 KB | @LOAD@ KB, of 1,536 |
+| First load, compressed | 638.2 KB | 650.8 KB, of 1,536 |
 | Heaviest view outside, with a base of 60, a raid of 7 and all animals | 229,304 triangles, 177 calls | 229,304 triangles, 177 calls |
 | In the Rootcellar, from every place | 28 calls | 37 calls, 74,906 triangles |
 | With twelve of the Kept at the table, also while the picture is drawn back | - | 49 calls, 73,926 triangles |
