@@ -33,7 +33,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input, type Stack } from '../../src/sim/types.ts';
-import { bare, FIELD, mark, raise, standAt } from '../helpers/build.ts';
+import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run } from '../helpers/inputs.ts';
@@ -937,6 +937,24 @@ describe('when there is nothing left to do', () => {
     } });
     expect(r.broken).toMatch(/stuck for 60 s .*explore, finds no way to anywhere/);
     expect([r.stood, r.survived]).toEqual([true, false]);
+  });
+
+  it('takes down a wall of its own if it has shut itself in, and the one that leads out', () => {
+    const sim = field();
+    const m = new Mind({ seed: 1 });
+    // As in #221: one wall under its feet, its own to the north and the south, and those of somebody else beside it. Behind the one to the south there is only a hole.
+    const others = [[-1, 0], [1, 0], [-1, 2], [1, 2], [0, 3]] as const;
+    for (const [x, y] of others) raise(sim, 'wall', FIELD.x + x, FIELD.y + y);
+    m.perceive(sim);
+    m.memory.known.fill(1);
+    sim.state.player.pack = [{ item: 'wood', n: 12 }];
+    sim.step(m.toInput({ why: 'builds', commands: ([[0, -1], [0, 1]] as const).map(([x, y]) => ({ type: 'place', kind: 'wall', x: FIELD.x + x, y: FIELD.y + y, rot: 0 })) }));
+    const [north, south] = sim.state.structures.slice(-2).map((s) => fill(sim, s));
+    const ground = raise(sim, 'wall', FIELD.x, FIELD.y);
+    expect([north!.solid, south!.solid, ground.solid]).toEqual([true, true, false]);
+    const { inputs } = letPlay(sim, [exploring], 20, { mind: m });
+    expect(inputs.flatMap((i) => i.commands)).toEqual([{ type: 'dismantle', id: north!.id }]);
+    expect(Math.hypot(sim.state.player.x - FIELD.x, sim.state.player.y - FIELD.y)).toBeGreaterThan(5);
   });
 
   it('does not put into the box what it takes out of it', () => {

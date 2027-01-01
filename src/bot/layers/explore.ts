@@ -1,5 +1,7 @@
+import { BUILD } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
-import { frontier, somewhere } from '../places.ts';
+import { frontier, middle, somewhere, wayOut } from '../places.ts';
+import { goNear } from '../work.ts';
 
 /** Goes where it has not been. */
 export function explore(m: Mind, why: string, far?: (x: number, y: number) => number): Act | null {
@@ -21,8 +23,8 @@ export function explore(m: Mind, why: string, far?: (x: number, y: number) => nu
 }
 
 /**
- * Everything is seen and done: it walks about, from one known place to another. If there is no such place, it is shut in. It does not call that
- * having nothing to do, so that `play` finds it standing there.
+ * Everything is seen and done: it walks about, from one known place to another. If there is no such place, it is shut in. If it has done that itself, it takes down a piece of its own. Otherwise it does
+ * not call that having nothing to do, so that `play` finds it standing there.
  */
 function stroll(m: Mind): Act {
   const { me } = m.view;
@@ -30,7 +32,12 @@ function stroll(m: Mind): Act {
   m.walk ??= somewhere(m);
   const move = m.walk && m.legs.toward(`stroll ${m.walk.x},${m.walk.y}`, m.walk, 1);
   if (move) return { why: 'has nothing to do and walks about', move, rest: true };
+  // Only if there is no such place. That it finds no way to one of them happens in the open as well.
+  const piece = m.walk ? null : wayOut(m);
   m.walk = null;
+  const go = piece && goNear(m, `way out ${piece.id}`, middle(piece), BUILD.reach, `goes to take down a ${piece.kind}`);
+  if (go) return go;
+  if (piece && go === null) return { why: `takes down a ${piece.kind} to get out`, commands: [{ type: 'dismantle', id: piece.id }] };
   return { why: 'finds no way to anywhere' };
 }
 

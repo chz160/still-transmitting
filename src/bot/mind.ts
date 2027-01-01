@@ -121,6 +121,8 @@ export class Mind {
   private needed = new Map<ItemId, number>();
   /** Where it means to stand to work on a piece. */
   side: { key: string; at: Point | null; since: number | null; tried: Point[] } | null = null;
+  /** Where it has marked something out itself, as `x,y`. What stands there is its own, and it knows that it may take it down. */
+  readonly laid = new Set<string>();
   /** Whether the thumb was on the button in the last tick. */
   held = false;
   private sim!: Sim;
@@ -181,6 +183,7 @@ export class Mind {
     this.warming = false;
     this.signals = [];
     this.filling.clear();
+    this.laid.clear();
     this.needed.clear();
   }
 
@@ -253,6 +256,7 @@ export class Mind {
 
   toInput(act: Act | null): Input {
     this.held = act?.action ?? false;
+    for (const c of act?.commands ?? []) if (c.type === 'place') this.laid.add(`${c.x},${c.y}`);
     const { x, y } = act?.move ?? { x: 0, y: 0 };
     // A stick goes no farther than to its rim. No minus zero: a written input has none, and it would come back as another.
     const far = Math.max(1, Math.hypot(x, y));

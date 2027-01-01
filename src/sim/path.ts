@@ -202,6 +202,15 @@ export class Paths {
     return free.length > 0 && free.every((t) => now.of[t] !== now.main);
   }
 
+  /**
+   * Whether the ground itself keeps somebody at a place away from most of the map, as in a hollow between cliffs. Nothing that is built counts, because that can be taken down. In a cave it says nothing: a barrier
+   * divides the ground there, and is no reason to be anywhere else.
+   */
+  marooned(a: Area, at: Point): boolean {
+    const { of, main } = this.patchesOf(a, 'bare');
+    return !a.cave && of[this.footing(a, at)] !== main;
+  }
+
   /** The tile that can be walked to which is nearest to a goal that cannot. */
   private nextTo(a: Area, from: Point, to: Point): Point {
     const { of } = this.patchesOf(a);
