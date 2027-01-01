@@ -195,6 +195,22 @@ svg {
   height: calc(108 * var(--u));
   border-width: 3px;
 }
+/* Fills up while it is held for something that takes its time. */
+.btn.main.works::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, #fff3dc calc(var(--held, 0) * 100%), transparent 0);
+}
+.btn.main.works > svg {
+  position: relative;
+}
+/* Dark on both, with the thumb still down or not. */
+.btn.main[data-verb].works {
+  background: #7d8a84;
+  color: #132024;
+}
 .btn.main[data-verb='none'] {
   color: #ffffff66;
 }
@@ -524,7 +540,7 @@ svg {
   visibility: hidden;
 }
 /* On a small phone its words lie where these are. */
-.hud:has(+ .layer > :is(.card, .settings, .decide, .talk)) > :is(.top, .tag, .banner, .wire) {
+.hud:has(+ .layer > :is(.card, .settings, .decide, .talk)) > :is(.top, .tag, .banner, .ring, .wire) {
   visibility: hidden;
 }
 
@@ -1036,6 +1052,14 @@ svg {
 .cues i[data-look='voice'] {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cg stroke='%230b2226' stroke-width='4.500'%3E%3Cpath d='M16.300 7.800a6 6 0 0 0 0 8.400M12.700 4.200a11 11 0 0 0 0 15.600M9.900 1.400a15 15 0 0 0 0 21.200'/%3E%3Cpath d='M20.500 12h.01' stroke-width='7'/%3E%3C/g%3E%3Cg stroke='%23a6f5e4' stroke-width='2'%3E%3Cpath d='M16.300 7.800a6 6 0 0 0 0 8.400M12.700 4.200a11 11 0 0 0 0 15.600M9.900 1.400a15 15 0 0 0 0 21.200'/%3E%3Cpath d='M20.500 12h.01' stroke-width='4.500'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
+/* The same while it has too little: nothing but the waves, and they are thin and broken. Nobody is to follow it, so nothing points. */
+.cues i[data-look='thin'] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  rotate: var(--turn);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cg stroke-dasharray='20 20'%3E%3Cpath pathLength='100' stroke='%230b2226' stroke-width='4.200' d='M14 2.500a13.500 13.500 0 0 1 0 19'/%3E%3Cpath pathLength='100' stroke='%230b2226' stroke-width='4.200' d='M6.500 4.800a11 11 0 0 1 0 14.400'/%3E%3Cpath pathLength='100' stroke='%23a6f5e4' stroke-width='1.800' d='M14 2.500a13.500 13.500 0 0 1 0 19'/%3E%3Cpath pathLength='100' stroke='%23a6f5e4' stroke-width='1.800' d='M6.500 4.800a11 11 0 0 1 0 14.400'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
 @keyframes mark {
   0% {
     opacity: 0;
@@ -1200,8 +1224,9 @@ svg {
     opacity: 0;
   }
 }
-/* Where one has come to. Below the player and between the thumbs, the only place that is free. */
-.banner {
+/* Where one has come to, and what is on the ring. Below the player and between the thumbs, the only place that is free. The name waits for the ring. */
+.banner,
+.ring {
   position: absolute;
   /* In the middle between where the joystick rests and the Dodge button, which with a notch on a small phone is all the room there is. */
   --from: calc(var(--sl) + 184px);
@@ -1209,8 +1234,10 @@ svg {
   left: calc((100% + var(--from) - var(--to)) / 2);
   bottom: calc(var(--sb) + 28px);
   width: max-content;
-  max-width: min(340px, 100% - var(--from) - var(--to));
   translate: -50%;
+}
+.banner {
+  max-width: min(340px, 100% - var(--from) - var(--to));
   padding: 3px 12px 5px;
   border-radius: 12px;
   background: var(--panel);
@@ -1221,7 +1248,8 @@ svg {
 .lefty .wire {
   left: max(50% - 61px, var(--sl) + var(--edge) + 208 * var(--u) + 4px);
 }
-.lefty .banner {
+.lefty .banner,
+.lefty .ring {
   --from: calc(var(--sl) + var(--edge) + 182 * var(--u) + 8px);
   --to: calc(var(--sr) + 184px);
 }
@@ -2026,6 +2054,26 @@ button.tile {
   background: #132024;
   border-color: #ffe9b0;
 }
+/* What somebody has worked at in there: a ring while something is to be done, and then a dot. */
+.map .worked {
+  position: absolute;
+  left: 50%;
+  top: 36px;
+  translate: -50%;
+  display: flex;
+  gap: 2px;
+}
+.map .worked i {
+  width: 12px;
+  height: 12px;
+  border: 3px solid #ffe9b0;
+  border-radius: 50%;
+  background: #132024;
+  box-shadow: 0 0 0 1.5px #132024;
+}
+.map .worked .finished {
+  background: #ffe9b0;
+}
 /* Somebody who rests there. */
 .map .pin.rest::before {
   inset: 16px;
@@ -2207,6 +2255,62 @@ button.tile {
   }
 }
 
+/* The ring with the parts for the puzzles: above the places of the bag, and for a moment in the game. */
+.parts,
+.ring > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.parts {
+  margin-bottom: 8px;
+}
+.part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border: 2px solid #ffe9b0a0;
+  border-radius: 18px;
+  background: var(--panel-solid);
+  color: var(--ink);
+}
+.part svg {
+  width: 24px;
+}
+.part:not(:has(b)) {
+  padding: 0 7px;
+}
+.part b {
+  font-weight: 650;
+}
+.part.news {
+  border-color: var(--guide);
+}
+.part.gone {
+  border-style: dashed;
+}
+/* With the largest buttons there is no room for all of them. The rest are in the bag. */
+@media (max-width: 860px) {
+  .ring .part:not(.news) {
+    display: none;
+  }
+}
+.ring > div {
+  justify-content: center;
+  animation: toast-ring 3s linear both;
+}
+@keyframes toast-ring {
+  0%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* The journal */
 .notes h3 {
   margin: 4px 0 0;
@@ -2261,6 +2365,56 @@ button.tile {
 .menu .goal {
   color: var(--ink);
   line-height: 23px;
+}
+/* What has been begun in a cave, and the picture of what somebody has to count. */
+.menu .puzzle {
+  padding-top: 8px;
+  border-top: 2px dashed var(--line);
+  color: var(--ink);
+  line-height: 23px;
+}
+.round {
+  display: grid;
+  gap: 2px;
+}
+.round > div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.round > div > svg {
+  width: 72px;
+  height: 44px;
+}
+.round span {
+  display: flex;
+  gap: 3px;
+}
+.round span > * {
+  width: 26px;
+  height: 26px;
+}
+/* One that nobody has looked at. */
+.round i {
+  scale: 0.5;
+  border: 4px dotted var(--dim);
+  border-radius: 50%;
+}
+
+@media (max-width: 660px) {
+  .round > div {
+    grid-template-columns: 52px 1fr;
+    gap: 6px;
+  }
+  .round > div > svg {
+    width: 52px;
+    height: 32px;
+  }
+  .round span > * {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 /* Full-screen pages */
@@ -2600,6 +2754,202 @@ button.tile {
   }
   .talk .go + .go {
     margin-top: 0;
+  }
+}
+/*
+ * The stations of the puzzles. In the frame of a note, but what is read glows green on a screen with a thick rim. Every number has its two arrows right below it, in the order of the drawings.
+ */
+.screen {
+  --glow: #93f2ab;
+  width: 100%;
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  border: 12px solid #4a524c;
+  border-top-color: #5b645d;
+  border-bottom-color: #363d38;
+  border-radius: 16px;
+  background: repeating-linear-gradient(#ffffff08 0 2px, transparent 2px 4px), #06120b;
+  box-shadow: inset 0 0 0 2px #020604, inset 0 0 38px #1f6b3d66;
+  color: var(--glow);
+  font-family: ui-monospace, 'SF Mono', 'Roboto Mono', 'Droid Sans Mono', Menlo, monospace;
+}
+.screen .scroll {
+  padding: 14px 18px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: grid;
+  gap: 9px;
+  /* As on paper: a dark edge says that it goes on. */
+  background: linear-gradient(#06120b 0 0) bottom / 100% 20px no-repeat local, linear-gradient(transparent, #000c) bottom / 100% 20px no-repeat;
+}
+.page .screen p {
+  max-width: none;
+  font-size: 17px;
+  line-height: 1.38;
+}
+.page .screen .first {
+  padding-bottom: 8px;
+  border-bottom: 2px dashed;
+}
+.count .screen {
+  gap: 10px;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 12px 10px 14px;
+}
+.page .screen .asks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.page .screen .wrong {
+  border-color: currentColor;
+}
+.asks svg {
+  flex: none;
+  width: 30px;
+}
+.dials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+}
+.dial {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  justify-items: center;
+  gap: 4px 0;
+  min-height: 0;
+}
+.dial > svg {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 150px;
+  height: 100%;
+  max-height: 100px;
+}
+.dial output {
+  grid-area: 2 / 2;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 56px;
+}
+.dial button {
+  grid-area: 2 / 1;
+  width: 64px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #93f2ab80;
+  border-radius: 10px;
+  background: #143322;
+  color: inherit;
+}
+.dial output + button + button {
+  grid-column: 3;
+}
+.dial button svg {
+  width: 30px;
+}
+.dial button.off {
+  border: 2px dashed #93f2ab59;
+  background: none;
+  color: #93f2ab80;
+}
+.station .go {
+  min-height: 64px;
+  margin-top: 0;
+}
+.station .go.quiet {
+  min-height: 52px;
+}
+@media (max-width: 800px), (max-height: 380px) {
+  .screen {
+    border-width: 7px;
+    border-radius: 12px;
+  }
+  .screen .scroll {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .count .screen {
+    gap: 4px;
+    padding: 6px;
+  }
+  .page .screen .asks {
+    min-height: 40px;
+    font-size: 17px;
+  }
+  .dials {
+    gap: 6px;
+  }
+  .dial {
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+  }
+  .dial button {
+    width: 52px;
+  }
+}
+/* Room for one row at most, or the places of the bag would go off the page. */
+@media (max-width: 800px), (max-height: 380px) {
+  .parts .part {
+    padding: 0 7px;
+  }
+  .parts b {
+    display: none;
+  }
+}
+@media (max-width: 660px), (max-height: 330px) {
+  .page .screen p {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .station .go,
+  .station .go.quiet {
+    min-height: 52px;
+  }
+  /* With a notch on both sides all of this is needed for six buttons as wide as a thumb. */
+  .page.count {
+    grid-template-columns: minmax(0, 1fr) 118px;
+    gap: 10px;
+  }
+  .count .go {
+    padding: 0 4px;
+  }
+  .count .screen {
+    padding: 4px 3px;
+    border-width: 5px;
+  }
+  .dial {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 4px;
+  }
+  .dial output {
+    grid-area: 2 / 1 / span 1 / span 2;
+    font-size: 32px;
+    line-height: 34px;
+  }
+  .dial button {
+    grid-area: 3 / 1;
+    width: 100%;
+    max-width: 64px;
+    height: 50px;
+  }
+  .dial output + button + button {
+    grid-column: 2;
   }
 }
 /*

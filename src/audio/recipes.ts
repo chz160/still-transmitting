@@ -218,6 +218,67 @@ export const SOUNDS: Record<SoundName, Recipe> = {
       v.tone('sine', 2093, 2093, 0.2, 0.05, at, 0.05, hold);
     }
   },
+  /** The same note when the beacon has too little: it sinks, catches itself and sinks again, and there are holes in it. The pitch is still the one that everybody knows by then. */
+  thin: (v) => {
+    for (const [at, hold, to, gain] of [[0, 0.5, 1010, 0.11], [0.72, 0.16, 975, 0.07], [1.05, 0.34, 940, 0.09], [1.62, 0.08, 905, 0.05], [1.86, 0.5, 830, 0.06]] as const) {
+      v.tone('sine', 1047, to, 0.16, gain, at, 0.03, hold);
+      v.tone('sine', 2093, to * 2, 0.1, gain * 0.35, at, 0.03, hold);
+    }
+    for (const at of [0.62, 1.52, 1.78]) v.noise('bandpass', 2600, 2200, 5, 0.03, 0.5, at, 0.002);
+  },
+  /** Two heavy contacts that meet, and the box rings after them. */
+  clack: (v) => {
+    v.tone('triangle', 260, 120, 0.16, 0.45);
+    v.noise('bandpass', 1900, 1300, 2.5, 0.05, 1.3);
+    v.noise('bandpass', 2700, 2100, 4, 0.04, 1, 0.07);
+    v.tone('triangle', 1180, 1165, 0.35, 0.1, 0.07);
+    v.tone('triangle', 660, 672, 0.7, 0.14, 0.12, 0.15, 0.2);
+  },
+  /** A lever that nothing holds: it swings down, hits its stop and jumps once. */
+  drops: (v) => {
+    v.noise('bandpass', 800, 1700, 1.6, 0.2, 0.3, 0, 0.12);
+    for (const [at, gain] of [[0.3, 1], [0.47, 0.45]] as const) {
+      v.tone('triangle', 420, 240, 0.09, 0.35 * gain, at, 0.002);
+      v.noise('bandpass', 1500, 900, 2.2, 0.07, 1.1 * gain, at, 0.002);
+    }
+  },
+  /** A transformer, far off: one steady tone with all its overtones, which comes up and stays. No beat as in the hum of the Kept, and nothing in it that moves. */
+  mains: (v) => {
+    for (const [pitch, gain] of [[100, 0.12], [200, 0.08], [400, 0.07], [600, 0.12], [800, 0.07], [1000, 0.05], [1200, 0.03]] as const) v.tone('triangle', pitch, pitch, 1.1, gain, 0, 0.9, 1.6);
+  },
+  /** A sleeve on glass, there and back, with grit under it. */
+  wipe: (v) => {
+    v.noise('bandpass', 1500, 2600, 1.6, 0.16, 0.45, 0, 0.07);
+    v.noise('bandpass', 2400, 1300, 1.6, 0.18, 0.4, 0.26, 0.07);
+  },
+  /** A lamp that has been cold for years: a tick in the glass, and a small clear note. */
+  lampOn: (v) => {
+    v.noise('bandpass', 3300, 2900, 7, 0.02, 1.1);
+    v.tone('triangle', 1568, 1568, 0.22, 0.09, 0.02, 0.01, 0.03);
+    v.noise('bandpass', 2500, 2300, 6, 0.02, 0.5, 0.11);
+  },
+  /** An electric bolt goes back, and a door of wire swings open and shakes. */
+  cage: (v) => {
+    v.tone('square', 190, 185, 0.05, 0.1, 0, 0.004, 0.2);
+    v.noise('bandpass', 1700, 1500, 3, 0.05, 1.2, 0.27);
+    for (let i = 0; i < 6; i++) v.tone('triangle', 1900 + (i % 3) * 430, 1850 + (i % 3) * 430, 0.09, 0.1 - i * 0.012, 0.4 + i * 0.085, 0.002);
+  },
+  /** Bolts, and planks that run up in their groove. */
+  slides: (v) => {
+    v.noise('bandpass', 1800, 1500, 3, 0.05, 1);
+    v.noise('bandpass', 700, 1300, 1.3, 0.3, 0.6, 0.1, 0.12, 0.25);
+    v.tone('triangle', 330, 190, 0.1, 0.35, 0.72, 0.003);
+    v.noise('bandpass', 1200, 800, 1.8, 0.07, 0.8, 0.72);
+  },
+  /** Two short notes of an old machine, the second higher. */
+  agrees: (v) => {
+    v.tone('square', 784, 784, 0.05, 0.07, 0, 0.005, 0.08);
+    v.tone('square', 1175, 1175, 0.1, 0.07, 0.17, 0.005, 0.14);
+  },
+  /** The same note twice, and dull. It is a no and not a warning. */
+  denied: (v) => {
+    for (const at of [0, 0.19]) v.tone('square', 587, 580, 0.04, 0.08, at, 0.005, 0.09);
+  },
   /**
    * The beacon once it has the modulator. The pitch of `signal`, but it wavers now as if something were carried on it: seven notes as uneven as words, over a steady one. It is no voice, and nobody
    * could take it for one. The words are read.

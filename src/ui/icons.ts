@@ -32,6 +32,16 @@ const PATHS = {
   talk: '<path d="M3.500 5h12v8.500H9L5.500 17v-3.500h-2z"/><path d="M18 9h2.500v8.500H19V21l-3.500-3.500H11"/><path d="M7 8.200h5M7 10.700h3"/>',
   /** A switch, and what comes on. */
   start: '<path d="M13 2.500 5.500 13.500H11L10 21.500l8-11.500h-5.500z"/>',
+  /** The stations of the puzzles: a big lever that goes up, a cloth on glass, and a button in the wall. */
+  throw: '<path d="M4 13.500h11v7H4zM9.500 13.500 16 4.500"/><circle fill="currentColor" cx="16.800" cy="3.800" r="2"/><path d="M20 15V9M17.500 11.200 20 8.700l2.500 2.500"/>',
+  wipe: '<path d="M3 3.500h12v5M3 3.500v17h7"/><path fill="currentColor" d="m9.500 13 6-3.500 6 6-4.500 5.500c-3 .3-6.500-2.500-7.500-8z"/><path d="M6.500 7v5M18.500 4v3M21.500 6.500 19.500 8.500"/>',
+  press: '<path d="M4 20.500h16M6.500 20.500v-4h11v4"/><path d="M12 3v9M8.500 9l3.500 3.500L15.500 9"/>',
+  /* On the ring */
+  handle: '<path d="M4 18.500h8V6h7.500"/><circle cx="4.500" cy="18.500" r="2"/><path d="M19.500 3.500v5" stroke-width="3.500"/>',
+  breaker: '<path d="M6 3.500h12v17H6z"/><path fill="currentColor" d="M10 7h4v5h-4z"/><path d="M9.500 16.500h5M12 3.500V1.500M12 22.500v-2"/>',
+  wheel: '<circle cx="12" cy="12" r="8.500"/><circle fill="currentColor" cx="12" cy="12" r="2"/><path d="M12 3.500v6.500M12 14v6.500M3.500 12H10M14 12h6.500"/>',
+  coat: '<path d="m8.500 3-5.500 4 2 5 2-1v10h10V11l2 1 2-5-5.500-4L12 6.500z"/><path d="M12 6.500V21"/>',
+  crystal: '<path d="M8 3.500h8l3 5-7 12-7-12z"/><path d="M5 8.500h14M9.500 8.500 12 20.500l2.500-12"/>',
   read: '<path d="M12 6.500C9.500 4.800 6 4.300 2.500 4.800v13.700c3.500-.5 7 0 9.500 1.700 2.500-1.700 6-2.200 9.500-1.700V4.800C18 4.300 14.500 4.800 12 6.500zM12 6.500v13.700"/><path d="M5.500 9c1.300 0 2.500.2 3.700.6M5.500 12.700c1.300 0 2.500.2 3.700.6M18.500 9c-1.300 0-2.500.2-3.700.6" stroke-width="1.500"/>',
   take: '<path d="M12 14V4M8 7.500 12 3.500l4 4"/><path d="M4 13v7h16v-7"/>',
   store: '<path d="M4 11h16v9H4zM4 11V7.500L20 5v3M10.500 15h3"/>',

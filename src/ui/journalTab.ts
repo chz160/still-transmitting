@@ -1,7 +1,10 @@
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../data/clues.ts';
 import { PLACES } from '../data/places.ts';
 import { PEOPLE } from '../data/story.ts';
+import { ROUND } from '../data/puzzles.ts';
+import { isDone, partBack, puzzleLine, roundSeen } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
+import { lampDrawing, ROOM_DRAWINGS } from './drawings.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
@@ -75,13 +78,26 @@ export class JournalTab implements Tab {
   }
 
   update(): void {
+    const { sim } = this.shell;
     const html = this.sections().filter((s) => s.rows.length).map((s) => `<h3>${s.title}</h3>${s.rows.join('')}`).join('');
     const { scroller } = this.roll;
     const at = scroller.scrollTop;
     scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
     scroller.scrollTop = at;
     this.roll.mark();
-    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(this.shell.sim)}</p></div>`;
+    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}</div>`;
+  }
+
+  /** What they have been asked to count, as far as somebody has looked at it: one lamp for each that hangs there. Nobody has to write anything down, and whoever comes next has it as well. */
+  private round(): string {
+    const { sim } = this.shell;
+    const seen = isDone(sim, 'tideCount') ? null : roundSeen(sim, 'tidewell');
+    if (!seen) return '';
+    return `<div class="round">${seen.map((lamps, i) => {
+      const { name, svg } = ROOM_DRAWINGS[ROUND.rooms[i]!]!;
+      const says = `${name}: ${lamps.filter((l) => l).length} burn, ${lamps.filter((l) => l === false).length} are broken, ${lamps.filter((l) => l === null).length} not looked at`;
+      return `<div role="img" aria-label="${says}">${svg}<span>${lamps.map((l) => (l === null ? '<i></i>' : lampDrawing(l))).join('')}</span></div>`;
+    }).join('')}</div>`;
   }
 
   press(b: HTMLElement): void {

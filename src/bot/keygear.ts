@@ -1,9 +1,11 @@
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { CAVES } from '../data/caves.ts';
+import { GATES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, type StepId } from '../data/puzzles.ts';
 import { PLACES, type CaveId } from '../data/places.ts';
 import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { AreaId, Structure } from '../sim/types.ts';
+import type { Area } from '../sim/world/area.ts';
 import { getArea, mouthOf } from '../sim/world/world.ts';
 import { atHandFrom, opens, overSpores, reachOf } from './reach.ts';
 
@@ -88,6 +90,44 @@ const nearMouth = (id: CaveId, reach: Uint8Array): boolean => {
   return false;
 };
 
+/** Whether somebody gets near enough to a place to lay a hand on it. */
+const inReach = ({ w }: Area, reach: Uint8Array, { x, y }: Point, far: number): boolean => {
+  for (let ty = Math.floor(y - far); ty <= y + far; ty++) for (let tx = Math.floor(x - far); tx <= x + far; tx++) if (reach[ty * w + tx] && Math.hypot(tx + 0.5 - x, ty + 0.5 - y) < far) return true;
+  return false;
+};
+
+/**
+ * What keeps somebody from ever getting at a thing that is behind a puzzle, or null. What has been done stays done, and everything else has to be there to be done: each station where a hand gets
+ * to it, each part that fits somewhere in a place where it can be had, and whatever is asked about in sight.
+ */
+function stuckAt(sim: Sim, id: CaveId, land: AreaId, reach: ReadonlyMap<AreaId, Uint8Array>): string | null {
+  const gate = GATES[id];
+  const at = sim.state.puzzles[id];
+  if (!gate || at?.open || sim.state.finale.end) return null;
+  const near = (area: AreaId, p: Point, far: number) => reach.has(area) && inReach(getArea(area), reach.get(area)!, p, far);
+  const todo: StepId[] = [gate.step];
+  const met = new Set<StepId>();
+  while (todo.length) {
+    const step = todo.pop()!;
+    const { needs, by, gives, fits } = STEPS[step];
+    if (met.has(step) || (gives ? sim.state.parts[gives] !== undefined : at?.steps[step] !== undefined)) continue;
+    met.add(step);
+    todo.push(...needs, ...STEP_IDS.filter((s) => fits !== undefined && STEPS[s].gives === fits));
+    if (by) continue;
+    const places = [...reach.keys()].flatMap((area) => getArea(area).stations.map((s) => ({ ...s, area })));
+    // One that only tells what there is to do is read where the answer is given.
+    const where = STATION_IDS.filter((s) => STATIONS[s].step === step || STEP_IDS.some((o) => STATIONS[s].step === o && STEPS[o].needs.includes(step)));
+    // From another map than that of the caves there is no way to walk there. Then it is as if there were.
+    if (mouthOf(id).area !== land && where.every((s) => STATIONS[s].outside)) continue;
+    if (!places.some((s) => where.includes(s.id) && near(s.area, s, STATION.reach))) return `nobody gets to where ${step} is done`;
+  }
+  const { round } = getArea(id).cave!;
+  const dark = round.find((l) => !near(id, l, ROUND.noted));
+  return dark && met.size ? `nobody gets to see the lamp at ${dark.x}, ${dark.y}` : null;
+}
+/** Whether a thing is still where the puzzle keeps it. */
+const isGuarded = (o: Found): boolean => isSource(o) && GATES[o.area as CaveId]?.gear === o.item;
+
 const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 const NONE: ReadonlySet<ItemId> = new Set();
 
@@ -140,6 +180,7 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
   let free = !getArea(p.area).cave;
   let left = found.filter((o) => o.how !== 'carried');
   let last: Uint8Array | null = null;
+  let lastReach: ReadonlyMap<AreaId, Uint8Array> = new Map();
   // The open land does not change with what somebody has: its barriers are the mouths, and those are asked for by name.
   const outside = reachOf(sim, getArea(land), getArea(p.area).cave ? mouthOf(p.area) : p, NONE, 'nothing');
   for (let more = true; more; ) {
@@ -156,12 +197,15 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
     }
     if (free) reach.set(land, outside);
     last = reach.get('choir') ?? null;
+    lastReach = reach;
     // Somebody inside can put the mask down on a heap outside the spores, and takes it back the same way.
-    const now = left.filter((o) => reach.has(o.area) && (canTake(o, reach.get(o.area)!) || (!o.piece && overSpores(sim, getArea(o.area), reach.get(o.area)!, o))));
+    const now = left.filter((o) => reach.has(o.area) && !(isGuarded(o) && stuckAt(sim, o.area as CaveId, land, reach)) && (canTake(o, reach.get(o.area)!) || (!o.piece && overSpores(sim, getArea(o.area), reach.get(o.area)!, o))));
     for (const o of now) keys.add(o.item);
     if (now.length) more = true;
     left = left.filter((o) => !now.includes(o));
   }
+  const shut = left.filter(isGuarded).map((o) => stuckAt(sim, o.area as CaveId, land, lastReach)).find((s) => s !== null);
+  if (shut) return shut;
   if (left.length) return `nobody gets to the ${left.map((o) => `${o.item} at ${at(o)}`).join(' or the ')} any more`;
   const { later } = getArea('choir').cave!;
   if (!last || Object.values(later).some((o) => !atHandFrom(getArea('choir'), last, o))) return 'nobody gets to the end of the Choir any more';

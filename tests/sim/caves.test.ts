@@ -29,6 +29,7 @@ import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { breakOut, captive, FULL_PACK, untilCell } from '../helpers/captive.ts';
 import { run, until } from '../helpers/inputs.ts';
+import { openCage } from '../helpers/puzzler.ts';
 
 const cave = getArea('tidewell');
 const own = cave.cave!;
@@ -149,7 +150,7 @@ describe('the plan of a cave', () => {
     }
   });
 
-  const small: CavePlan = { ...plan, rows: ['######', '#1:2M#', '#X##A#', '######'], gear: { M: 'filterMask' }, clues: { A: 'chart' } };
+  const small: CavePlan = { ...plan, rows: ['######', '#1:2M#', '#X##A#', '######'], stations: {}, cable: [], gear: { M: 'filterMask' }, clues: { A: 'chart' } };
 
   it('is all that another cave takes, of any size, and nothing else has to know about it', () => {
     const a = raiseCave('sump', small);
@@ -352,6 +353,7 @@ describe('the machete and the lantern', () => {
   const everywhere = ({ state: s }: Sim, item: string) => [...s.player.pack, ...s.drops, ...s.structures.flatMap((o) => o.box ?? []), ...s.packs.flatMap((k) => k.pack)].filter((o) => o.item === item).length;
   function equipped(): Sim {
     const sim = inside();
+    openCage(sim);
     for (const { x, y } of own.gear) {
       standAt(sim, x + 0.5, y);
       run(sim, 1, press);
@@ -369,6 +371,7 @@ describe('the machete and the lantern', () => {
     run(sim, 1);
     goThrough(sim, 'tidewell');
     expect(sim.state.drops).toHaveLength(2);
+    openCage(sim);
     for (const { x, y } of own.gear) {
       standAt(sim, x + 0.5, y);
       run(sim, 1, press);
@@ -517,6 +520,8 @@ describe('from one end to the other', () => {
     let hits = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const sim = inside({ seed, alone: false });
+      // The way through the puzzle is in bot-puzzles.test.ts.
+      openCage(sim);
       const p = sim.state.player;
       Object.assign(p, { pack: structuredClone(FULL_PACK), weapon: 'spear' });
       const bot = new Bot({ seed, ears: EARS() });

@@ -19,7 +19,9 @@ import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
+import { SAID, STATIONS, type PartId, type StationId } from '../data/puzzles.ts';
 import { count } from '../sim/pack.ts';
+import { canDo, poweredAt } from '../sim/systems/puzzles.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
@@ -28,6 +30,7 @@ import { flashes } from '../render/flashes.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import { make } from './make.ts';
 import { Marks } from './marks.ts';
+import { ringOf } from './ring.ts';
 import type { Placing } from './placing.ts';
 import { firstOf, packLabel, things } from './packs.ts';
 import { clearLabel, moveLabel, shedLabel, type Tag } from './tag.ts';
@@ -41,13 +44,18 @@ const MESSAGE_ROOM = 118;
 const SLOWLY = 0.4;
 const STRUCK = 1.5;
 
+/** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
+const STATION_SAID = 4500;
+
 /** Between a few words in the world and the buttons above or below them, in CSS px. */
 const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide', station: 'Look',
 };
+/** The picture on the button for each thing that is done at a station. */
+const STATION_ICONS: Record<(typeof STATIONS)[StationId]['label'], IconName> = { Look: 'look', Throw: 'throw', Wipe: 'wipe', Press: 'press' };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
@@ -96,6 +104,7 @@ export class Hud {
       <div class="stick-zone"></div>
       <div class="stick"><i></i><b></b></div>
       <div class="layer cues"></div>
+      <div class="ring" role="status" hidden></div>
       <div class="foe" hidden><b></b><i></i></div>
       <div class="tag" aria-live="polite" hidden></div>
       <div class="top">
@@ -139,6 +148,9 @@ export class Hud {
   /** The rain is cooling them. */
   private rained = false;
   private comfort: Comfort = { byFire: false, chilled: false };
+  /** The game that is played, as of the last picture. */
+  private sim: Sim | null = null;
+  private ring = this.q('.ring');
   private main = this.button('action');
   private dodge = this.button('dodge');
   private quick = this.button('quick');
@@ -191,8 +203,11 @@ export class Hud {
   }
 
   /** `felt` is what the rain and a fire do to the player, for whoever has found that already. */
-  update(sim: Sim, target: Target | null, dt: number, felt?: Comfort): void {
+  update(sim: Sim, offered: Target | null, dt: number, felt?: Comfort): void {
+    this.sim = sim;
     const p = sim.state.player;
+    // What has just been done at a station is to be seen before the next thing is offered.
+    const target = p.act?.kind === 'station' && p.act.done ? null : offered;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
     // At a pack that nothing fits out of it does something: it opens the page to swap things on.
@@ -204,13 +219,19 @@ export class Hud {
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : target.verb === 'pickup' && target.drop.shed ? shedLabel(target.drop) : LABELS[target.verb];
+    // It goes on by itself once it is begun, so the button says what it is and how far.
+    const works = p.act?.kind === 'station' && !p.act.done;
+    const at = works ? (p.act as { station: StationId }).station : target?.verb === 'station' ? target.station : null;
+    const station = at && STATIONS[at].label;
+    this.main.classList.toggle('works', works);
+    if (works) this.main.style.setProperty('--held', (p.act!.t / p.act!.dur).toFixed(3));
+    const label = station ?? (!target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : target.verb === 'pickup' && target.drop.shed ? shedLabel(target.drop) : LABELS[target.verb]);
     if (label + weapon + dim + left !== this.face) {
       this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
-      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : shut ?? (weapon || verb)) as IconName);
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : station ? STATION_ICONS[station] : shut ?? (weapon || verb)) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
@@ -395,10 +416,13 @@ export class Hud {
     this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
   }
 
-  /** Whether the words next to a piece reach into this part of the screen. */
-  tagCovers(box: DOMRect): boolean {
-    const o = this.tag.getBoundingClientRect();
-    return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+  /** Whether the words next to a piece, or what is on the ring, reach into this part of the screen. */
+  covers(box: DOMRect): boolean {
+    return [this.tag, this.ring].some((e) => {
+      if (e.hidden) return false;
+      const o = e.getBoundingClientRect();
+      return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+    });
   }
 
   /**
@@ -440,10 +464,12 @@ export class Hud {
     this.health.classList.remove('struck');
     this.toasts.replaceChildren();
     this.showPrompt(null);
+    this.ring.hidden = true;
   }
 
   /** `find` is what the player is here to do now, in front of what is said about the signal. */
   onEvents(events: readonly SimEvent[], find: string = GOALS_MET.find): void {
+    const { sim } = this;
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
@@ -472,6 +498,11 @@ export class Hud {
       if (e.type === 'wardenTurn') this.toast(WARDEN_SAID[e.to], false, WARDEN.said);
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
+      if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
+      if (e.type === 'lever' && !e.holds) this.toast(SAID.drops, false, STATION_SAID);
+      if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
+      if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);
+      if (e.type === 'part' && sim) this.showRing(sim, e.part);
       if (e.type === 'wardenBack') this.toast('He goes back to the root');
       if (e.type !== 'playerHurt' && !(e.type === 'cough' && e.damage)) continue;
       if (flashes.steady) this.struck = STRUCK;
@@ -479,6 +510,15 @@ export class Hud {
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
+  }
+
+  /** What is on the ring, for a moment, after something has come onto it or been fitted. What has just gone from it is shown as well, crossed out. */
+  private showRing(sim: Sim, news: PartId): void {
+    this.ring.innerHTML = `<div>${ringOf(sim, news)}</div>`;
+    this.ring.hidden = false;
+    // Counted by the browser, as with the messages, so that a slow frame does not take it away unseen.
+    this.ring.firstElementChild!.addEventListener('animationend', () => (this.ring.hidden = this.marks.stale = true));
+    this.marks.stale = true;
   }
 
   /** Blows at the Warden, one after the other, that have done next to nothing. */

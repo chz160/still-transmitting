@@ -5,7 +5,9 @@ import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Animal, Kept, SimEvent, Structure, Turn } from '../../src/sim/types.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { stage, type Stage } from '../helpers/screens.ts';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -50,6 +52,8 @@ declare const window: Window & TestWindow & {
   /** What is played from now on. Only what has a direction has a `pan`. */
   __played: { name: string; pan?: number }[];
   react(e: object): void;
+  __stage: Stage;
+  __settings: PhoneSettings;
 };
 type Private = {
   react(e: object[]): void;
@@ -298,6 +302,17 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   wardenStrike: { type: 'wardenStrike', id: 900, blow: 'swing', hit: false },
   wardenCrash: { type: 'wardenCrash', id: 900, relay: 0 },
   relay: { type: 'relay', index: 0, on: true },
+  solved: { type: 'solved', puzzle: 'tidewell', step: 'tideLever' },
+  station: { type: 'station', station: 'tideBox' },
+  rubs: { type: 'rubs', station: 'tidePanel1' },
+  lever: { type: 'lever', station: 'tideBox', holds: true },
+  hum: { type: 'hum', at: { x: 1, y: 1 } },
+  thin: { type: 'thin', seconds: 20 },
+  lampOn: { type: 'lampOn' },
+  gate: { type: 'gate', puzzle: 'tidewell' },
+  wrong: { type: 'wrong' },
+  slides: { type: 'slides' },
+  part: { type: 'part', part: 'coat', to: 'held' },
   chosen: { type: 'chosen', choice: 'silence' },
   returned: { type: 'returned' },
   decided: { type: 'decided', choice: 'silence', by: 'Tomas Farrow' },
@@ -357,11 +372,15 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
 /**
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
- * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message.
+ * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message. A station is heard by what it does, a step that is done by the last thing that was
+ * done for it, and what comes onto the ring by whatever it was taken out of. The thin note comes from the beacon, which
+ * this map does not have: it is heard and marked in puzzles.spec.ts.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'thin'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong'];
+/** These only ever happen where the player has a hand on something, or right after it in the same room, and are told by what is seen of it (`told` in SOUND_CUES). A mark would say that somebody is there. */
+const AT_HAND: SimEvent['type'][] = ['rubs', 'lever', 'gate', 'slides'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);
@@ -377,7 +396,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       });
       return { played: window.__played, marks };
     };
-    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at }), right, up, type);
+    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at, ...('at' in event && typeof event.at === 'object' && { at }) }), right, up, type);
     return {
       events: events.map((e) => ({ type: e.type, right: one(e, 9, 0), above: one(e, 0, 9), breaker: one(e, 9, 0, 'breaker'), hollow: one(e, 9, 0, 'hollow') })),
       sounds: sounds.map((name) => ({ name, ...listen((at) => inner.playAt(name, at.x, at.y), -9, 0) })),
@@ -387,13 +406,19 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
   }, [Object.values(EVENTS), Object.keys(SOUND_CUES), MIDNIGHT] as const);
 
   for (const e of result.events) {
+    // Lamps come on one after the other through a whole cave. Only those in the picture are heard, so none of them ever needs a mark.
+    if (e.type === 'lampOn') {
+      expect(e.right.played.length, 'a lamp in the picture is heard').toBe(1);
+      expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => o.marks)).toEqual([]);
+      continue;
+    }
     for (const [name, way] of [['right', [1, 0]], ['above', [0, 1]], ['breaker', [1, 0]], ['hollow', [1, 0]]] as const) {
       const { played, marks } = e[name];
       const where = `${e.type} ${name}`;
       const placed = played.filter((s) => s.pan !== undefined);
       expect(played.length > 0, `${where} is heard`).toBe(!SILENT.includes(e.type));
       expect(placed.length > 0, `${where} has a direction`).toBe(!SILENT.includes(e.type) && !TOLD.includes(e.type));
-      expect(marks.length, `${where}: marks`).toBe(placed.length ? 1 : 0);
+      expect(marks.length, `${where}: marks`).toBe(placed.length && !AT_HAND.includes(e.type) ? 1 : 0);
       for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
     }
   }
@@ -404,6 +429,84 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
   }
   expect(result.far).toEqual({ played: [], marks: [] });
 });
+
+/** With "less flashing" a room comes out of the black more slowly. */
+const COMES = { quick: 0.6, slow: 1.6 };
+for (const [width, height] of [[915, 412], [568, 260]] as const) {
+  for (const set of [{}, { lessShake: true }, { lessFlash: true }]) {
+    test.describe('on the island', () => {
+      test.use(ON_ISLAND);
+      test(`somebody who has only been in the first room sees every lamp that they hear coming on, at ${width}x${height}${Object.keys(set).map((k) => `, ${k}`).join('')}`, async ({ page }) => {
+        await stage(page, width, height);
+        const out = await page.evaluate(([set, comes, RIM]) => {
+          const { __stage: s, __game: g, __settings: settings } = window;
+          settings.set({ left: false, buttons: 'normal', lessFlash: false, lessShake: false, ...set });
+          // Which lamps are broken goes by the seed.
+          s.fresh().sim.state.seed = 1;
+          s.cave('J');
+          const { sim, engine } = g;
+          const { cave, w } = sim.area;
+          const known = sim.state.caves.tidewell!.rooms;
+          const past = sim.state.tick - 900;
+          sim.state.puzzles.tidewell = { steps: { tideWipe1: past, tideWipe2: past, tideWipe3: past, tideSun: past }, seen: [], idle: 0, day: 0, lamps: 0, open: false, by: null };
+          const heard: { x: number; y: number; at: number; black: number; bright: number }[] = [];
+          const silent: { x: number; y: number; inside: boolean }[] = [];
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+          /** The brightest that there is around a lamp in the picture, out of 765, or -1 outside of it. */
+          const lightAt = ({ x, y }: { x: number; y: number }, rim = 0) => {
+            const at = engine.onScreen(x, y, 1.9);
+            if (at.x < rim || at.y < rim || at.x > innerWidth - rim || at.y > innerHeight - rim) return -1;
+            s.draw(true);
+            engine.render(1, 0, null);
+            const src = engine.renderer.domElement;
+            canvas.width = src.width;
+            canvas.height = src.height;
+            ctx.drawImage(src, 0, 0);
+            s.draw(false);
+            const scale = src.width / innerWidth;
+            const r = Math.round(14 * scale);
+            const { data } = ctx.getImageData(Math.round(at.x * scale) - r, Math.round(at.y * scale) - r, 2 * r, 2 * r);
+            let most = 0;
+            for (let i = 0; i < data.length; i += 4) most = Math.max(most, data[i]! + data[i + 1]! + data[i + 2]!);
+            return most;
+          };
+          const inner = g as unknown as { playAt(name: string, x: number, y: number, ...more: unknown[]): void };
+          const play = inner.playAt.bind(g);
+          let calls: { x: number; y: number }[] = [];
+          inner.playAt = (name, x, y, ...more) => {
+            if (name === 'lampOn') calls.push({ x, y });
+            play(name, x, y, ...more);
+          };
+          // As long as the lever takes, and then until the last one is on.
+          const time = (i: number) => i / 30;
+          for (let i = 0; i < 11 * 30; i++) {
+            calls = [];
+            s.play(1, i < 17);
+            const events = sim.events.filter((e) => e.type === 'lampOn');
+            engine.render(1, 1 / 30, null);
+            for (const e of events) {
+              if (calls.some((c) => c.x === e.x && c.y === e.y)) heard.push({ x: e.x, y: e.y, at: time(i), black: cave!.rooms[Math.floor(e.y) * w + Math.floor(e.x)]! & known ? -1 : lightAt(e), bright: -2 });
+              else silent.push({ x: e.x, y: e.y, inside: lightAt(e, RIM) >= 0 });
+            }
+            for (const h of heard) if (h.bright === -2 && time(i) >= h.at + comes) h.bright = lightAt(h);
+          }
+          const marks = document.querySelectorAll('.cues i:not([data-look=thin])').length;
+          return { heard, silent, marks, known, after: sim.state.caves.tidewell!.rooms, first: (known & (known - 1)) === 0 };
+        }, [set, 'lessFlash' in set ? COMES.slow : COMES.quick, 40] as const);
+        console.log(JSON.stringify(out));
+        expect(out.first, 'they know one room').toBe(true);
+        expect(out.after, 'and no more on the map afterwards').toBe(out.known);
+        // With the picture drawn back there is more than that.
+        expect(out.heard.length).toBeGreaterThanOrEqual('lessShake' in set ? 2 : 5);
+        for (const h of out.heard) expect(h.bright, `the lamp at ${h.x}, ${h.y}`).toBeGreaterThan(300);
+        // None that could be seen goes on without a sound, but for the very rim of the picture, and those outside have neither a sound nor a mark.
+        expect(out.silent.filter((o) => o.inside)).toEqual([]);
+        expect(out.marks).toBe(0);
+      });
+    });
+  }
+}
 
 test('an animal in the dark or behind a trunk leaves no trace in the picture and costs no draw call, and by day it does', async ({ page }) => {
   await hold(page);
@@ -1126,7 +1229,7 @@ test('marks make room for the name of a place in the very frame in which it appe
         if (after.some((c) => meets(c, box))) problems.push(`${where}: under the name`);
         if (after.some((a, k) => after.some((b, j) => j > k && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 0.5))) problems.push(`${where}: on top of each other`);
         // The most urgent of them is never the one that goes.
-        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['bird', 'beast', 'beacon voice', 'sign', 'alarm', 'call', 'threat'].findIndex((l) => l.split(' ').includes(c.look))));
+        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['bird', 'beast', 'beacon voice thin', 'sign', 'alarm', 'call', 'threat'].findIndex((l) => l.split(' ').includes(c.look))));
         if (most(after) < most(before)) problems.push(`${where}: lost the most urgent one`);
       }
     }

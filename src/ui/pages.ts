@@ -10,7 +10,7 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'talk', 'card', 'woke', 'captured', 'defeat', 'journal', 'choice', 'surely', 'credits', 'after',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'talk', 'card', 'woke', 'captured', 'defeat', 'journal', 'choice', 'surely', 'credits', 'after', 'station',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
@@ -47,11 +47,7 @@ export class Pages {
     this.name = name;
     const page = make(html);
     this.current = page;
-    if (asleep) {
-      let until = Infinity;
-      requestAnimationFrame(() => (until = performance.now() + ASLEEP));
-      page.addEventListener('pointerdown', (e) => e.timeStamp < until && e.stopPropagation(), { capture: true });
-    }
+    if (asleep) this.sleep(page);
     onTap(this.current, this.answer(actions));
     this.root.append(this.current);
   }
@@ -101,11 +97,18 @@ export class Pages {
     if (!on) delete b.dataset.was;
   }
 
+  private sleep(page: HTMLElement): void {
+    let until = Infinity;
+    requestAnimationFrame(() => (until = performance.now() + ASLEEP));
+    page.addEventListener('pointerdown', (e) => e.timeStamp < until && e.stopPropagation(), { capture: true });
+  }
+
   /** Opens a page that keeps itself up to date and answers its own buttons. */
-  show(name: PageName, page: HTMLElement): void {
+  show(name: PageName, page: HTMLElement, asleep = false): void {
     this.close();
     this.name = name;
     this.current = page;
+    if (asleep) this.sleep(page);
     this.root.append(page);
   }
 

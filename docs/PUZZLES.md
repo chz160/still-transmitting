@@ -3,7 +3,7 @@
 > **SPOILERS. This document gives away every puzzle, every solution and part of the story.**
 > If you want to play Still Transmitting and find things out for yourself, stop here. That goes for you too, Noah, if you want to be surprised: the questions for you are in section 14, and they give nothing away.
 
-Design for #203. Nothing of this is built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17.
+Design for #203. **The shared part and the Tidewell are built (#205); what became different there, and why, is in section 15.** The other three are not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17.
 
 ## 1. In short
 
@@ -54,7 +54,7 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 
 **The Kept and the stations.** With one of the Kept within 8 m and after the player, a station is not offered, as with building. Pages stop the world, as all pages do. The one exception is the desk in the Choir, and there it is the point.
 
-**The thin note.** All Kept lift their heads for 2 s, which is a warning and not an attack. Then they move 1.15 times as fast, *but never faster than 5.4 m/s*, so that a run (5.6) still gets away while breath lasts. Wind-ups, damage and the engineer stay as they are. When the note is *gone* they also search twice as long. It never starts a raid, and does not add to one that is under way. It is seen as the signal's mark with its three arcs broken and thin, for as long as it lasts, and heard as the beacon's note sagging.
+**The thin note.** All Kept lift their heads for 2 s, which is a warning and not an attack. Then they move 1.15 times as fast, *but never faster than 5.4 m/s*, so that a run (5.6) still gets away while breath lasts. Wind-ups, damage and the engineer stay as they are. When the note is *gone* they also search twice as long. It never starts a raid, and does not add to one that is under way. It is seen as the signal's mark with nothing left of it but its two waves, thin and broken and without the arrow, for as long as it lasts, and heard as the beacon's note sagging.
 
 **The cable.** Every cave has a thick yellow cable on the floor between its stations, with a dark stripe along it, so that it is a line also for somebody who does not see yellow. The Tidewell teaches that following it leads somewhere. After that it needs no words.
 
@@ -156,7 +156,7 @@ New in it: that the Kept still come when they are called by something they know,
 | 2 | the water out | Pump house: a desk with two pumps, dead. The cable goes back west | "Look" | | The pump log: "I have stopped the pumps and opened the sluice" | Do it backwards |
 | 3 | power for the pumps | Workshop: a board with five levers. Each has a picture and a bar as long as what it takes. A red line at 9 | Move the levers | | Lamps 1, heater 2, pump 3, pump 3, and one that is up already and takes 5 | It is a sum |
 | 4 | both pumps | Over 9 all of it drops out with a clack. One pump alone lowers the water by a hand, and no more | Try | | The desk now has light and shows the water: as much runs in as one pump takes out | Both, and there is no room for both |
-| 5 | room for both | The lever with 5 has wire around it, and its picture is a mast with three arcs: **the mark of the signal** | Unwind the wire, held 2 s, and pull it down | | They have followed that mark since the first day | **It was the beacon that took the power. And I am switching it down myself** |
+| 5 | room for both | The lever with 5 has wire around it, and its picture is a mast with two waves: **those of the signal's mark** | Unwind the wire, held 2 s, and pull it down | | They have followed that mark since the first day | **It was the beacon that took the power. And I am switching it down myself** |
 | 6 | the light | Long thin note, 240 s. The water sinks. Out of it come a head, and shoulders | Wait, or go and look | 5, both pumps | | **The moment.** She has been standing there all the time. The light is the lichen in her hair |
 | 7 | the rest of the water out | It stops half way. The desk shows water still running in, and a page of Renn's: he threw the wheel in after it | Read | 5 | "I have thrown the wheel in after it" | The sluice, and its wheel |
 | 8 | the wheel | It lies on the ledge of the pit, an arm's length from her. She does not move | "Take" | 6 | It glints beside her | Nobody has to fight. They only have to dare |
@@ -324,7 +324,7 @@ Wiping, winding, fitting and unwinding are done with the context button, held, w
 | The lever that drops back, the bang | It moves; smoke. No flash with "less flashing", no jolt with "less shaking" |
 | Hugh's spoon | A high or a low swing, a wide or a narrow ring |
 | The bell, the supper | Rings from the bell; the Kept come |
-| The thin note | The signal's mark with broken arcs, for as long as it lasts |
+| The thin note | The two waves of the signal's mark, thin and broken, without the arrow, for as long as it lasts |
 | The ticking lever | It trembles, and a bar beside it runs out |
 | The silence | The mast goes dark from the top. The mark is an empty circle |
 | The song | The two lines. It can be played without any sound |
@@ -345,7 +345,7 @@ thin: { until: number, gone: boolean } | null
 
 What the seed decides (lamps, rhythm, order of the coats) is worked out from it and not saved. Backups are games of an older version and go the same way.
 
-**Games that are already on their way.** The rule is: *what somebody has reached stays reached.* What a puzzle guards stands open if any of this is true: the gear is not at its source any more; the cave behind it has been opened; the player stands behind the gate; for the Choir, room 5 has been entered or Vale has been met. Then:
+**Games that are already on their way.** The rule is: *what somebody has reached stays reached.* What a puzzle guards stands open if any of this is true: the gear is not at its source any more, or is there again after somebody has had it; the cave behind it has been opened; somebody was told that they have no room for it; the player stands behind the gate or within reach of the gear; for the Choir, room 5 has been entered or Vale has been met. Then:
 
 | Game | What it finds |
 |---|---|
@@ -449,3 +449,48 @@ Without spoilers. Each has a recommendation, and work can start on it without an
 3. **The last cave asks for a walk back across part of the island,** about half a minute each way. Is that in your spirit of the old quest games? *Recommended: yes. It is the only one.*
 4. **A first playthrough grows to about three and a half hours in the middle,** by estimate. Is that what you want before the release? *Recommended: yes. It was the reason for the puzzles.*
 5. **Do you want to be surprised?** Then do not read the pull requests of the last two caves, and we ask you only after you have played them. *Recommended: yes.*
+
+## 15. What became different when it was built
+
+### The shared part and the Tidewell (#205)
+
+Where this section and those above differ, this one is right.
+
+**What the player finds**
+
+| Design | Built | Why |
+|---|---|---|
+| Panels beside the path, 7 m from the mouth, as a mesh of their own | On the ledge of rock at the left of the mouth, about 3 m from it, in one rack with a meter, and a part of the mesh of the landmark | At 7 m the ground belongs to the map, and in a game that is under way somebody may have built there. The ledge was solid already, so no map changes and no game can have anything in the place. It also costs no draw call in the heaviest scene |
+| "Needle at zero" on the panels | A round meter with a needle beside them | On a phone it could not be seen on the panel itself |
+| The lamps of the Kept burn in the counted rooms | There are embers in tins now | Somebody who counts "lamps that burn" would have counted them, and would have been right. What is to be counted is now one kind of thing: white, high on a bracket of its own, always with a frame, and dark with broken glass if it is dead |
+| 12 lamps | 12 that are asked about, and 3 more at the way in that are always whole | The wave has to begin right beside the one who throws the lever. In the first version the nearest lamp was out of the picture, and the best moment of the cave could only be heard |
+| The lamps come on | The picture draws back for it, to about 0.6 of its size and some of the way towards the middle of the lamps, for as long as they come on (about 9 s), and comes back at once when somebody walks on. Not with "less shaking" | Without that 4 of the 15 lamps could be seen, and the moment told nobody how large the cave is. It is the only time that somebody sees it |
+| Rooms that nobody has entered are black | One in which a lamp of the expedition burns is not, from the moment that it comes on, and for good. The map still shows only rooms that somebody has entered. Whoever stands in the light there is seen, as in any other room, and whoever stands in the dark there is not | The shortest way leads from the panels straight to the box. Whoever takes it knows one room, and saw and understood nothing of the largest moment of the cave. To go black again with the lamps still burning would be odd |
+| Each lamp is heard | Only those in the picture, and so all that are heard are seen | A sound from outside of it needs a mark at the edge, and nine marks in a row looked like an attack |
+| "Wipe" is held for 3 s | One press is enough, and it goes on by itself. Walking off or a blow ends it. A thumb that stays down goes on to the next panel | Holding a thumb still for 3 times 3 s is the kind of work that wiping is, but not one that a phone should ask for. Whoever holds the button, as everywhere else, notices no difference |
+| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing but strike, if somebody has come | The box is beside the way out. Somebody who tapped twice stood outside, while inside the lamps came on |
+| The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
+| After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
+| Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
+| The thin note is the signal's mark with three broken arcs | The two waves of the mark alone, thin and broken, at the edge where the beacon is | The mark of the signal has been an arrow with two waves behind it since #200. The arrow says "go there", and nobody is to go anywhere now. So the waves are what stands for the beacon, also in the picture on the lever of section 5 |
+| The mouth room | A little wider, for the box. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
+| The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
+| The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
+
+**Games from before.** As section 9 says, and on the generous side: the cage is open for whoever has ever had the machete, also if it has been put back since, for whoever was told that their bag is too full for it, and for whoever was saved within reach of it (2.4 m). That it was put back can be told by its number: the lantern and the guards, which came into the cave right after it, have lower ones. Only if neither of them is left and nobody is known to have died with it is that missed. The screen that is dead does not take the button from a machete in an open cage.
+
+**Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
+
+**How it is kept**
+- `steps` is a record from step to tick and not a list, because the wave, the wait for the sun and the statistics all ask *when*. Besides that a puzzle keeps which stations somebody has touched (`seen`, for the map), the seconds since the last step (`idle`), the day on which they were last there (`day`), the lamps that they have looked at (`lamps`), whether it stood open from before (`open`) and who told the right number (`by`).
+- `tideAsk`, the question has been read, is a step of its own: the picture in the journal begins with it, and it shows whether people stop before the question or at it.
+- `thin` also has `from`, because the first 2 s are different. Everybody who has died keeps what was on their ring (`ring` in `fallen`), for the sentence in the journal.
+- Each finished step is one event, `solved`, with the cave and the name of the step.
+
+**Budgets.** Section 10 says that sounds stand at 13.3 MB. They stood at 15.3, because that number was old, and stand at 15.5 now. So the other caves have room for about 4 s of recordings together and not for 10. Everything that is heard a few times in a game is made live (`LIVE`), not only tones.
+
+**The ring on the main screen** stands where the names of places do, and a name waits until it has gone. On phones narrower than 860 px it shows only the part that has just come or gone, because all five do not fit between the thumbs.
+
+**What was left open and is decided:** the lever makes no noise that the Kept would come for. The lifted heads are a warning, and an attack right after it, in the first puzzle of the game, would teach people never to touch a lever again. Somebody without a radio sees and hears nothing of the thin note, only the Kept.
+
+**Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.

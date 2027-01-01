@@ -6,6 +6,7 @@ import type { Region } from '../../data/needs.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
 import type { ClueId } from '../../data/clues.ts';
 import type { ItemId } from '../../data/items.ts';
+import type { StationId } from '../../data/puzzles.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { PLAYER } from '../../data/tuning.ts';
 import type { Lamp } from '../systems/light.ts';
@@ -64,6 +65,8 @@ export interface Area {
   landings: { region: Region; x: number; y: number }[];
   /** Where people come out of a cave or out of the sea. Nothing may be built close by. */
   doors: { x: number; y: number }[];
+  /** Where the puzzles of the caves are worked on. */
+  stations: { id: StationId; x: number; y: number }[];
   /** Set under the ground, where it is always dark, no weather comes and nothing can be built. */
   cave?: Cave;
 }
@@ -90,6 +93,10 @@ export interface Cave {
   /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
   allOn: Lamp[];
   farOff: Lamp[];
+  /** The lamps of the expedition, in the order in which they come on. `dx`, `dy` is the side on which the rock is that each hangs from. */
+  round: { x: number; y: number; dx: number; dy: number }[];
+  /** The line on the floor that joins the stations up. */
+  cable: { x: number; y: number }[];
   /** Where Vale and the Warden are, and where the way out is, which only the endings show. */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */
@@ -116,7 +123,7 @@ export function createArea(id: AreaId, w: number, h: number): Area {
   const bytes = () => new Uint8Array(w * h);
   return {
     id, w, h, height: new Int8Array(w * h), ground: bytes(), fresh: bytes(), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 },
-    solid: bytes(), region: bytes(), places: [], landings: [], doors: [],
+    solid: bytes(), region: bytes(), places: [], landings: [], doors: [], stations: [],
   };
 }
 

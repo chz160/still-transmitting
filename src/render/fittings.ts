@@ -8,10 +8,11 @@ import { groundY } from './actors.ts';
 import type { Outlined } from './marker.ts';
 import { cageLampGeometry, CLUE_MODELS, mouthGeometry } from './models/caves.ts';
 import { once } from './models/once.ts';
+import { embersGeometry } from './models/puzzles.ts';
 import { rootLightGeometry } from './models/underground.ts';
 import { castPart } from './voxel.ts';
 
-const LAMP_MODELS: Partial<Record<LightKind, () => BufferGeometry>> = { mouth: mouthGeometry, rootLight: () => rootLightGeometry(true), cageLamp: cageLampGeometry };
+const LAMP_MODELS: Partial<Record<LightKind, () => BufferGeometry>> = { mouth: mouthGeometry, rootLight: () => rootLightGeometry(true), cageLamp: cageLampGeometry, embers: embersGeometry };
 export const lampGeometry = (kind: LightKind) => once(`lamp ${kind}`, LAMP_MODELS[kind]!);
 /** A knot in the last room once the root is dead. */
 const deadKnot = () => once('lamp rootLight, dead', () => rootLightGeometry(false));

@@ -15,7 +15,7 @@ import { RAIN } from '../data/weather.ts';
 import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isSilent } from '../sim/systems/after.ts';
-import { isOpen } from '../sim/systems/caves.ts';
+import { isOpen, shownRooms } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
@@ -39,10 +39,14 @@ import { blankEnvironment, environmentAt, SteadySun, underGround } from './envir
 import { chamberModels, ChamberView } from './chamber.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
 import { fittingModels, FittingsView } from './fittings.ts';
+import { ROUND } from '../data/puzzles.ts';
+import { TICK_RATE } from '../data/tuning.ts';
+import { poweredAt } from '../sim/systems/puzzles.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
+import { stationModels, StationsView } from './stations.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { animalGeometry } from './models/animals.ts';
@@ -205,6 +209,7 @@ export class Engine {
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
   readonly fittings = new FittingsView(this.mat);
+  readonly stations = new StationsView(this.mat);
   readonly caverns = new CavernsView(this.mat);
   readonly chamber = new ChamberView(this.mat, this.plain);
   readonly traces = new TracesView(this.plain);
@@ -264,7 +269,7 @@ export class Engine {
     this.player = new PlayerView(this.plain, PLAYER_OUTFIT, body);
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -495,6 +500,7 @@ export class Engine {
       ...this.structures.models(sim),
       ...cavernModels(area),
       ...fittingModels(area),
+      ...stationModels(area),
       ...chamberModels(area),
       ...this.traces.models(sim),
       ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
@@ -564,6 +570,7 @@ export class Engine {
     for (const e of events) {
       if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
       this.chamber.onEvent(e, this.sim!);
+      this.stations.onEvent(e);
       switch (e.type) {
         case 'rummage':
           this.props.shake(e.node, e.dx, e.dy);
@@ -592,6 +599,18 @@ export class Engine {
           break;
         case 'crack':
           this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.3, up: 2.2, gravity: 9, life: 0.45, size: 0.08, colors: [0xd0b88c, 0x9c8056, 0x7a5c3c] });
+          break;
+        // Salt and droppings that come off the glass.
+        case 'rubs':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.9, e.y + 0.25, { n: 6, speed: 0.9, up: 0.7, size: 0.07, life: 0.7, gravity: 5, colors: [0xd9d3c0, 0xb9b09a, 0xf0ece0] });
+          break;
+        // Dust of five years, shaken out of the box. The bang is heard, seen here, and felt only by whoever wants that.
+        case 'lever':
+          this.particles.burst(e.x, y(e.x, e.y) + 1, e.y, { n: e.holds ? 16 : 7, speed: 1.1, up: 0.9, size: 0.08, life: 0.9, gravity: 1.6, drag: 1.2, colors: [0x8d948e, 0x6d746f, 0xa9aea6] });
+          this.nudge(0, 0.5, e.holds ? 0.1 : 0.05);
+          break;
+        case 'gate':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -809,6 +828,25 @@ export class Engine {
     this.particles.burst(x + aside(), y + (steams ? 1.3 : 0.6 + Math.random() * 0.7), z + aside(), steams ? WISP : DROP);
   }
 
+  /** How far the picture has drawn back to show how the lamps of a cave come on, from 0 to 1, and which way. */
+  private back = 0;
+  private wave = { x: 0, z: 0 };
+
+  /** They run away into the cave, out of the picture, and that is the one moment in which somebody sees how large it is. Not for whoever wants the picture to keep still, and not for long if they walk on. */
+  private drawBack(sim: Sim, dt: number, plays: boolean): void {
+    const { cave } = sim.area;
+    const { player: p } = sim.state;
+    const since = cave ? poweredAt(sim, cave.id) : undefined;
+    const t = since === undefined ? Infinity : (sim.state.tick - since) / TICK_RATE;
+    const on = cave && plays && this.settings.shake > 0 && t < ROUND.first + ROUND.every * cave.round.length + ROUND.back.stays && Math.hypot(p.vx, p.vy) < 0.5;
+    if (on && this.back === 0) {
+      const { round } = cave;
+      const middle = (of: 'x' | 'y') => round.reduce((sum, l) => sum + l[of], 0) / round.length;
+      this.wave = { x: (middle('x') - p.x) * ROUND.back.towards, z: (middle('y') - p.y) * ROUND.back.towards };
+    }
+    this.back = plays ? Math.max(0, Math.min(1, this.back + (on ? dt : -dt * 2) / ROUND.back.eases)) : 0;
+  }
+
   private nudge(dx: number, dy: number, by: number): void {
     this.bump.x += dx * by * this.settings.shake;
     this.bump.y += dy * by * this.settings.shake;
@@ -860,7 +898,13 @@ export class Engine {
     const look = this.middle.set(0, 0, 0);
     if (shot) this.act(shot, look);
     else this.stage.tidy(p.x, p.y);
-    this.zoom(shot ? numberAt(shot.shot.camera.near, shot.t) : 1);
+    this.drawBack(sim, dt, shot === null);
+    const back = this.back * this.back * (3 - 2 * this.back);
+    if (!shot) {
+      look.x += this.wave.x * back;
+      look.z += this.wave.z * back;
+    }
+    this.zoom(shot ? numberAt(shot.shot.camera.near, shot.t) : 1 - (1 - ROUND.back.near) * back);
     this.bump.x *= Math.exp(-dt * 13);
     this.bump.y *= Math.exp(-dt * 13);
     this.shake = Math.max(0, this.shake - dt);
@@ -869,6 +913,8 @@ export class Engine {
     const fz = this.focus.z + look.z + this.bump.y + Math.sin(this.time * 83) * j;
     this.aimAt(fx, this.focus.y + look.y, fz, this.yaw + (shot ? numberAt(shot.shot.camera.turn ?? 0, shot.t) : 0));
     this.glints.update(sim, this.time, this.camera.quaternion);
+    // Nor does a look into the dark of a cave tell what there is to lay a hand on.
+    this.glints.group.visible = !about;
 
     this.models.enter(a);
     // From here on whatever is still missing is made by those who need it.
@@ -895,7 +941,7 @@ export class Engine {
     this.env.ambient *= bright;
     this.env.sunPower *= bright;
     this.weather.fall(fx, this.focus.y, fz, this.camera);
-    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds + (shot?.clock ?? 0));
+    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds + (shot?.clock ?? 0), this.stations.outside(sim, this.time));
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -904,6 +950,7 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim, !about);
+    this.stations.update(sim, this.time, dt);
     this.chamber.update(sim, dt, shot?.shot.without, (this.camera.top - this.camera.bottom) / this.camera.zoom / window.innerHeight);
     // The world stands still in a scene, and the root would hang in the middle of a breath. It draws a slow one, and nothing comes of it.
     const breath = about ? Math.min(shot!.t * DRAWS, BREATH.swell * DRAWN) : breathAt(sim);
@@ -1224,9 +1271,9 @@ export class Engine {
 
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
-    // A little of everything comes through, but in a cave only of the rooms that somebody has been in.
+    // A little of everything comes through, but in a cave only of the rooms that somebody has been in or that have a lamp in them.
     const { cave } = sim.area;
-    this.rooms.update(sim.area, there ? ALL_ROOMS : ((cave && sim.state.caves[cave.id]?.rooms) ?? 0), dt);
+    this.rooms.update(sim.area, there ? ALL_ROOMS : cave ? shownRooms(sim, cave.id) : 0, dt);
     uniforms.uVeil.value = cave ? 1 - CAVE_DIM : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);
@@ -1353,7 +1400,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : t.verb === 'station' ? this.stations.stationAt(t.station, this.sim!) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
