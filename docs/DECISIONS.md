@@ -1037,3 +1037,16 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **What is left behind is counted after each round of play, and not from one save to the next.** Models that are made ahead and kept for good are left out: they go to the chip when they are first seen, which looks like growth for the first rounds.
 - **Loading is the same work in smaller pieces.** What would make it less (a worker, a map that comes ready made) goes beyond the changes for speed that were agreed to. It is in `docs/BUDGETS.md` with its worth and its price.
 - **50 ms in a frame while loading, not 80.** It is what browsers call a long task. The game was ready no later in the runs that were compared.
+
+## Play statistics (#202)
+- **On from the start, with a switch and no other notice** (Noah: the players know that the game is being built and that their playing helps). One line under the switch says what is sent.
+- **A page of its own in the settings, "More".** Controls and Picture are full on the lowest phones, and it has nothing to do with sound.
+- **D1 and not Workers Analytics Engine.** What is wanted is the course of each single game, of a handful of people. Analytics Engine never fails and costs nothing, but it forgets after three months, may keep only a sample, cannot delete a single game, and has no way to say "this again", so every retry would count twice.
+- **A database of its own.** The free plan's limit for a day (100,000 rows written) is for the whole account, and beyond it writes fail, those of the backups too. A second database does not change that. So the Worker lets in only so much a day that all of it stays under a tenth, and a table that is damaged or deleted is not the one with the backups.
+- **Every message has the whole game in it.** One that is lost, late or doubled then does no harm, what waits on the phone is one record for each game, and the table has one row to update. The price is a message of about half a KB, 4 KB at most, in place of a line.
+- **Moments are read from the state, not from events.** An event that comes while the page dies is gone. The state still has it with the next start. Where the state does not tell when something was, as in a game from before this, the statistics say that it was and not when.
+- **First time in each region** was added to the list of the issue: how long it takes to Cinder Ridge was the question that all of this began with.
+- **Only the first raid,** as asked. Raids are told from the survivors' deeds, and later ones would need the save to change.
+- **By address and not by a build flag.** The preview build is what players have, so the build cannot tell a player from a test. The address can, and a browser that is steered by a program says so.
+- **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
+- **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.

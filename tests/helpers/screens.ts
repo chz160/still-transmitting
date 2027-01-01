@@ -374,6 +374,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
+  { name: 'settings, more', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=more]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   // In a browser that cannot put a page in full screen.
   { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },

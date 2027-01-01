@@ -4,7 +4,7 @@ import { VOLUME } from '../../src/data/sounds.ts';
 import { PhoneSettings } from '../../src/platform/settings.ts';
 
 const KEY = 'still-transmitting/settings';
-const FIRST = { left: false, buttons: 'normal', vibration: true, tips: true, lessShake: false, lessFlash: false, quality: 'auto', smooth: false, volumes: VOLUME.first };
+const FIRST = { left: false, buttons: 'normal', vibration: true, tips: true, lessShake: false, lessFlash: false, quality: 'auto', stats: true, smooth: false, volumes: VOLUME.first };
 
 let kept: Map<string, string>;
 let calm: { matches: boolean; tell: () => void };
@@ -26,7 +26,7 @@ describe('the settings of a phone', () => {
   it('begin with what suits most, and are there again next time', () => {
     const s = new PhoneSettings();
     expect(s.now).toEqual(FIRST);
-    const set = { left: true, buttons: 'large', vibration: false, tips: false, lessShake: true, lessFlash: true, quality: 'low', smooth: true, volumes: { effects: 1, music: 2, ambience: 3 } } as const;
+    const set = { left: true, buttons: 'large', vibration: false, tips: false, lessShake: true, lessFlash: true, quality: 'low', stats: false, smooth: true, volumes: { effects: 1, music: 2, ambience: 3 } } as const;
     for (const [k, v] of Object.entries(set)) s.set({ [k]: v });
     expect(s.now).toEqual(set);
     expect(new PhoneSettings().now).toEqual(set);
@@ -37,7 +37,7 @@ describe('the settings of a phone', () => {
     expect(JSON.parse(kept.get(KEY)!)).toEqual({ left: true });
   });
 
-  it.each(['{"left":', 'null', '7', '[]', '"large"', '{"left":"yes","buttons":"huge","vibration":0,"lessShake":null,"lessFlash":[],"quality":9}'])('are as they were at first where %s is kept', (text) => {
+  it.each(['{"left":', 'null', '7', '[]', '"large"', '{"left":"yes","buttons":"huge","vibration":0,"lessShake":null,"lessFlash":[],"quality":9,"stats":0}'])('are as they were at first where %s is kept', (text) => {
     kept.set(KEY, text);
     kept.set('still-transmitting/volumes', text);
     kept.set('still-transmitting/smooth', text);

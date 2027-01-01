@@ -22,6 +22,8 @@ interface Chosen {
   /** The first steps, and the cards that explain a warning (`data/teaching.ts`). */
   tips: boolean;
   quality: Quality;
+  /** Play statistics (`plays.ts`). */
+  stats: boolean;
 }
 export interface Settings extends Chosen {
   smooth: boolean;
@@ -37,6 +39,7 @@ const VALID: { [K in keyof Chosen]: (v: unknown) => boolean } = {
   lessFlash: isSwitch,
   tips: isSwitch,
   quality: (v) => QUALITIES.includes(v as Quality),
+  stats: isSwitch,
 };
 
 /** Whatever lies there may be damaged or from another version. Each part of it counts by itself. */
@@ -74,7 +77,12 @@ export class PhoneSettings {
 
   private count(): Settings {
     const calm = this.still?.matches ?? false;
-    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, tips: true, quality: 'auto', ...this.chosen, smooth: this.smooth, volumes: this.volumes };
+    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, tips: true, quality: 'auto', stats: true, ...this.chosen, smooth: this.smooth, volumes: this.volumes };
+  }
+
+  /** Whether anything may be sent. Off counts at once in every tab, also in one that was open before. */
+  get tells(): boolean {
+    return this.now.stats && read().stats !== false;
   }
 
   set({ smooth, volumes, ...rest }: Partial<Settings>): void {
@@ -99,6 +107,16 @@ export const tipsOff = (): boolean => {
   if (!__PREVIEW__) return false;
   try {
     return localStorage.getItem('tips') === 'off';
+  } catch {
+    return false;
+  }
+};
+
+/** The same for play statistics, the other way round: on this machine only the test that is about them has anything sent. */
+export const statsAsked = (): boolean => {
+  if (!__PREVIEW__) return false;
+  try {
+    return localStorage.getItem('stats') === 'on';
   } catch {
     return false;
   }

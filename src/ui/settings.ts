@@ -20,7 +20,7 @@ const choice = (key: 'buttons' | 'quality', name: string, options: readonly (rea
 const SIZE_WORDS: Record<ButtonSize, string> = { small: 'Small', normal: 'Normal', large: 'Large' };
 const QUALITY_WORDS: Record<Quality, string> = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' };
 
-/** The three sides of the page. None of them may need to scroll on the smallest phone. */
+/** The sides of the page. None of them may need to scroll on the smallest phone. */
 const TABS = {
   controls: () => `
     ${flip('left', 'Left-handed')}
@@ -37,10 +37,11 @@ const TABS = {
     ${needsHome() ? '<button class="switch" data-act="home"><span>Play in full screen</span><b aria-hidden="true">›</b></button>' : ''}
     <button class="switch" data-act="credits"><span>Credits</span><b aria-hidden="true">›</b></button>`,
   sound: () => '',
+  more: () => flip('stats', 'Send anonymous play statistics<small>How far games get, how long they take and how smoothly they run.</small>'),
 };
 export type SettingsTab = keyof typeof TABS;
 export const SETTINGS_TABS = Object.keys(TABS) as SettingsTab[];
-const TAB_WORDS: Record<SettingsTab, string> = { controls: 'Controls', picture: 'Picture', sound: 'Sound' };
+const TAB_WORDS: Record<SettingsTab, string> = { controls: 'Controls', picture: 'Picture', sound: 'Sound', more: 'More' };
 
 /** Under this much more than the normal ones nobody sees that the largest buttons are larger. */
 const LARGER = 1.05;
