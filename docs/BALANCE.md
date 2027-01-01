@@ -482,19 +482,23 @@ What differs between them is how much is shown, and on Easy how many come only t
 - **Health lost goes up and down by a few hundred between two runs that differ in nothing that matters,** because one visit more or less changes everything after it. So 2354 and 2719 on Easy do not mean that it became harder.
 - **Hard costs this bot about 40 % more health than Normal,** and it still does not die: it runs when it is badly hurt, and it eats.
 
-**Whole stories,** the careful one, seeds 1 to 6, all to the end and nobody died:
+**Whole stories,** the careful one, seeds 1 to 6, with the panels of the Tidewell where they are since #235. All came to the end and nobody died:
 
 | | Easy | Normal | Hard |
 |---|---:|---:|---:|
 | Came to the end | 6 of 6 | 6 of 6 | 6 of 6 |
-| On day, middle | 10 (7 to 12) | 11 (9 to 12) | 10 (8 to 11) |
-| Minutes, middle | 45 (31 to 52) | 49 (40 to 53) | 46 (38 to 49) |
-| Taken alive | 1 | 0 | 0 |
+| On day, middle | 10 (8 to 14) | 12 (9 to 18) | 11 (9 to 17) |
+| Minutes, middle | 44 (37 to 61) | 53 (41 to 87) | 49 (40 to 79) |
+| Taken alive | 1 | 1 | 0 |
 | Raids | 0 | 0 | 0 |
-| Evenings: watch, scout, probe, raid | 37, 26, 1, 0 | 54, 14, 0, 0 | 43, 20, 3, 0 |
-| Health lost to the Kept and to the Warden | 677 | 437 | 660 |
+| Evenings: watch, scout, probe, raid | 47, 17, 2, 0 | 59, 16, 2, 0 | 53, 21, 0, 0 |
+| Health lost to the Kept and to the Warden | 513 | 1171 | 486 |
 
-**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. CI asks for 13 of them on Normal, so there is one to spare.
+The two long games are both seed 3, and neither has to do with what is shown. On Hard a boar lived at the mouth of the Sump for eight days, and this bot keeps away from boars. On Normal it lost 720 to the Warden in one game and came back until it had him.
+
+**The Warden,** 120 fights with the machete on each: 119 won on Easy and on Normal with the same losses, 33 in the mean, and 117 on Hard with 43.
+
+**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. CI asks for 13.
 
 The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
 
