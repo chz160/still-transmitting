@@ -133,6 +133,8 @@ export const install = (page: Page): Promise<void> =>
         // The arrow at the N reaches over its circle on purpose.
         if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('.north') && !(e.matches('.caption') && dots)) out.push(`"${text}" is cut off`);
         if (e.matches('.hold p') && e.scrollHeight > e.clientHeight + 1) out.push(`"${text}" has too many lines`);
+        // On a page that is too full the words run out of their own box, which the boxes do not show.
+        if (!list && e.closest('.page p')) for (const t of solid) if (t.matches(TARGETS) && !t.contains(e) && lines.some((l) => over(l, t.getBoundingClientRect(), 4))) out.push(`"${text}" runs under ${name(t)}`);
         for (const o of texts) if (o.list === list && !(o.title && o.title === e.closest('h1')) && o.lines.some((a) => lines.some((b) => over(a, b, 4)))) out.push(`"${o.text}" overlaps "${text}"`);
         // The two lines of the title stand closer than their boxes.
         texts.push({ text, lines, list, title: e.closest('h1') });
