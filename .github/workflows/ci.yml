@@ -35,7 +35,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run test:sim -- ${{ matrix.tests }}
-  # The automated player, in two jobs side by side: one after the other they came too near to the limit on a slow machine (#217). All tables are on the pages of the run. tests/unit/ci.test.ts holds which runs there are.
+  # The automated player, in several jobs side by side: one after the other they came too near to the limit on a slow machine (#217). All tables are on the pages of the run. tests/unit/ci.test.ts holds which runs there are.
   # Without --level they all play on Normal, which is what somebody new is given (#231).
   # In this one it lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere.
@@ -52,8 +52,34 @@ jobs:
       - run: npm run bot -- --seeds 20 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 5 --from 21 --style all --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 4 --from 5 --days 10 --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
-  # How dangerous the island is for somebody careless (docs/BALANCE.md): by the first ten days there about one in six is lost. The other looks for a way to lose what it takes to finish.
+  # How dangerous the island is for somebody careless (docs/BALANCE.md): in ten days there about one in five is lost. Forty games take two machines, and `danger` judges them together: with twenty a few
+  # unlucky seeds decide (#231). A broken game fails here at once.
+  careless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        from: [21, 41]
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run bot -- --seeds 20 --from ${{ matrix.from }} --days 10 --style careless --need 0 --json careless-${{ matrix.from }}.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: careless-${{ matrix.from }}
+          path: careless-${{ matrix.from }}.json
+          if-no-files-found: error
+          retention-days: 30
+  # Fails if fewer than 26 of the forty live. The other run looks for a way to lose what it takes to finish.
   danger:
+    needs: careless
+    # If one of the two has failed this one has to fail as well, and not to be left out.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -63,7 +89,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run bot -- --seeds 20 --from 21 --days 10 --style careless --need 0.65 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v4
+        with: { pattern: careless-*, merge-multiple: true }
+      - run: npm run bot -- --read careless-21.json,careless-41.json --need 0.65 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
   # The automated player plays the whole story, each game in one go from the landing to the credits and two days on, with its inputs alone: seeds 1 to 20 with
   # care, and six games in which somebody dies for good first and the next one has to finish. Half of them choose the one ending and half the other. A game that does not get there fails

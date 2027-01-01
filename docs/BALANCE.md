@@ -10,7 +10,7 @@ They do not show whether the game is fun, and none of them is a person: what the
 | Whole stories, somebody careful | `npm run bot -- --story --seeds 20 --patience 1500` (CI plays them on every merge, and six reckless ones) |
 | Whole stories, somebody who plays for the first time | `npm run bot -- --story --seeds 12 --style newcomer --patience 1500` |
 | Somebody who lives on the island and builds in stone | `npm run bot -- --days 15 --seeds 6 --style settler --need 0` |
-| How dangerous it is for somebody careless | `npm run bot -- --style careless --from 21 --seeds 52 --days 10 --patience 1500` (CI plays the first 20 of them on every merge, and fails if fewer than 13 live) |
+| How dangerous it is for somebody careless | `npm run bot -- --style careless --from 21 --seeds 52 --days 10 --patience 1500` (CI plays the first 40 of them on every merge, and fails if fewer than 26 live) |
 | Weapons, bases, food | `npx tsx scripts/scales.ts` |
 | Raids on the bases on other nights | `npx tsx scripts/scales.ts bases 4 8 12` (some ten minutes) |
 
@@ -178,7 +178,7 @@ None of them had a raid in three days. In ten days those who stay awake beside a
 
 **The careless are the ones to look at.** They see half of the blows, treat no wound before it is late, run into boars and lose about 195 health to blows in ten days, before (197) as well as after. That is so near to the edge that a little more ends many of their games.
 With the first numbers of this pass, which made interest fade by 1 a minute, only 14 of the first 26 lived, where main had 23 and now it is 22. Fire counted for less then, and work and fights by day for more. So they were scouted on half of their evenings and probed on every sixth, and were worn down:
-most of them fell to a boar in the end, and lost 243 health to blows. Three days and four careful games of ten did not show it. That is why CI plays twenty careless games of ten days now.
+most of them fell to a boar in the end, and lost 243 health to blows. Three days and four careful games of ten did not show it. That is why CI plays careless games of ten days now, forty since #231.
 
 ## Raids
 
@@ -498,7 +498,7 @@ The two long games are both seed 3, and neither has to do with what is shown. On
 
 **The Warden,** 120 fights with the machete on each: 119 won on Easy and on Normal with the same losses, 33 in the mean, and 117 on Hard with 43.
 
-**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. CI asks for 13.
+**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. The reviewer played seeds 21 to 80 on Normal: 14, 16 and 18 of each twenty, 48 of 60 in all. CI asks for 26 of 40.
 
 The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
 

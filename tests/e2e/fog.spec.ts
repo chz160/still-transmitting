@@ -237,6 +237,7 @@ test('the words under the volumes say in fog as well what the marks show', async
   // Turning the effects off must not move the buttons under the thumb.
   expect(words.moved).toEqual([]);
   expect(words.unlike).toBeGreaterThan(0);
+  // These games are on Easy. What stands there on the others is in difficulty.spec.ts.
   expect(words.on).toBe('Marks at the screen edge show what you hear, except what fog hides.');
   expect(words.off).toBe('Marks at the screen edge show what you would hear, except what fog hides.');
 });

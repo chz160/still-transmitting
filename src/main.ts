@@ -14,9 +14,9 @@ import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
 import type { ClueId } from './data/clues.ts';
 import { HEARING, HUM_CUE, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG, type MarkLook } from './data/cues.ts';
-import { byEar, DIFFICULTIES, marks, SUGGESTED, tells, type Difficulty, type SignalName } from './data/difficulty.ts';
+import { byEar, DIFFICULTIES, feels, marks, SUGGESTED, tells, type Difficulty, type SignalName } from './data/difficulty.ts';
 import { KEPT } from './data/enemies.ts';
-import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
+import { COMING_AGAIN, FALLS_WITHIN, type Moment } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
 import { AT_BEACON, beaconScene, caveScene, IN_CAVES } from './data/placeScenes.ts';
 import { GATHERING, gatheringScene } from './data/raidScene.ts';
@@ -372,7 +372,7 @@ class Game {
     };
     this.engine.onTreeDown = (x, y) => {
       this.playAt('thud', x, y, 1, 1, true);
-      vibrate('treeDown');
+      this.buzz('treeDown');
     };
     this.engine.onBack = () => {
       this.seen = true;
@@ -1631,7 +1631,7 @@ class Game {
     this.quiet -= dt;
     const { warns } = this.hud;
     if (warns && !this.warned && this.quiet <= 0) {
-      vibrate('coming');
+      this.buzz('coming');
       this.quiet = COMING_AGAIN;
     }
     this.warned = warns;
@@ -1724,7 +1724,7 @@ class Game {
     this.placing.refused = false;
     this.hud.shakeTag();
     this.sound.play('tap', { as: ['ui/no'] });
-    vibrate('refused');
+    this.buzz('refused');
   }
 
   /** There is not always room for a name below the words about a piece or a part, least of all for one of two lines. The name can come later. */
@@ -1770,7 +1770,7 @@ class Game {
   /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. By day they do so where it can be heard. */
   private showBeacon(): void {
     const mast = isSilent(this.sim) ? undefined : this.sim.area.places.find((p) => p.id === 'mast');
-    this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
+    this.glow.update(mast && tells(this.sim.state.difficulty, 'mast') ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
   /** The glow in the trees before a raid. It stands on the side that they will come from. */
@@ -1854,10 +1854,15 @@ class Game {
   }
 
   /**
-   * Every mark at the edge that `playAt` does not make. `what` names the row of the table that it belongs to (`data/difficulty.ts`), or `told` for what a puzzle shows, which is there on every difficulty.
+   * Every mark at the edge that `playAt` does not make. `what` is its name in the table (`data/difficulty.ts`).
    */
-  private point(what: SignalName | 'told', b: Bearing, look: MarkLook, ms?: number, spoken?: boolean): void {
-    if (what === 'told' || tells(this.sim.state.difficulty, what)) this.hud.cue(b.right, b.up, look, ms, spoken);
+  private point(what: SignalName, b: Bearing, look: MarkLook, ms?: number, spoken?: boolean): void {
+    if (tells(this.sim.state.difficulty, what)) this.hud.cue(b.right, b.up, look, ms, spoken);
+  }
+
+  /** Every buzz of the phone in play. */
+  private buzz(moment: Moment): void {
+    if (feels(this.sim.state.difficulty, moment)) vibrate(moment);
   }
 
   /** Two ears tell left from right only. Where no mark says the rest, what comes from the lower half of the picture is heard duller, like something behind one. 0 to 1. */
@@ -1908,7 +1913,7 @@ class Game {
           break;
         case 'nodeHit':
           at(['mine', 'break'].includes(NODES[e.kind].harvest) ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
-          vibrate(e.weak ? 'weakStroke' : 'stroke');
+          this.buzz(e.weak ? 'weakStroke' : 'stroke');
           break;
         case 'rummage':
           at(e.kind === 'crate' ? 'open' : 'rustle', e.x, e.y, 0.5, 0.8);
@@ -1920,7 +1925,7 @@ class Game {
         }
         case 'crack':
           at('splinter', e.x, e.y);
-          vibrate('underfoot');
+          this.buzz('underfoot');
           break;
         case 'swell':
           at('swell', e.x, e.y);
@@ -1934,7 +1939,7 @@ class Game {
         case 'cough':
           // In their own throat, so without a direction, like the mask.
           this.sound.play('cough');
-          vibrate(e.damage ? 'hurt' : 'refused');
+          this.buzz(e.damage ? 'hurt' : 'refused');
           break;
         case 'tickle':
           this.sound.play('cough', { gain: 0.35, rate: 1.25 });
@@ -1947,11 +1952,11 @@ class Game {
           break;
         case 'placed':
           at('rustle', e.x, e.y, 0.6);
-          vibrate('placed');
+          this.buzz('placed');
           break;
         case 'relocated':
           at('thud', e.x, e.y, 0.5);
-          vibrate('placed');
+          this.buzz('placed');
           break;
         case 'openBox':
           this.openBox(e.id, e.taken);
@@ -1970,8 +1975,8 @@ class Game {
           break;
         case 'pieceGone':
           at('crack', e.x, e.y);
-          if (!e.broken) vibrate('takenDown');
-          else if (this.engine.bearing(e.x, e.y).dist < FALLS_WITHIN) vibrate('falls');
+          if (!e.broken) this.buzz('takenDown');
+          else if (this.engine.bearing(e.x, e.y).dist < FALLS_WITHIN) this.buzz('falls');
           break;
         case 'sprung':
           at('crack', e.x, e.y);
@@ -1987,7 +1992,7 @@ class Game {
           // A trap does this without the player, and perhaps far away in the dark.
           if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: SIGHT.struck };
-          vibrate('struck');
+          this.buzz('struck');
           break;
         case 'keptSpot':
         case 'keptFlee':
@@ -2025,7 +2030,7 @@ class Game {
           const b = this.engine.bearing(e.x, e.y);
           this.point('arrival', b, 'threat', NIGHT_CUE);
           this.sound.play('surge', { pan: b.right / (b.dist || 1), behind: this.behind(b) });
-          vibrate('raid');
+          this.buzz('raid');
           break;
         }
         case 'wardenWindup':
@@ -2035,7 +2040,7 @@ class Game {
           const { x, y } = e.at ?? e;
           if (e.blow === 'swing') at('swing', x, y, 1.3, 0.55);
           else at(e.blow === 'slam' ? 'slam' : e.blow === 'burst' ? 'crack' : 'thud', x, y, 1, e.blow === 'burst' ? 0.75 : 1);
-          if (e.blow !== 'swing' && this.engine.bearing(x, y).dist < FALLS_WITHIN) vibrate('falls');
+          if (e.blow !== 'swing' && this.engine.bearing(x, y).dist < FALLS_WITHIN) this.buzz('falls');
           break;
         }
         case 'wardenStep':
@@ -2044,11 +2049,11 @@ class Game {
           break;
         case 'wardenCrash':
           at('crash', e.x, e.y);
-          vibrate('treeDown');
+          this.buzz('treeDown');
           break;
         case 'wardenTurn':
           at('tear', e.x, e.y, 1, e.to === 4 ? 0.7 : 1);
-          vibrate('treeDown');
+          this.buzz('treeDown');
           // A phase that has been reached is not lost by closing the game.
           this.autosave();
           break;
@@ -2077,7 +2082,7 @@ class Game {
           break;
         case 'rubs':
           at(e.station === 'towerWinch' ? 'winds' : 'wipe', e.x, e.y);
-          vibrate('weakStroke');
+          this.buzz('weakStroke');
           break;
         // It goes for as long as the note is thin. Not through `playAt`, like the signal itself.
         case 'thin':
@@ -2085,7 +2090,7 @@ class Game {
           break;
         case 'lever':
           at(e.burns ? 'burns' : e.holds ? 'clack' : 'drops', e.x, e.y);
-          vibrate(e.holds || e.burns ? 'treeDown' : 'refused');
+          this.buzz(e.holds || e.burns ? 'treeDown' : 'refused');
           break;
         case 'lampOn':
           // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
@@ -2093,8 +2098,9 @@ class Game {
           break;
         case 'hum': {
           const b = e.at && this.engine.bearing(e.at.x, e.at.y);
-          if (b && b.dist > HEARING.own) this.point('told', b, 'call', HUM_CUE);
-          this.sound.play('mains', { pan: b ? (b.right / (b.dist || 1)) * SIGNAL.aside : 0 });
+          if (b && b.dist > HEARING.own) this.point('power', b, 'call', HUM_CUE);
+          // Where no mark shows the side, the ears have to do.
+          this.sound.play('mains', b ? (tells(this.sim.state.difficulty, 'power') ? { pan: (b.right / (b.dist || 1)) * SIGNAL.aside } : this.fromAfar(b)) : {});
           break;
         }
         case 'wrong':
@@ -2113,7 +2119,7 @@ class Game {
           break;
         case 'handed':
           this.playAt('pickup', e.x, e.y, 1, 0.8, true, ['get/soft']);
-          vibrate('refused');
+          this.buzz('refused');
           break;
         case 'through':
           this.playAt('pickup', e.x, e.y, 1, 1.2, true, ['get/soft']);
@@ -2127,7 +2133,7 @@ class Game {
           break;
         case 'slides':
           at('slides', e.x, e.y);
-          vibrate('placed');
+          this.buzz('placed');
           break;
         // The words are the same thing for whoever does not hear it.
         case 'warning':
@@ -2157,7 +2163,7 @@ class Game {
         case 'animalHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.8 : 1.2);
           this.foe = { id: e.id, left: SIGHT.struck };
-          vibrate('struck');
+          this.buzz('struck');
           break;
         // Only a boar says so. The others fall silent.
         case 'animalAlert':
@@ -2177,7 +2183,7 @@ class Game {
           break;
         case 'playerHurt':
           at('hurt', e.x, e.y);
-          vibrate('hurt');
+          this.buzz('hurt');
           break;
         case 'dodge':
           at('dodge', e.x, e.y);

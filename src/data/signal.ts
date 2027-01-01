@@ -45,3 +45,5 @@ export const SIGNAL_TOLD = {
 export const SIGNAL_WORDS = 'Find Vale. Your radio picks up her signal. Follow the arrow.';
 /** The same where no arrow shows it. */
 export const SIGNAL_BY_EAR = 'Find Vale. Your radio picks up her signal. Listen which side it comes from.';
+/** Under the goal in the journal where there is no arrow, whenever reading it brings the signal again (`asked`). */
+export const SIGNAL_AGAIN = 'Close this to hear the signal again.';

@@ -120,7 +120,7 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
-them do everything and live. CI runs it. It also plays twenty careless games of ten days and fails if fewer than 13 live, so that no number makes the island far deadlier for them unnoticed (#40). `--style all` compares all ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+them do everything and live. CI runs it. It also plays forty careless games of ten days and fails if fewer than 26 live, so that no number makes the island far deadlier for them unnoticed (#40). `--style all` compares all ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 **The whole story** (#35). `npm run bot -- --story --seeds 20` plays from the landing to the credits and two days on, each game in one go and with nothing but inputs, and fails if one does not get there. Odd seeds end with silence, even ones with the transmission. `--json file` writes all of the
 table and more into a file, for the balance (#40): days and minutes to each cave and to the end, deaths and causes, raids, health lost by cause, meals, hits by weapon, and who was met. CI plays 26 of these games on every merge, in four jobs of two to four and a half minutes; tables and files are on the page of the run.

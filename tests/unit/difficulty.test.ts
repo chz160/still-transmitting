@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { ANIMALS } from '../../src/data/animals.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { DECOY } from '../../src/data/gear.ts';
-import { byEar, DIFFICULTIES, marks, SHOWN, SIGNAL_ROWS, SOUND_ROWS, STAY_AWAY, tells, type Difficulty, type Row, type SignalName } from '../../src/data/difficulty.ts';
+import { FEEL, type Moment } from '../../src/data/feel.ts';
+import { byEar, DIFFICULTIES, feels, marks, SHOWN, SIGNAL_ROWS, SOUND_ROWS, STAY_AWAY, tells, type Difficulty, type Row, type SignalName } from '../../src/data/difficulty.ts';
 import { KEPT } from '../../src/data/enemies.ts';
 import { BLOWS, type Blow } from '../../src/data/warden.ts';
 import { KeptView } from '../../src/render/actors.ts';
@@ -27,7 +28,11 @@ describe('the table', () => {
     expect(SHOWN).toEqual({
       attack: row(true, true, false), raid: row(true, true, false),
       kept: row(true, false, false), around: row(true, false, false), signal: row(true, false, false), earshot: row(true, false, false),
+      // Not in the issue. "On hard you see none of them."
+      landmark: row(true, true, false),
     });
+    // Whatever is only there to tell something, on Hard there is none of it.
+    for (const what of Object.keys(SIGNAL_ROWS) as SignalName[]) expect([tells('easy', what), tells('hard', what)], what).toEqual([true, false]);
   });
 
   it('has every sound with a mark in one of its rows, so Easy marks all that it did before and Hard none', () => {
@@ -54,7 +59,15 @@ describe('the table', () => {
     expect(code.match(/hud\.cue\(/g)).toHaveLength(2);
     const main = readFileSync('src/main.ts', 'utf8');
     expect(main).toMatch(/marks\(this\.sim\.state\.difficulty, name\).*this\.hud\.cue\(/);
-    expect(main).toMatch(/if \(what === 'told' \|\| tells\(this\.sim\.state\.difficulty, what\)\) this\.hud\.cue\(/);
+    expect(main).toMatch(/if \(tells\(this\.sim\.state\.difficulty, what\)\) this\.hud\.cue\(/);
+  });
+
+  it('is asked before the phone buzzes', () => {
+    for (const d of DIFFICULTIES) expect((Object.keys(FEEL) as Moment[]).filter((m) => !feels(d, m)), d).toEqual(d === 'hard' ? ['coming', 'raid'] : []);
+    // The whole game goes through one place. The pages of the bag have only the answer to a tap that did nothing.
+    const calls = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && f !== 'platform/screen.ts').flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/(?<![\w.])vibrate\((.*?)\)/g)].map((m) => m[1]!));
+    expect([...new Set(calls)].sort()).toEqual(["'refused'", 'moment']);
+    expect(readFileSync('src/main.ts', 'utf8')).toMatch(/if \(feels\(this\.sim\.state\.difficulty, moment\)\) vibrate\(moment\)/);
   });
 
   it('has the player go by ear wherever the Kept are not marked', () => expect(DIFFICULTIES.map(byEar)).toEqual([false, true, true]));

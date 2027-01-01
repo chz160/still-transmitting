@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -27,6 +27,7 @@ const HELP = `npm run bot -- [options]
   --story            plays until the story has ended and some days on, and prints what #40 wants to know; --days is then the most that it may take, 40 if left out
   --after 2          the days that it goes on for after the end
   --json file        writes all results there as well
+  --read a.json      plays nothing, and judges by --need what other runs have written with --json, all of them together; with commas between the files
   --need 0.9         part of the games in which the bot has to do everything and live, rounded up; 0 to look only for a broken game. Left out, only the careful one has to, in 0.9 of them
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
@@ -35,7 +36,7 @@ const HELP = `npm run bot -- [options]
 const options = {
   seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string' }, style: { type: 'string', default: 'careful' },
   map: { type: 'string', default: 'island' }, level: { type: 'string', default: SUGGESTED }, need: { type: 'string' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
-  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' },
+  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' }, read: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
 
@@ -122,8 +123,29 @@ async function playAll(tasks: readonly Task[], jobs: number, patience: number): 
   return results.sort((a, b) => a.seed - b.seed);
 }
 
+/** One verdict for games that were played on several machines. Half of the games on each, judged on its own, would say less. */
+function judge(files: readonly string[], need: number): void {
+  const results = files.flatMap((file) => {
+    try {
+      const all = JSON.parse(readFileSync(file, 'utf8')) as Result[];
+      // A run without games must not pass for one in which nothing went wrong.
+      return Array.isArray(all) && all.length ? all : refuse(`there are no games in ${file}`);
+    } catch (e) {
+      return refuse(`${file} cannot be read: ${(e as Error).message}`);
+    }
+  }).sort((a, b) => a.seed - b.seed);
+  const twice = results.find((r, i) => results.slice(0, i).some((o) => o.seed === r.seed && o.style === r.style));
+  if (twice) return refuse(`seed ${twice.seed} is there twice`);
+  console.log(`\n${table(results)}\n\n${summary(results, `${results.length} games from ${files.join(' and ')}`)}`);
+  const wrong = failures(results, need);
+  if (!wrong.length) return;
+  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}`);
+  process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   if (values.help) return console.log(HELP);
+  if (values.read !== undefined) return values.need === undefined ? refuse('--read needs --need') : judge(values.read.split(','), number('need', 0, false));
   const area = values.map;
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);

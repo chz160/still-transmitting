@@ -1,4 +1,5 @@
 import type { SoundName } from './cues.ts';
+import type { Moment } from './feel.ts';
 
 /**
  * How hard the game is, which is mostly how much of it is shown (GAME_DESIGN section 6, "How hard"). The one who made the game decided on this table. It is called "difficulty" in the code, because a
@@ -24,6 +25,8 @@ export const SHOWN = {
   signal: { easy: true, normal: false, hard: false },
   /** How far the player is heard, in caves. */
   earshot: { easy: true, normal: false, hard: false },
+  /** Where something stands that is no danger. It is not in the table of #231: "On hard you see none of them", and Normal keeps it. */
+  landmark: { easy: true, normal: true, hard: false },
 } as const satisfies Record<string, Record<Difficulty, boolean>>;
 export type Row = keyof typeof SHOWN;
 
@@ -74,8 +77,25 @@ export const SIGNAL_ROWS = {
   thin: 'signal',
   /** The ring around the feet, and the line on the stick. */
   ring: 'earshot',
+  /** The red flash at the edge for the lamps of the mast. Without it they are seen on the mast itself, and heard near it. */
+  mast: 'landmark',
+  /** What has power again in a puzzle. Without the mark it hums from its side, and the words and the journal say that something does. */
+  power: 'landmark',
 } as const satisfies Record<string, Row>;
 export type SignalName = keyof typeof SIGNAL_ROWS;
+
+/**
+ * The same for what is felt: the sign that each buzz of the phone goes with, or `felt` for what the player's own hand or foot does, what hits them, and what comes down right beside them. That is no help
+ * but what happens, and it is there on every difficulty.
+ */
+export const FELT_ROWS: Record<Moment, SignalName | 'felt'> = {
+  coming: 'dodge', raid: 'arrival',
+  hurt: 'felt', falls: 'felt', underfoot: 'felt', stroke: 'felt', weakStroke: 'felt', struck: 'felt', placed: 'felt', takenDown: 'felt', treeDown: 'felt', refused: 'felt',
+};
+export const feels = (on: Difficulty, moment: Moment): boolean => {
+  const sign = FELT_ROWS[moment];
+  return sign === 'felt' || tells(on, sign);
+};
 
 /** Whether something that only tells the player is drawn. */
 export const tells = (on: Difficulty, what: SignalName): boolean => SHOWN[SIGNAL_ROWS[what]][on];

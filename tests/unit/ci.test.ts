@@ -40,20 +40,22 @@ test('both halves of the simulation tests run, and the file that is kept out of 
   expect(readdirSync('tests/sim')).toContain('story.test.ts');
 });
 
-// The automated player runs in two jobs since #217. A run that is in neither of them, or in one that does not fail with it, would be gone without a sign.
-test('every run of the automated player beside the stories is in one of two jobs, each of them once', () => {
+// The automated player runs in several jobs since #217. A run that is in none of them, or in one that does not fail with it, would be gone without a sign.
+test('every run of the automated player beside the stories is in one of three jobs, each of them once', () => {
   const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
   const TABLE = ' | tee -a "$GITHUB_STEP_SUMMARY"';
   const HAS = {
     bot: ['bot -- --seeds 20', 'bot -- --seeds 5 --from 21 --style all --need 0', 'bot -- --seeds 4 --from 5 --days 10 --need 0'],
-    danger: ['bot -- --seeds 20 --from 21 --days 10 --style careless --need 0.65', 'ordeal -- --seeds 60 --heirs 24'],
+    careless: ['bot -- --seeds 20 --from ${{ matrix.from }} --days 10 --style careless --need 0 --json careless-${{ matrix.from }}.json'],
+    danger: ['bot -- --read careless-21.json,careless-41.json --need 0.65', 'ordeal -- --seeds 60 --heirs 24'],
   };
   for (const [name, runs] of Object.entries(HAS)) {
     const job = new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}(?:#|\\w))`, 'm').exec(yml)![1]!;
     expect([...job.matchAll(/^ +- run: (.*)$/gm)].map((m) => m[1]), name).toEqual(['npm ci', ...runs.map((r) => `npm run ${r}${TABLE}`)]);
     // The tables go through a pipe, as in `story`.
     expect(job).toContain('run: { shell: bash }');
-    expect(job).not.toMatch(/continue-on-error|\bif: |\bneeds: /);
+    // Only the one that judges waits for others, and it runs whatever has become of them.
+    expect(name === 'danger' ? job.replace('    needs: careless\n', '').replace('    if: ${{ !cancelled() }}\n', '') : job).not.toMatch(/continue-on-error|\bif: |\bneeds: /);
   }
   const all = [...yml.matchAll(/npm run (?:bot|ordeal) .*/g)].map(([run]) => run).filter((run) => !run.includes('--story'));
   expect(all).toHaveLength(Object.values(HAS).flat().length);
@@ -62,12 +64,15 @@ test('every run of the automated player beside the stories is in one of two jobs
 // Nobody would notice otherwise if a number of the balance made the island far deadlier for those who play carelessly (#40).
 test('somebody careless plays ten days on enough seeds to tell, on every merge', () => {
   const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const job = /^ {2}danger:\n([\s\S]*?)(?=^ {2}(?:#|\w))/m.exec(yml)![1]!;
-  const [, seeds, need] = /- run: npm run bot -- --seeds (\d+) --from \d+ --days 10 --style careless --need ([\d.]+) \| tee -a "\$GITHUB_STEP_SUMMARY"\n/.exec(job)!;
-  expect(Number(seeds)).toBeGreaterThanOrEqual(20);
+  const job = (name: string) => new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}(?:#|\\w))`, 'm').exec(yml)![1]!;
+  const from = /from: \[(.*)\]/.exec(job('careless'))![1]!.split(', ').map(Number);
+  const seeds = Number(/- run: npm run bot -- --seeds (\d+) --from \$\{\{ matrix\.from \}\} --days 10 --style careless /.exec(job('careless'))![1]);
+  // Each seed once, and all of them in what is judged.
+  expect(new Set(from.flatMap((f) => Array.from({ length: seeds }, (_, i) => f + i))).size).toBe(from.length * seeds);
+  expect(from.length * seeds).toBeGreaterThanOrEqual(40);
+  const [, files, need] = /- run: npm run bot -- --read (\S+) --need ([\d.]+) \| tee -a "\$GITHUB_STEP_SUMMARY"\n/.exec(job('danger'))!;
+  expect(files!.split(',')).toEqual(from.map((f) => `careless-${f}.json`));
   expect(Number(need)).toBeGreaterThanOrEqual(0.65);
-  expect(job).toContain('run: { shell: bash }');
-  expect(job).not.toMatch(/continue-on-error|\bif: /);
 });
 
 // The same for the games that are played through (#35): twenty in a row, and some in which somebody dies, on every merge.

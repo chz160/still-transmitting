@@ -94,7 +94,7 @@ export class SettingsPage {
   open(tab = this.tab): void {
     this.tab = tab;
     if (tab === 'sound') {
-      this.volumes.show(settings.now.volumes);
+      this.volumes.show(settings.now.volumes, this.game.difficulty());
       this.list.replaceChildren(this.volumes.root);
     } else this.list.innerHTML = TABS[tab](this.game.difficulty() !== null);
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-pressed', `${b.dataset.tab === tab}`);

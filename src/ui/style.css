@@ -2390,6 +2390,11 @@ button.tile {
   color: var(--ink);
   line-height: 23px;
 }
+/* That reading it brings the signal again. */
+.menu .again {
+  color: var(--signal);
+  line-height: 23px;
+}
 /* What has been begun in a cave, and the picture of what somebody has to count. */
 .menu .puzzle {
   padding-top: 8px;
