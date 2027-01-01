@@ -93,30 +93,42 @@ test('the pages of the stations fit where the narrow layout ends, for either han
   }
 });
 
-/** With a notch, a home bar and a font that is wider than that of any phone, all at once, these words have no room: why no copy was made, under all that is said about a backup before there is one. */
-const TOO_MUCH = 'backup, off, and no copy was made';
 for (const [inset, font] of [[NOTCH, ''], [NO_INSET, WIDE], [NOTCH, WIDE]] as const) {
   test(`every page fits the lowest phone with ${inset.left ? 'a notch and home bar' : 'no insets'}${font && ' and a wide font'}, for either hand`, async ({ page }) => {
     await stage(page, 568, 260, inset, font);
-    for (const screen of [...PAGE_SCREENS, ...BACKUP_SCREENS.filter((s) => !(inset.left && font) || s.name !== TOO_MUCH)]) {
+    for (const screen of [...PAGE_SCREENS, ...BACKUP_SCREENS]) {
       await show(page, screen);
+      const sees = screen.low ?? screen.sees;
       for (const left of [false, true]) {
         await settle(page, { left });
-        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${left ? 'left' : 'right'}-handed`).toEqual([]);
+        expect.soft(await audit(page, { inset, needs: sees ? [sees] : [] }), `${screen.name}, ${left ? 'left' : 'right'}-handed`).toEqual([]);
       }
     }
   });
 }
 
-/** In the phone's own font. What is said about a thing may scroll here, and small.spec.ts has the wide ones. */
-test('the bag and the boxes fit the lowest phone in every state, for either hand', async ({ page }) => {
-  for (const inset of [NOTCH, NO_INSET]) {
-    await stage(page, 568, 260, inset);
+/** From 661 px on the buttons are larger, and beside a notch that is where the backup has the least room: four of them do not go in one row by themselves. 568x320 is the other edge, where the layout for the lowest phone ends. */
+test('whatever the backup has to say fits beside a notch, also in a wide font', async ({ page }) => {
+  for (const font of ['', WIDE]) {
+    for (const [width, height] of [[740, 360], [661, 346], [800, 360], [568, 320]] as const) {
+      await stage(page, width, height, NOTCH, font);
+      for (const screen of [...PAGE_SCREENS.filter((s) => s.name.startsWith('backup')), ...BACKUP_SCREENS]) {
+        await show(page, screen);
+        expect.soft(await audit(page, { inset: NOTCH }), `${screen.name} at ${width}x${height}${font && ', wide font'}`).toEqual([]);
+      }
+    }
+  }
+});
+
+/** What is said about a thing may scroll here. */
+test('the bag and the boxes fit the lowest phone in every state, for either hand and in a wide font', async ({ page }) => {
+  for (const [inset, font] of [[NOTCH, ''], [NO_INSET, ''], [NOTCH, WIDE], [NO_INSET, WIDE]] as const) {
+    await stage(page, 568, 260, inset, font);
     for (const screen of MENU_SCREENS) {
       await show(page, screen);
       for (const left of [false, true]) {
         await settle(page, { left });
-        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [], scrolls: true }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed`).toEqual([]);
+        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [], scrolls: true }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${font && 'wide font, '}${left ? 'left' : 'right'}-handed`).toEqual([]);
       }
     }
   }

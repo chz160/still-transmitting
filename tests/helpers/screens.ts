@@ -146,6 +146,8 @@ export interface Screen {
   open: (s: Stage) => void;
   /** What this line is there for. The check fails if it has gone before it was looked at. */
   sees?: string;
+  /** The same on a screen under 300 px high, where that has to make room. */
+  low?: string;
 }
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
@@ -444,13 +446,14 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, replace', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, { ...s.g.sim.state, tick: s.g.sim.state.tick + 1 }, 'x')) },
   { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
-  { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
+  // With a code of its own, which is not the one that was typed.
+  { name: 'backup, load', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
   { name: 'turn the phone', open: () => void (window.early.turn.hidden = false) },
   // The most that the page about the end of somebody has to say, and the first words of the next one.
   { name: 'defeat, with all there is to say', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'kept', defeated: true, captured: true, ashore: { tick: -52 * 480 * 30, x: 1, y: 1 }, lost: { pack: 901, carried: [{ item: 'wood', n: 1 }] } }), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 33.5, y: 20.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), (s.g.saves.trouble = 'full'), s.g.defeat()) },
   { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
   // The version of the screens above still waits, and its button takes the place of the name.
-  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small' },
+  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), (s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed + 1 }), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small', low: '.note' },
   { name: 'title, once the opening has been seen', open: (s) => (localStorage.setItem('still-transmitting/opening', '1'), s.g.showTitle()), sees: '[data-act=opening]' },
   { name: 'title, damaged game, once the opening has been seen', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.'), sees: '[data-act=opening]' },
   // Every line that is said, because the longest is not the only one that can be cut off.
@@ -484,7 +487,7 @@ const linked = (more = '') => `s.g.backup.memory = { ...c.LINK, seed: s.g.sim.st
 const first = (more: string) => `${linked(more)}, s.g.pause(), s.tap('[data-act=backup]')`;
 const aside = `s.g.backup.aside = () => ({ ...s.g.sim.state, ${late} })`;
 const load = `${linked()}, ${aside}, Object.assign(s.g.sim.state, { ${late} }), s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })`;
-/** All else that the pages of the backup can say, each with the longest words for it. This is about how much fits, so only the lowest phone is asked. */
+/** All else that the pages of the backup can say, each with the longest words for it. This is about how much fits, so only the phones with the least room are asked. */
 export const BACKUP_SCREENS: Screen[] = Object.entries({
   'off, and no copy was made': `s.g.pause(), s.tap('[data-act=backup]'), s.g.backupPages.main(c.BACKUP.noCopy)`,
   'on, and no copy was made': `${first('')}, s.g.backupPages.main(c.BACKUP.noCopy)`,

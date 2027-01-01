@@ -316,7 +316,6 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are the engine, the first sight of the script and a part of the island's map ("Start" in `docs/BUDGETS.md`, which also has what would help more and was not built). How long
   they take on a phone is not known.
 - With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
-- On a screen of 568x260 with a notch and a home bar every page fits in the phone's own font. In the widest test font one line does not: why a backup could not be turned on lies partly under the buttons. No real phone with that screen is known.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
 - Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.

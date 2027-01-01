@@ -1143,7 +1143,10 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
   - **Everything in here can be read by anybody,** the history as well: no secrets, no addresses, nothing personal. Players who look can also find the solutions in `docs/PUZZLES.md`.
 - **There is one figure more than the "4 types plus 1 final encounter" of the brief.** It is in the second cave and belongs to the puzzle there, which chz160 asked for after the brief was written (#203). The four types and the final encounter are as they were. What it is and does stands only in `docs/PUZZLES.md`.
 
-## The lowest screen with a notch (#227)
-- **On 568x260 with a notch and a home bar the pages of the backup stand closer together,** with buttons of 48 px and words of 16 px as everywhere. No real phone with that screen is known, but the page with the code lost its title there.
+## Low screens with a notch (#227)
+- **Up to 330 px high and beside a notch the pages of the backup stand closer together,** with buttons of 48 px and words of 16 px as everywhere. At 568x260 the page with the code had lost its title. No real phone with that screen is known.
   It goes by the width that the notch leaves (a container query), so a screen without a notch keeps its page as it was. One thing was wrong there too: that there is no room to put the open game aside lay under the buttons.
-- **All pages are looked at on that screen now,** and not only those of the settings, with everything that the backup can say. The check also finds words that run out of their own paragraph and under a button, which had gone unseen.
+- **From 346 to 374 px high the four buttons under the code go in one row beside a notch.** In two rows they lay on the last line of text, also at 740x360. They give up padding for it, and beside the widest notch on the narrowest of these phones they have the smaller letters of the low ones. Higher screens have room for two rows and keep them.
+- **"10/10" on a place in the bag may use its rim and stands a little closer where the place is under 55 px,** because in a wide font it was 2 px too wide.
+- **All of it has to fit in a wide font as well (DejaVu Sans),** because phones have such fonts, and because the machines that run the checks have no other. No state is left out.
+- **All pages are looked at on 568x260 now,** and not only those of the settings, and whatever the backup can say on four sizes beside a notch. The check also finds words that run out of their own paragraph and under a button, which had gone unseen.
