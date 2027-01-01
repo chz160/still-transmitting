@@ -3,6 +3,7 @@ import { AFTER } from '../../src/data/after.ts';
 import { ATTENTION, type Stage } from '../../src/data/attention.ts';
 import { TIME } from '../../src/data/light.ts';
 import { SLEEP } from '../../src/data/sleep.ts';
+import { QUIET_OUT } from '../../src/data/regions.ts';
 import { PACK, TICK_RATE } from '../../src/data/tuning.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -14,6 +15,7 @@ import { giveUp, isHeldOff, isQuiet } from '../../src/sim/systems/keptLeave.ts';
 import { fireAt } from '../../src/sim/systems/keptMove.ts';
 import { sleep, sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
+import { nextSurvivor } from '../../src/sim/systems/survivors.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { catchBreath } from '../../src/sim/systems/ways.ts';
 import { idleInput, type Kept, type SimEvent } from '../../src/sim/types.ts';
@@ -294,6 +296,33 @@ describe('the quiet after that', () => {
     expect(events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : []))).toEqual([false]);
   });
 
+  it.each([
+    ['on the evening of a raid', (sim: Sim) => void (sim.state.attention.raid = { since: 0, at: sim.state.tick, from: 0, group: 0, over: true }), (sim: Sim) => void (sim.state.attention.raid = null)],
+    ['in the safe zone', (sim: Sim) => {
+      sim.state.finale.end = { choice: 'transmit', at: 'back', by: { nth: 1, name: 'Somebody' }, tick: 0, told: 1 };
+      const mast = sim.area.places.find((o) => o.id === 'mast')!;
+      standAt(sim, mast.x, mast.y + 2);
+    }, (sim: Sim) => void (sim.state.finale.end = null)],
+    ['for a minute after a cave', (sim: Sim) => void (sim.state.quiet = sim.state.tick + QUIET_OUT * TICK_RATE), (sim: Sim) => void (sim.state.quiet = sim.state.tick)],
+  ] as [string, (sim: Sim) => void, (sim: Sim) => void][])('does not bring others at once %s', (_, begin, end) => {
+    const sim = quietAt();
+    const far = outside(sim, PACK.quietWithin + 4);
+    standAt(sim, far.x, far.y);
+    begin(sim);
+    wait(sim, 2);
+    expect(sim.state.kept).toEqual([]);
+    // It is that alone which keeps them away.
+    end(sim);
+    wait(sim, 0.1);
+    expect(sim.state.kept.length).toBeGreaterThan(0);
+  });
+
+  it('is not for the next survivor', () => {
+    const sim = quietAt();
+    nextSurvivor(sim);
+    expect(sim.state.visits).toEqual({ lull: 0, gaveUp: null });
+  });
+
   it('goes on in the light of another fire, or behind walls', () => {
     const sim = quietAt();
     const far = outside(sim, PACK.quietWithin + 4);
@@ -491,6 +520,16 @@ describe('the button at the bed', () => {
     };
     last(12);
     expect(sleepProblem(sim)).toBe('fireLow');
+    last(90);
+    expect(sleepProblem(sim)).toBe('enemyWaits');
+    // A standing torch takes no wood.
+    last(12);
+    sim.state.structures = sim.state.structures.filter((s) => s.kind !== 'campfire');
+    const { x, y } = sim.state.player;
+    Object.assign(sim.state.structures.find((s) => s.kind === 'standingTorch')!, { x: Math.floor(x) + 1, y: Math.floor(y) });
+    sim.base.refresh();
+    expect(fireAt(sim, sim.state.player)?.kind).toBe('standingTorch');
+    expect(sleepProblem(sim)).toBe('enemyNear');
     last(90);
     expect(sleepProblem(sim)).toBe('enemyWaits');
     // Walls do not burn down.

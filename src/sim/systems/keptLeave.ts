@@ -48,13 +48,18 @@ function staysFor(sim: Sim, k: Kept): number {
   return (k.mode === 'probe' ? busy : 0) + PACK.edgeTime - (KEEN.has(k.mode) ? k.bold : 0);
 }
 
-/** Whether what holds one of them off does so until it goes. Walls do. A fire may burn down before. */
-export function outlasts(sim: Sim, k: Kept): boolean {
+/** Whether the light of one of these falls on the player and will for so many seconds more. */
+const isLitBy = (sim: Sim, kinds: readonly ('campfire' | 'standingTorch')[], seconds = 0): boolean => {
   const { player: p, structures, tick } = sim.state;
-  if (sim.paths.shutOff(sim.area, k, p) && !breaksIn(sim, k)) return true;
-  const needs = tick + staysFor(sim, k) * TICK_RATE;
-  return structures.some((s) => (s.kind === 'campfire' || s.kind === 'standingTorch') && s.area === p.area && burning(sim, s) && s.burns! > needs && shinesOn({ kind: s.kind, area: s.area, ...middleOf(s) }, p.x, p.y));
-}
+  return structures.some((s) => kinds.some((kind) => s.kind === kind && s.area === p.area && burning(sim, s) && s.burns! > tick + seconds * TICK_RATE && shinesOn({ kind, area: s.area, ...middleOf(s) }, p.x, p.y)));
+};
+
+/** Whether what holds one of them off does so until it goes. Walls do. A fire may burn down before. */
+export const outlasts = (sim: Sim, k: Kept): boolean =>
+  (sim.paths.shutOff(sim.area, k, sim.state.player) && !breaksIn(sim, k)) || isLitBy(sim, ['campfire', 'standingTorch'], staysFor(sim, k));
+
+/** Whether more wood would keep the light on the player burning. A standing torch takes none: it lasts until first light. */
+export const takesWood = (sim: Sim): boolean => isLitBy(sim, ['campfire']);
 
 /** Done with what it came for, it turns to the player: looks at them first, or comes straight to the edge of whatever keeps it from them, and stays there for so many seconds. */
 export function turnToPlayer(sim: Sim, k: Kept, stays: number = PACK.edgeTime): void {
