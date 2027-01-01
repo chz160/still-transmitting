@@ -124,20 +124,25 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 
 ### Since visitors give up at a fire or closed walls (#216)
 
-Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. No number for the interest of the Kept was changed. Same seeds, the tables of this page against the version with #216:
+Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. What that took from the interest of the Kept, those who give up at a campfire at home give back: 11, once a night (`ATTENTION.told`). Same seeds, the tables of this page, the version in which they only went away, and how it is now:
 
-| Who | Before | After |
-|---|---|---|
-| Careful stories, seeds 1 to 5 | 5 of 5 to the end, day 7 to 11 | 5 of 5, day 7 to 13. Seeds 1, 3, 4 and 5 are the same game |
-| Careful, 10 days, seeds 21 to 36 | 15 of 16 lived | 15 of 16 |
-| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight to boars, three to the Kept: all three by day, in the open |
-| Newcomer stories, seeds 1 to 12, to the end | 12 of 12 | 12 of 12 |
-| their evenings: watch, scout, probe, raid | 62, 86, 74, 5 | 153, 49, 6, 1 |
-| games with a raid | 5 of 12 | 1 of 12 |
-| minutes, middle (from to) | 125 (107 to 143) | 105 (74 to 124) |
-| awake in the dark outside, minutes a game | 36 | 18 |
+| Who | Before | Only going away | Now |
+|---|---|---|---|
+| Newcomer stories, seeds 1 to 12, to the end | 12 of 12 | 12 of 12 | 12 of 12 |
+| their evenings: watch, scout, probe, raid | 62, 86, 74, 5 | 153, 49, 6, 1 | 63, 78, 57, 6 |
+| games with a raid | 5 of 12 | 1 of 12 | 6 of 12 |
+| the first raid, day | 9 (8 to 11) | 8 | 7 (5 to 7) |
+| minutes, middle (from to) | 125 (107 to 143) | 105 (74 to 124) | 102 (81 to 119) |
+| awake in the dark outside, minutes a game | 36 | 18 | 18 |
+| Careful stories, seeds 1 to 5 | 5 of 5 to the end, day 7 to 11 | 5 of 5, day 7 to 13 | the same games as in the column before |
+| Careful, 10 days, seeds 21 to 36 | 15 of 16 lived | 15 of 16 | 15 of 16 |
+| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight and three | 44 of 52, five and three |
+| their evenings: watch, scout, probe, raid | 476, 41, 2, 0 | - | 468, 47, 2, 0 |
+| Awake all night, 10 days, seeds 21 to 36 | 16 of 16 lived, a raid in 8 | - | 16 of 16, a raid in 15 |
 
-**So somebody who sits by the fire for a while and then goes to bed is now mostly only watched,** much like one who goes to bed at dark. The raids that this pass had brought to them came from nights on which they could not sleep. Whether that is too few is a question for chz160.
+- **11 was the first number tried,** about what the lost time was worth. Nothing else was changed for it.
+- **Raids come about two days sooner for the newcomer.** Probably because every evening beside the fire now counts the same, also a short one.
+- **Whoever never sleeps pays twice:** for the fire that burns all night, as before, and for what is told. So nearly all of them have a raid within ten days, the first on day 4 to 7. All of them lived, and lost 155 health to blows in ten days, less than the careless.
 
 ### Three and ten days
 
