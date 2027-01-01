@@ -449,7 +449,7 @@ for (const [width, height] of [[915, 412], [568, 260]] as const) {
   for (const set of [{}, { lessShake: true }, { lessFlash: true }]) {
     test.describe('on the island', () => {
       test.use(ON_ISLAND);
-      test(`somebody who has only been in the first room sees every lamp that they hear coming on, at ${width}x${height}${Object.keys(set).map((k) => `, ${k}`).join('')}`, async ({ page }) => {
+      test(`somebody who has only come as far as the box sees every lamp that they hear coming on, at ${width}x${height}${Object.keys(set).map((k) => `, ${k}`).join('')}`, async ({ page }) => {
         await stage(page, width, height);
         const out = await page.evaluate(([set, comes, RIM]) => {
           const { __stage: s, __game: g, __settings: settings } = window;
@@ -505,10 +505,11 @@ for (const [width, height] of [[915, 412], [568, 260]] as const) {
             for (const h of heard) if (h.bright === -2 && time(i) >= h.at + comes) h.bright = lightAt(h);
           }
           const marks = document.querySelectorAll('.cues i:not([data-look=thin])').length;
-          return { heard, silent, marks, known, after: sim.state.caves.tidewell!.rooms, first: (known & (known - 1)) === 0 };
+          return { heard, silent, marks, known, after: sim.state.caves.tidewell!.rooms, first: known.toString(2).split('1').length - 1 };
         }, [set, 'lessFlash' in set ? COMES.slow : COMES.quick, 40] as const);
         console.log(JSON.stringify(out));
-        expect(out.first, 'they know one room').toBe(true);
+        // The one at the mouth, and the passage in which the box stands.
+        expect(out.first, 'they know two rooms').toBe(2);
         expect(out.after, 'and no more on the map afterwards').toBe(out.known);
         // With the picture drawn back there is more than that.
         expect(out.heard.length).toBeGreaterThanOrEqual('lessShake' in set ? 2 : 5);

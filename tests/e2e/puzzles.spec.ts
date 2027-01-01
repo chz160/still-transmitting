@@ -264,7 +264,7 @@ test('from the doorway and back to it, with one thumb', async ({ page }) => {
   await expect(toast(page)).toHaveText(SAID.bell);
   await beside(page, 'rootBox', 'Flip');
   await press(page, 25);
-  await expect(toast(page)).toHaveText(SAID.burnt);
+  await expect(toast(page)).toHaveText(SAID.burns);
   expect(await heard(page)).toContain('burns');
   // The thumb is let go of for a moment after that.
   await frames(page, 40);

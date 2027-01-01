@@ -510,7 +510,7 @@ export const BACKUP_SCREENS: Screen[] = Object.entries({
 /** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
 export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
-  { name: 'panels that nobody has a reason to clean', open: (s) => (s.outside(), s.hush(), s.on({ type: 'station', station: 'tidePanel2', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'panels that nobody has a reason to clean', open: (s) => (s.outside(), s.hush(), s.on({ type: 'station', station: 'tidePanel2', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
   { name: 'a breaker that is flipped', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
   { name: 'a breaker that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
   { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
