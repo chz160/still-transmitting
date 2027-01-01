@@ -1,6 +1,7 @@
 import { NODES } from '../data/nodes.ts';
 import { blockedTile, passes, type Walker } from './move.ts';
 import type { Sim } from './sim.ts';
+import { isBarred } from './systems/puzzles.ts';
 import type { AreaId } from './types.ts';
 import { blindGround, solidGround, type Area } from './world/area.ts';
 
@@ -134,6 +135,8 @@ export class Paths {
     const out = grown.slice();
     for (const tile of Object.keys(sim.state.nodes[a.id] ?? {})) if (!sim.nodeOn(a, Number(tile))) out[Number(tile)] = empty[Number(tile)]!;
     if (as !== 'bare') for (const tile of sim.base.built(a)) if (sim.base.blocks(a, tile, as)) out[tile] = 0;
+    const keeper = a.cave?.keeper;
+    if (keeper && as === 'kept' && isBarred(sim, a, keeper.tile)) out[keeper.tile] = 0;
     return out;
   }
 
@@ -260,7 +263,7 @@ export class Paths {
   }
 
   open(a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
-    return this.ground(a, tx, ty, who) && !this.sim.base.blocks(a, ty * a.w + tx, who);
+    return this.ground(a, tx, ty, who) && !this.sim.blocks(a, ty * a.w + tx, who);
   }
 
   /** Whether a step from a tile to the one beside it, or across its corner, is possible. */

@@ -14,13 +14,14 @@ import { GOALS_SEEK } from '../../src/data/story.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
+import { TIME } from '../../src/data/light.ts';
 import type { Weather } from '../../src/data/weather.ts';
 import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
 import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
-import type { StepId } from '../../src/data/puzzles.ts';
+import type { StationId, StepId } from '../../src/data/puzzles.ts';
 import { CARD_IDS, IN_FOG, NEED_CARDS, PROMPTS, SHUT_IN, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
@@ -129,6 +130,8 @@ export interface Stage {
   power(...more: StepId[]): void;
   /** Tells the screen the right number. */
   tell(): void;
+  /** Beside a station of the Rootcellar, in there or out on the island, with these steps done. */
+  atStation(station: StationId, ...done: StepId[]): void;
   /** On the island again. */
   outside(): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
@@ -159,7 +162,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { TAKE_DOWN: TAKE_DOWN.text, SHUT_IN, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { START: TIME.start * TICK_RATE, TAKE_DOWN: TAKE_DOWN.text, SHUT_IN, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -482,8 +485,22 @@ export const PUZZLE_SCREENS: Screen[] = [
   { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
   { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
   { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
-  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.lamps = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
+  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.noted = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
   { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
+  { name: 'a breaker that burns out', open: (s) => (s.atStation('rootBox'), s.play(20, true)), sees: '.toast' },
+  { name: 'a lid with something in it', open: (s) => (s.atStation('rootBox', 'rootBurnt'), s.play(3, true)), sees: '.station.lid svg' },
+  { name: 'a bell that is dead', open: (s) => (s.atStation('rootTable'), s.play(3, true)), sees: '.toast' },
+  { name: 'the bell, before anybody has rung it', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), s.play(3, true)), sees: '.station.bell .dit' },
+  { name: 'the bell, halfway', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), s.play(3, true), s.tap('.knobs .dah'), s.tap('.knobs .dit')), sees: '.station.bell .strokes .dah' },
+  { name: 'the bell, and nobody has come', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), s.play(3, true), [0, 1, 2, 3].forEach(() => s.tap('.knobs .dah'))), sees: '.station.bell .wrong' },
+  { name: 'the bell, when they have eaten', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever', 'rootBell'), (s.g.sim.state.supper = { day: Math.floor((s.g.sim.state.tick + c.START) / c.DAY) + 1, from: 0, until: 1 }), s.play(2), s.play(3, true)), sees: '.toast' },
+  { name: 'the desk of the stores', open: (s) => (s.atStation('rootDesk'), s.play(3, true)), sees: '.station [data-act=older]' },
+  { name: 'the desk of the stores, the older page', open: (s) => (s.atStation('rootDesk'), s.play(3, true), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
+  { name: 'a winch without a handle', open: (s) => (s.atStation('towerWinch'), s.play(3, true)), sees: '.toast' },
+  { name: 'a winch that is wound', open: (s) => (s.atStation('towerWinch', 'rootHandle'), s.play(40, true)), sees: '.btn.main.works' },
+  { name: 'a new part on the ring', open: (s) => (s.atStation('rootHook'), s.play(3, true)), sees: '.ring .part' },
+  { name: 'journal, what has been seen of a rhythm', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), (s.g.sim.state.seed = 1), (s.g.sim.state.puzzles.rootcellar!.noted = 0b110111), s.bag('journal')), sees: '.heard .still' },
+  { name: 'map, a mark at the tower', open: (s) => (s.atStation('towerWinch'), s.bag('map', '.pin[data-place=tower]')), sees: '.pin[data-place=tower] .worked i' },
   { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
 ];
 
@@ -715,7 +732,24 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         s.cave('E');
         s.hush();
         const steps = Object.fromEntries(['tideWipe1', 'tideWipe2', 'tideWipe3', 'tideSun', 'tideLever', ...more].map((step) => [step, g.sim.state.tick - 3000]));
-        g.sim.state.puzzles.tidewell = { steps, seen: ['tideScreen', 'tideBox', 'tidePanel2'], idle: 0, day: 0, lamps: 0, open: false, by: null };
+        g.sim.state.puzzles.tidewell = { steps, seen: ['tideScreen', 'tideBox', 'tidePanel2'], idle: 0, day: 0, noted: 0, open: false, by: null };
+      },
+      atStation(station, ...done) {
+        const { state } = g.sim;
+        const steps = Object.fromEntries(done.map((step) => [step, state.tick - 3000]));
+        const inside = station !== 'towerWinch';
+        if (inside) s.cave(undefined, 'rootcellar');
+        // All of it is light, or what is there could not be seen.
+        if (inside) state.caves.rootcellar!.rooms = 0xffff;
+        state.puzzles.rootcellar = { steps, seen: ['rootBox', 'rootTable', 'towerWinch'], idle: 0, day: 0, noted: 0, open: false, by: null };
+        for (const [part, got, gone] of [['handle', 'rootHandle', undefined], ['breaker', 'rootWind', 'rootFit']] as const) if (done.includes(got)) state.parts[part] = gone && done.includes(gone) ? 'fitted' : 'held';
+        const at = g.sim.area.stations.find((o) => o.id === station)!;
+        s.before([at.x, at.y + 1]);
+        state.player.facing = -Math.PI / 2;
+        g.engine.setSim(g.sim);
+        g.engine.render(1, 10, null);
+        s.hush();
+        s.play(2);
       },
       tell() {
         // By trying them all, as nobody would on a phone. What is right is not to be known from in here.

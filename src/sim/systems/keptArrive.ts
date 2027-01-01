@@ -84,7 +84,7 @@ export function arriveTogether(sim: Sim, types: readonly KeptType[], raid = fals
 
 /** Brings in one more, called by a Caller. It is out of sight at first and comes straight to the fight. */
 export function reinforce(sim: Sim, caller: Kept): void {
-  const about = sim.state.kept.filter((k) => k.area === caller.area && k.mode !== 'down');
+  const about = sim.state.kept.filter((k) => k.area === caller.area && k.mode !== 'down' && k.type !== 'steward');
   if (about.length >= PACK.most) return;
   // Nor to a raid that nobody leads.
   if (isSilent(sim) && sim.state.groups[caller.group]?.raid) return;

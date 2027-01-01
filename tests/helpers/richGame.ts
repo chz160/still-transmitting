@@ -79,7 +79,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   spill(sim, area, p.x + 0.2, p.y, 'stone', 1, 0);
   Object.assign(s.drops[1]!, { wanted: true });
   Object.assign(s.drops[2]!, { shed: true, left: true });
-  s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
+  s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22, through: true }];
   // One that rattles and one that is still in the air.
   s.decoys = [
     { id: sim.id(), area, x: X - 5, y: Y + 7, from: { x: X - 5, y: Y + 7 }, air: 0, left: 11.5, blows: 2, told: true },
@@ -137,7 +137,12 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   // They have been as far as the dark in the last room, and Vale has said one thing after the other.
   s.finale = { stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick], seeks: true, end: { choice: 'silence', tick: s.tick - 5, by: { nth: 1, name: 'Tomas Farrow' }, at: 'back', told: 1 } };
   // The first cave has its power back since a moment ago, and they have looked at one lamp. Two parts are about, one of them where it was wanted.
-  s.puzzles = { tidewell: { steps: { tideWipe1: 900, tideWipe2: 1000, tideWipe3: 1100, tideSun: 1100, tideLever: s.tick - 90, tideAsk: s.tick - 60, tideCount: s.tick - 30 }, seen: ['tidePanel2', 'tideBox', 'tideScreen'], idle: 12.5, day: 2, lamps: 5, open: false, by: 'Tomas Farrow' } };
+  s.puzzles = { tidewell: { steps: { tideWipe1: 900, tideWipe2: 1000, tideWipe3: 1100, tideSun: 1100, tideLever: s.tick - 90, tideAsk: s.tick - 60, tideCount: s.tick - 30 }, seen: ['tidePanel2', 'tideBox', 'tideScreen'], idle: 12.5, day: 2, noted: 5, open: false, by: 'Tomas Farrow' },
+    rootcellar: { steps: { rootHandle: 700, rootWind: 760, rootBurnt: 900, rootFit: 950, rootLever: 960, rootBell: s.tick - 400 }, seen: ['rootTable', 'rootBox', 'rootHook', 'towerWinch'], idle: 3.5, day: 2, noted: 63, open: false, by: 'Maren Quist' } };
+  // They have been called to the table, and one of them is on the way there.
+  s.supper = { day: 2, from: s.tick - 400, until: s.tick + 1850 };
+  const guest = spawnKept(sim, 'hollow', 43.5, 27.5);
+  Object.assign(guest, { area: 'rootcellar', mode: 'comes', until: 1.4, seat: 3, post: { x: 43.5, y: 27.5 } });
   s.parts = { handle: 'held', breaker: 'fitted' };
   s.thin = { from: s.tick - 90, until: s.tick + 510, gone: false };
 

@@ -3,8 +3,9 @@ import { PLACES } from '../data/places.ts';
 import { PEOPLE } from '../data/story.ts';
 import { ROUND } from '../data/puzzles.ts';
 import { isDone, partBack, puzzleLine, roundSeen } from '../sim/systems/puzzles.ts';
+import { strokesSeen } from '../sim/systems/supper.ts';
 import { goalOf } from '../sim/systems/signal.ts';
-import { lampDrawing, ROOM_DRAWINGS } from './drawings.ts';
+import { lampDrawing, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
@@ -85,7 +86,7 @@ export class JournalTab implements Tab {
     scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
     scroller.scrollTop = at;
     this.roll.mark();
-    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}</div>`;
+    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}${this.strokes()}</div>`;
   }
 
   /** What they have been asked to count, as far as somebody has looked at it: one lamp for each that hangs there. Nobody has to write anything down, and whoever comes next has it as well. */
@@ -98,6 +99,13 @@ export class JournalTab implements Tab {
       const says = `${name}: ${lamps.filter((l) => l).length} burn, ${lamps.filter((l) => l === false).length} are broken, ${lamps.filter((l) => l === null).length} not looked at`;
       return `<div role="img" aria-label="${says}">${svg}<span>${lamps.map((l) => (l === null ? '<i></i>' : lampDrawing(l))).join('')}</span></div>`;
     }).join('')}</div>`;
+  }
+
+  /** What they have seen somebody tap, as far as they have seen it. It is there from the first time on, before anybody knows what it is good for. */
+  private strokes(): string {
+    const { sim } = this.shell;
+    const seen = isDone(sim, 'rootBell') ? [] : strokesSeen(sim);
+    return seen.some((l) => l !== null) ? `<div class="heard">${icon('spoon')}${strokesDrawing(seen)}</div>` : '';
   }
 
   press(b: HTMLElement): void {

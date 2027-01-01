@@ -603,7 +603,7 @@ hall, with the cell and the captive's pack off it, and a passage leads east to t
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
-**Each cave asks for something before it gives up what it keeps.** What is wanted can be seen from the start, and whoever does not know how to get at it is stuck in front of something. The Tidewell has the first of these puzzles; the other caves get theirs later. **How they go is in `docs/PUZZLES.md` and nowhere else, because that gives them away.** What holds for all of them:
+**Each cave asks for something before it gives up what it keeps.** What is wanted can be seen from the start, and whoever does not know how to get at it is stuck in front of something. The Tidewell and the Rootcellar have theirs; the other two get them later. The second has more layers than the first, and leads out of the cave and back. **How they go is in `docs/PUZZLES.md` and nowhere else, because that gives them away.** What holds for all of them:
 
 - They are required. What needs doing can be done in any order that makes sense, at any hour and in any weather, and no wrong answer costs more than a few seconds or a short walk.
 - What somebody has done stays done, for them and for everybody who comes after them. Parts that belong to a puzzle take no place in the bag and cannot be dropped, stolen or used up. Whoever dies with one leaves it where it belongs, and the journal says so.

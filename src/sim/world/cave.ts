@@ -1,4 +1,4 @@
-import { CAVE_LAMP, DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
+import { CAVE_KEEPER, CAVE_LAMP, CAVE_TABLE, DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { GATES, STATIONS } from '../../data/puzzles.ts';
@@ -17,7 +17,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })) };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })), table: [], keeper: null };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {
@@ -63,7 +63,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
       } else if (gear[c]) {
         cave.gear.push({ item: gear[c], ...at });
         // What a puzzle guards is in a cage, and that stays there when it is open.
-        if (GATES[id]?.gear === gear[c]) a.solid[tile] = 1;
+        if (GATES[id]?.caged && GATES[id].gear === gear[c]) a.solid[tile] = 1;
       } else if (stations[c]) {
         a.stations.push({ id: stations[c], ...at });
         if (!STATIONS[stations[c]].wall) a.solid[tile] = 1;
@@ -78,6 +78,12 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
         if (!side) throw new Error(`${id}: there is no rock for the lamp at ${x},${y}`);
         cave.round.push({ ...at, dx: side[0]!, dy: side[1]! });
       }
+      else if (c === CAVE_TABLE) {
+        cave.table.push(at);
+        a.solid[tile] = 1;
+      }
+      // The tile is as free as any other: whether somebody is in the way there is for the state to say (`isBarred`).
+      else if (c === CAVE_KEEPER) cave.keeper = { ...at, tile };
       else if (c === '@') cave.wake = at;
       else if (c === 'P') cave.heap = at;
       else if (c === 'H') cave.guards.push(at);
@@ -93,6 +99,9 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
   for (const [what, all, there] of [['gear', gear, cave.gear], ['clue', clues, cave.clues], ['station', stations, a.stations]] as const) {
     if (Object.keys(all).length !== there.length) throw new Error(`${id}: some ${what} of the list is not in the plan, or twice`);
   }
+  const { table } = cave;
+  // It hangs over the middle, from no rock.
+  if (table.length) cave.round.push({ x: (table[0]!.x + table.at(-1)!.x) / 2, y: table[0]!.y, dx: 0, dy: 0 });
   shutCracks(a);
   a.doors = [a.spawn];
   nameRooms(a, cave, rows);

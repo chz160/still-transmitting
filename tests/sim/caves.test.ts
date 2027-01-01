@@ -329,6 +329,11 @@ describe('what there is to find out', () => {
     expect(sim.state.known.clues).toEqual([id]);
     sim = reload(sim);
     expect(sim.state.known.clues).toEqual([id]);
+    // What there is to do right beside it comes before what is known already.
+    if (pickTarget(sim)?.verb === 'station') {
+      expect(look()).toEqual([]);
+      expect(pickTarget(sim)?.verb).toBe('look');
+    }
     // It can be looked at again, and says so.
     expect(look()).toEqual([{ type: 'looked', clue: id, first: false, x, y }]);
     expect(sim.state.known.clues).toEqual([id]);

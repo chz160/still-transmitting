@@ -24,7 +24,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -175,6 +175,23 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #216. Visitors who have given up for the night.
   18: (s) => {
     if (s.visits) s.visits.gaveUp = null;
+  },
+  // #206. Somebody stands in a doorway of the Rootcellar now. Whoever has ever been in the room behind it finds him gone from there, wherever they are by now and whatever has become of what they found
+  // in it, and so does everybody in a game in which that, or what it opens, tells that somebody has been. All else about that puzzle can still be played.
+  19: (s) => {
+    s.supper = null;
+    for (const at of Object.values(s.puzzles) as OldState[]) {
+      at.noted = at.lamps;
+      delete at.lamps;
+    }
+    const cellar = s.caves.rootcellar;
+    const things = [...s.player.pack, ...s.packs.flatMap((k: OldState) => k.pack), ...s.structures.flatMap((o: OldState) => o.box ?? []), ...[s.player.lost, ...s.fallen.flatMap((f: OldState) => f.bags)].flatMap((b: OldState) => b?.carried ?? [])];
+    const lies = s.drops.filter((d: OldState) => d.item === 'steelPick');
+    const source = (d: OldState) => d.area === 'rootcellar' && Math.hypot(d.x - 37.5, d.y - 19.5) < 0.1;
+    const had = things.some((o: OldState) => o.item === 'steelPick') || lies.some((d: OldState) => !source(d) || d.left) || (cellar?.laid.includes('steelPick') && !lies.length);
+    const behind = ((cellar?.rooms ?? 0) & (1 << 4)) !== 0 || (s.player.area === 'rootcellar' && s.player.y < 25 && s.player.x > 31 && s.player.x < 45);
+    const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'sump'));
+    if (had || behind || cleared || s.finale.end) s.puzzles.rootcellar = { steps: {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
   },
 };
 
@@ -332,7 +349,9 @@ function fitToMap(s: GameState, id: AreaId): void {
   if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);
   const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r, 'player') === 0;
-  s.kept = s.kept.filter((k) => k.area !== id || (a.cave && k.post && [k, k.post].every((at) => free(at.x, at.y, KEPT[k.type].radius))));
+  // One that has only walked to where a wall is now is at its post again.
+  for (const k of s.kept) if (k.area === id && k.post && !free(k.x, k.y, KEPT[k.type].radius)) Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y });
+  s.kept = s.kept.filter((k) => k.area !== id || (a.cave && k.post && free(k.post.x, k.post.y, KEPT[k.type].radius)));
   for (const k of s.kept) if (k.area === id) k.route = [];
   // What grows there now makes way for what was built, and comes back when that is gone.
   for (const o of s.structures) if (o.area === id) for (const tile of tilesUnder(sim, o)) if (sim.nodeOn(a, tile)) sim.nodeChange(id, tile).back = s.tick;

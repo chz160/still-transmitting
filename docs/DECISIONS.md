@@ -1116,6 +1116,10 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. So does whoever had been told that there is no room for it, and whoever had saved within reach of it. Whoever had only been in the cave finds it shut: nothing that they had is taken from them.
 - **The camera draws back once in the Tidewell,** because what happens there is larger than the picture. Not with "less shaking", and it comes back as soon as the thumb is on the stick.
 - **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
+- **Older games keep what they had in the second cave as well (#206,** save version 20). Whoever has ever been where it is finds the way there open, whatever they did in there.
+- **Whether somebody is in danger is asked the same way everywhere (#206).** Fights, building, sleep, the radio and the marks at the edge all go by the mode that one of the Kept is in, and not by who it is. What came of that for the puzzles is in `docs/PUZZLES.md`.
+- **Sounds of surroundings that nobody can hear are let go of (#206).** They were nearly all of the memory that sounds may take. The limit stays where it is. What is heard is never let go of, and the next is fetched before it can be heard.
+- **What the world hears of a page counts when the page is closed (#206).** The world stands still behind a page, so a noise made on it waits for the first moment after.
 - **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.
 - **Sounds that are heard a few times in a game are made when they are wanted** (`LIVE` in `data/sounds.ts`) and take no memory.
 

@@ -17,7 +17,7 @@
 | The three worst scenes in play | the same limits, every picture of the minute | `tests/e2e/trial.spec.ts`; `tests/sim/trial.test.ts` for the sim time |
 | How often a pixel is worked out in them | 1.45, 1.5 and 1.45 times | `tests/e2e/trial.spec.ts` |
 | What a round of play leaves behind | nothing | `tests/e2e/growth.spec.ts`, see "No growth" |
-| Memory for sounds | 16 MB, now 15.5. It was 15.3 before #205, and not 13.3 as this table said: others had added to it since that was measured. There is room for about 4 s more, so what is heard rarely is made live (`LIVE` in `data/sounds.ts`) | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
+| Memory for sounds | 16 MB, now 14.7 at the worst. Surroundings that nobody hears are let go of (`BEDS_KEPT`), and what is heard rarely is made live (`LIVE` in `data/sounds.ts`) | `tests/e2e/listen.spec.ts`, along a way through all places |
 | Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
@@ -253,6 +253,18 @@ picture, without the drawing itself, in Chromium on a computer. What the cap doe
 
 The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
 texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.
+
+## The second puzzle (#206)
+
+Measured on a computer without a graphics chip.
+
+| | Before | After |
+|---|---|---|
+| First load, compressed | 638.2 KB | 652.0 KB, of 1,536 |
+| Heaviest view outside, with a base of 60, a raid of 7 and all animals | 229,304 triangles, 177 calls | 229,304 triangles, 177 calls |
+| In the Rootcellar, from every place | 28 calls | 37 calls, 74,906 triangles |
+| The fullest picture that there can be in it | - | 49 calls, 73,926 triangles |
+| Memory for sounds | 15.5 MB, everything at once | 14.7 MB, the worst along a way through all places |
 
 ## The first puzzle (#205)
 

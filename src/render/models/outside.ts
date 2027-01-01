@@ -3,7 +3,7 @@ import type { PlaceId } from '../../data/places.ts';
 import { STATION_IDS, STATIONS } from '../../data/puzzles.ts';
 import { mergeUpright, type Part } from '../voxel.ts';
 import { landmarkGeometry, LEDGE } from './landmarks.ts';
-import { cableGeometry, panelsGeometry, rackModels, type Needle } from './puzzles.ts';
+import { cableGeometry, panelsGeometry, rackModels, winchModels, winchParts, type Needle, type Winch } from './puzzles.ts';
 
 /**
  * What the puzzles of the caves have out on the island. It is one mesh with the landmark that it stands at, because there is room for hardly one more under the open sky (docs/BUDGETS.md).
@@ -13,6 +13,8 @@ export interface Outside {
   /** Which of the panels at the Tidewell are clean, and what their meter shows. */
   clean: readonly [boolean, boolean, boolean];
   needle: Needle;
+  /** The one at the survey tower. */
+  winch: Winch;
 }
 
 const PANELS = STATION_IDS.flatMap((id) => {
@@ -29,17 +31,19 @@ const made = new Map<PlaceId, { key: string; geometry: BufferGeometry }>();
 let cable: BufferGeometry | undefined;
 const cableOut = () => (cable ??= cableGeometry(CABLE.map(([x, y]) => ({ x, y })), () => 0.25));
 /** All that goes with the landmark into the first picture, one at a time. Putting it together is quick then, and so is the cable, so the queue for later does without that. */
-export const outsideModels: readonly (() => void)[] = [...rackModels, () => void cableOut()];
+export const outsideModels: Partial<Record<PlaceId, readonly (() => void)[]>> = { tidewell: [...rackModels, () => void cableOut()], tower: winchModels };
+const TOWER = STATIONS.towerWinch.outside!;
 
 /** A landmark with whatever stands there. */
-export function outsideGeometry(id: PlaceId, { clean, needle }: Outside): BufferGeometry {
+export function outsideGeometry(id: PlaceId, { clean, needle, winch }: Outside): BufferGeometry {
   const base = landmarkGeometry(id);
-  if (id !== 'tidewell') return base;
-  const key = `${clean.join()} ${needle}`;
+  if (!outsideModels[id]) return base;
+  const key = id === 'tower' ? `${winch.down} ${winch.turn}` : `${clean.join()} ${needle}`;
   const known = made.get(id);
   if (known?.key === key) return known.geometry;
   const at = { quarters: 0, y: 0 };
-  const parts: Part[] = [{ geometry: base, x: 0, z: 0, ...at, casts: true }, { geometry: panelsGeometry(clean, needle), ...at, ...RACK, casts: true }, { geometry: cableOut(), x: 0, z: 0, ...at }];
+  const stands: Part = { geometry: base, x: 0, z: 0, ...at, casts: true };
+  const parts: Part[] = id === 'tower' ? [stands, ...winchParts(winch, { x: TOWER.dx, z: TOWER.dy })] : [stands, { geometry: panelsGeometry(clean, needle), ...at, ...RACK, casts: true }, { geometry: cableOut(), x: 0, z: 0, ...at }];
   const geometry = mergeUpright(parts);
   geometry.computeBoundingSphere();
   known?.geometry.dispose();

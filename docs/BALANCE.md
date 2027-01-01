@@ -440,3 +440,19 @@ The first half fits. **The second half is what is too quick:** the Sump comes tw
 3. **Give the Sump and the Choir something to prepare for on the island,** with an issue of its own.
 
 Recommended is 1, with the playtest that is already open (#49), and 3 if people finish in clearly less than three hours. **It was asked in #198,** and chz160 decided for new content before the release: puzzles in every cave (#203). The length is estimated anew with them.
+
+## Raids by day, now that the game is longer (#206)
+
+Two caves have a puzzle now, so a game takes longer. Measured with the newcomer, whole stories 1 to 12. #216 is in it, in its state `80e89fa`, which differs from what came to main only in when the game asks for wood.
+
+| | The first puzzle and #216 | Both puzzles and #216 |
+|---|---|---|
+| Came to the end | 12 of 12 | 12 of 12 |
+| Games with a raid | 7 | 7, never more than one |
+| First raid, middle | day 7 (6 to 19) | day 7 (6 to 11) |
+| Evenings: watch, scout, probe, raid | 70, 89, 51, 7 | 89, 85, 49, 7 |
+| Minutes, middle | 106 (81 to 137) | 113 (98 to 125) |
+
+The careful one, measured without #216, has none in 20 games, as before. It is through by day 11.
+
+**No number was changed.** The second puzzle has brought nobody another raid. Whether one in every second game is right is for the playtest.

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLIP_NAMES, secondsOf, type Bank } from '../../src/audio/clips.ts';
+import { Bank, CLIP_NAMES, secondsOf } from '../../src/audio/clips.ts';
 import { loudness, Mixer, silence } from '../../src/audio/mixer.ts';
 import { Sound } from '../../src/audio/sound.ts';
 import { lengthOf } from '../../src/audio/voice.ts';
 import { STAGES, type Stage } from '../../src/data/attention.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { FIGURE_SECONDS, type Figure } from '../../src/data/music.ts';
-import { BEDS, BED_NAMES, DUCK, DULLED, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
+import { BEDS, BED_NAMES, BEDS_KEPT, DUCK, DULLED, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME, type Bed } from '../../src/data/sounds.ts';
 import { keepVolumes, readVolumes } from '../../src/platform/volumes.ts';
 import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 
@@ -21,6 +21,61 @@ function mixer() {
   const mix = new Mixer(ctx as unknown as BaseAudioContext, fullBank() as unknown as Bank, undefined, () => 0.5);
   return { ctx, mix, fixed: ctx.nodes.size };
 }
+
+describe('the sounds of surroundings that are kept', () => {
+  beforeEach(() => {
+    class Offline extends FakeContext {
+      constructor(_channels: number, private length: number, rate: number) {
+        super();
+        this.sampleRate = rate;
+      }
+      startRendering = async () => this.createBuffer(1, this.length, this.sampleRate);
+    }
+    vi.stubGlobal('OfflineAudioContext', Offline);
+    vi.stubGlobal('AudioBuffer', class {
+      numberOfChannels = 1;
+      constructor(readonly o: { length: number }) {}
+      get length() {
+        return this.o.length;
+      }
+      copyToChannel() {}
+    });
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  const kept = (bank: Bank) => [...bank.beds.keys()].reduce((n, name) => n + BEDS[name].seconds, 0);
+  /** Asks for one as the mixer does, and waits until it is there. */
+  const hear = async (bank: Bank, name: Bed): Promise<void> => {
+    bank.heard.add(name);
+    for (let i = 0; i < 100 && !bank.bed(name); i++) await new Promise((done) => setTimeout(done));
+    expect([...bank.beds.keys()], name).toContain(name);
+  };
+
+  it('are never more than there is room for, and those go first that have not been heard for the longest', async () => {
+    expect(BED_NAMES.reduce((n, name) => n + BEDS[name].seconds, 0), 'all of them would be too many').toBeGreaterThan(BEDS_KEPT);
+    const bank = new Bank();
+    for (let round = 0; round < 2; round++) for (const name of BED_NAMES) {
+      await hear(bank, name);
+      bank.rest(name);
+      expect(kept(bank), name).toBeLessThanOrEqual(BEDS_KEPT);
+      expect([...bank.beds.keys()].at(-1)).toBe(name);
+    }
+    // The last ones that were heard are those that are still there.
+    const left = [...bank.beds.keys()];
+    expect(left).toEqual(BED_NAMES.slice(-left.length));
+  });
+
+  it('do not break off while they are heard, whatever else is asked for', async () => {
+    const bank = new Bank();
+    await hear(bank, 'sea');
+    for (const name of BED_NAMES.filter((n) => n !== 'sea')) {
+      await hear(bank, name);
+      bank.rest(name);
+      expect([...bank.beds.keys()], name).toContain('sea');
+      expect(kept(bank), name).toBeLessThanOrEqual(BEDS_KEPT);
+    }
+  });
+});
 
 describe('the mixer', () => {
   it('has as many nodes after a raid as before it, and never more than a phone can carry', () => {

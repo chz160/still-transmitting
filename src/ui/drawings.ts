@@ -34,3 +34,16 @@ export const ROOM_DRAWINGS: Record<number, { name: string; svg: string }> = {
 /** A lamp of the watch: with rays if it burns, and with a crack and no light if it is broken. */
 export const lampDrawing = (burns: boolean): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500v3M8.500 5.500h7"/>${
   burns ? '<path fill="currentColor" d="M8.500 8.500h7v8h-7z"/><path d="M4.500 8 2.500 6.500M19.500 8l2-1.500M4 13H1.500M20 13h2.500M5 18l-2 2M19 18l2 2"/>' : '<path d="M8.500 8.500h7v8h-7z"/><path d="m13.500 8.500-2.500 3 2.500 1.500-2.500 3.500"/>'}</svg>`;
+
+/** Long and short, as bars, in the order in which they came. A dotted one is a place that is still empty. */
+export const strokesDrawing = (strokes: readonly (boolean | null)[]): string =>
+  `<div class="strokes" role="img" aria-label="${strokes.map((l) => (l === null ? 'nothing yet' : l ? 'long' : 'short')).join(', ')}">${strokes.map((l) => `<span><i class="${l === null ? 'still' : l ? 'dah' : 'dit'}"></i></span>`).join('')}</div>`;
+
+/** Somebody has scratched it into the lid with a nail. */
+export const LID_DRAWING = `<svg viewBox="0 0 220 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M28 114 40 26M108 114 96 26M56 104 60 32M80 104 76 32M34 72h68M31 92l64-40M105 92 41 52M30 26h76M36 18h64M36 18l-6 8M100 18l6 8"/>
+  <path d="M68 18V2l22 6-22 6"/>
+  <path d="M104 114 92 30M118 114 104 30M116 104h-13M114 92h-13M112 80h-13M110 68h-13M108 56H96M107 44H95"/>
+  <path d="M138 62h12m-5-5 6 5-6 5"/>
+  ${[0, 1, 2].map((k) => `<path d="M${162 + k * 20} 44h13v36h-13zM${168.5 + k * 20} 52v9M${165.5 + k * 20} 71h6"/>`).join('')}
+</svg>`;

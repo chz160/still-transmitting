@@ -244,7 +244,7 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   if (some((t) => ![null, but].includes(sim.base.at(a, t)))) return 'taken';
   if (some((t) => sim.nodeOn(a, t) !== null)) return 'overgrown';
   if (some((t) => t === Math.floor(p.y) * a.w + Math.floor(p.x))) return 'player';
-  if (a.doors.some((d) => Math.hypot(Math.max(r.x0 - d.x, 0, d.x - r.x1), Math.max(r.y0 - d.y, 0, d.y - r.y1)) < BUILD.keepFree)) return 'keepFree';
+  if ([...a.doors, ...a.stations].some((d) => Math.hypot(Math.max(r.x0 - d.x, 0, d.x - r.x1), Math.max(r.y0 - d.y, 0, d.y - r.y1)) < BUILD.keepFree)) return 'keepFree';
   if (restingAt(sim, a.id).some((o) => Math.hypot(Math.max(r.x0 - o.x, 0, o.x - r.x1), Math.max(r.y0 - o.y, 0, o.y - r.y1)) < RUIN.keepFree)) return 'grave';
   return null;
 }

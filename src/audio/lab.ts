@@ -51,6 +51,32 @@ export class Lab {
     return { rate: b.sampleRate, data: pack(b.getChannelData(0)) };
   }
 
+  /**
+   * What the sounds of the game take on a way through these surroundings, one after another, with everything else in memory, and ms until all that is to be heard in each of them plays. It is a bank of its own, which
+   * keeps as much as in play.
+   */
+  async way(places: Bed[][]): Promise<{ bytes: number; ms: number; lost: Bed[] }[]> {
+    const bank = new Bank();
+    await bank.fill();
+    const mixer = new Mixer(new OfflineAudioContext(2, 32000, 32000), bank);
+    const out: { bytes: number; ms: number; lost: Bed[] }[] = [];
+    for (const place of places) {
+      const levels = silence();
+      for (const b of place) levels[b].gain = 1;
+      const t = performance.now();
+      const all = () => place.every((b) => bank.beds.has(b));
+      do {
+        mixer.step(levels, STEP * 2);
+        if (!all()) await new Promise((done) => setTimeout(done, 5));
+      } while (!all() && performance.now() - t < 20_000);
+      const ms = performance.now() - t;
+      // Long enough for what is not heard here to have stopped.
+      for (let i = 0; i < 60; i++) mixer.step(levels, STEP * 2);
+      out.push({ bytes: bank.bytes, ms, lost: place.filter((b) => !bank.beds.has(b)) });
+    }
+    return out;
+  }
+
   /** What comes out of the speakers. */
   async take({ seconds, music, beds = {}, effects = [], volumes, turned, under, quiet = 1, only }: Take, rate = 32000): Promise<{ rate: number; left: string; right: string }> {
     await (this.ready ??= this.bank.all());

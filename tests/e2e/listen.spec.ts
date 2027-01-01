@@ -397,9 +397,18 @@ test('music and surroundings are quieter in the bag, silent on a page, and each 
   }
 });
 
-test('the sounds of the whole game take little memory', async () => {
-  const mb = await page.evaluate(() => window.__audio.bank.bytes / 1024 / 1024);
-  console.log(`all sounds: ${mb.toFixed(1)} MB`);
-  expect(mb).toBeLessThan(16);
+test('the sounds of the whole game take little memory, wherever somebody goes', async () => {
+  // All that can be heard at once on the island: between two weathers, at dusk, with a fire at the shore, near the mast and the mouth of a cave. Then into every cave, and out again into the fog.
+  const out: Bed[] = ['sea', 'breeze', 'dark', 'fire', 'mast', 'choir'];
+  const caves: Bed[][] = [['cave', 'fire'], ['drip', 'fire'], ['choir', 'fire']];
+  const places: Bed[][] = [[...out, 'rain'], [...out, 'fog'], ...caves, [...out, 'rain'], ...caves.reverse(), [...out, 'fog']];
+  const way = await page.evaluate((places) => window.__audio.way(places), places);
+  const mb = way.map((w) => w.bytes / 1024 / 1024);
+  console.log(`all sounds: ${mb.map((n) => n.toFixed(1)).join(', ')} MB; there after ${way.map((w) => w.ms.toFixed(0)).join(', ')} ms`);
+  expect(Math.max(...mb)).toBeLessThan(16);
+  // Nothing breaks off.
+  expect(way.flatMap((w) => w.lost)).toEqual([]);
+  // No place has a bed that this way does not come by.
+  expect(new Set(places.flat()).size).toBe(BED_NAMES.length);
   expect(Object.keys(MARKS).length).toBe(9);
 });

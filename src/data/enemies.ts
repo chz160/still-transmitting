@@ -1,4 +1,4 @@
-export type KeptType = 'watcher' | 'caller' | 'breaker' | 'hollow' | 'warden';
+export type KeptType = 'watcher' | 'caller' | 'breaker' | 'hollow' | 'warden' | 'steward';
 
 export interface KeptDef {
   name: string;
@@ -61,6 +61,8 @@ export const KEPT: Record<KeptType, KeptDef> = {
   breaker: { name: 'Breaker', hp: 130, damage: 22, speed: 3.2, radius: 0.48, reach: 1.9, windup: 0.85, leap: 0.5, recover: 1.3, knock: 0.2, evade: 0, leads: true, wrecks: true, steady: true,
     sweep: { chance: 0.45, windup: 0.95, stride: 5, apart: 1.35, reach: 2.2, recover: 1.6, stamina: 10, ready: 0.3 } },
   hollow: { name: 'Hollow', hp: 55, damage: 14, speed: 4.8, radius: 0.34, reach: 1.4, windup: 0.5, leap: 1.2, recover: 0.9, knock: 0.6, evade: 0.2, blind: true },
+  /** He does nobody any harm and comes to none (`systems/supper.ts`), so his numbers are only how wide he is and how he walks. */
+  steward: { name: 'Hugh Lomax', hp: 1, damage: 0, speed: 2.3, radius: 0.36, reach: 0, windup: 1, leap: 0, recover: 1, knock: 0, evade: 0, steady: true },
   warden: { name: 'The Warden', hp: 420, damage: 24, speed: 3.8, radius: 0.8, reach: 2.6, windup: 0.8, leap: 1, recover: 1.2, knock: 0, evade: 0 },
 };
 

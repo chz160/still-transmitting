@@ -1,6 +1,6 @@
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { CAVES } from '../data/caves.ts';
-import { GATES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, type StepId } from '../data/puzzles.ts';
+import { GATES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, type StationId, type StepId } from '../data/puzzles.ts';
 import { PLACES, type CaveId } from '../data/places.ts';
 import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -96,6 +96,12 @@ const inReach = ({ w }: Area, reach: Uint8Array, { x, y }: Point, far: number): 
   return false;
 };
 
+/** The stations at which a step is done. One that has none of its own is on the way to another, and done at the same one. */
+function placesOf(step: StepId): StationId[] {
+  const own = STATION_IDS.filter((s) => STATIONS[s].step === step);
+  return own.length ? own : STEP_IDS.filter((o) => STEPS[o].needs.includes(step)).flatMap(placesOf);
+}
+
 /**
  * What keeps somebody from ever getting at a thing that is behind a puzzle, or null. What has been done stays done, and everything else has to be there to be done: each station where a hand gets
  * to it, each part that fits somewhere in a place where it can be had, and whatever is asked about in sight.
@@ -115,8 +121,7 @@ function stuckAt(sim: Sim, id: CaveId, land: AreaId, reach: ReadonlyMap<AreaId, 
     todo.push(...needs, ...STEP_IDS.filter((s) => fits !== undefined && STEPS[s].gives === fits));
     if (by) continue;
     const places = [...reach.keys()].flatMap((area) => getArea(area).stations.map((s) => ({ ...s, area })));
-    // One that only tells what there is to do is read where the answer is given.
-    const where = STATION_IDS.filter((s) => STATIONS[s].step === step || STEP_IDS.some((o) => STATIONS[s].step === o && STEPS[o].needs.includes(step)));
+    const where = placesOf(step);
     // From another map than that of the caves there is no way to walk there. Then it is as if there were.
     if (mouthOf(id).area !== land && where.every((s) => STATIONS[s].outside)) continue;
     if (!places.some((s) => where.includes(s.id) && near(s.area, s, STATION.reach))) return `nobody gets to where ${step} is done`;

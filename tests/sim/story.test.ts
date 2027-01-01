@@ -90,8 +90,9 @@ describe('two whole games, with nothing but inputs', () => {
     for (const { r } of [calm, grim]) for (const [id, at] of Object.entries(r.caves)) expect(at.cleared, `${id}, seed ${r.seed}`).toBeDefined();
     const kept = all((r) => r.met.kept);
     expect(kept).toEqual(Object.keys(KEPT).sort());
-    expect(kept.filter((type) => type !== 'warden')).toHaveLength(4);
-    expect(kept).toContain('warden');
+    // The fifth is one man who is no danger to anybody.
+    expect(kept.filter((type) => type !== 'warden' && type !== 'steward')).toHaveLength(4);
+    expect(kept).toEqual(expect.arrayContaining(['warden', 'steward']));
     expect(all((r) => r.met.animals)).toEqual(Object.keys(ANIMALS).sort());
     expect(all((r) => r.met.animals)).toHaveLength(4);
     expect(all((r) => r.met.weather)).toEqual([...WEATHERS].sort());

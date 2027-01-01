@@ -352,7 +352,7 @@ describe('rain', () => {
       wreck: { type: 'pieceHit', ...piece, dx: 1, dy: 0, damage: 5 }, collapse: { type: 'pieceGone', ...piece, broken: true },
       // Heard for as long as it lies there and not because of the event.
       rattle: { type: 'rattle', id: 97, ...at },
-      relay: { type: 'relay', index: 0, ...at, on: true },
+      relay: { type: 'relay', index: 0, ...at, on: true }, bell: { type: 'bell', ...at, rhythm: [true, true, true, true], right: false },
     };
   })();
 

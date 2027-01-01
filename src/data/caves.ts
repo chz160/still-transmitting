@@ -64,11 +64,15 @@ export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 
 export const CAVE_LIGHTS: Record<string, LightKind> = { L: 'cageLamp', e: 'embers', l: 'rootLight', X: 'mouth' };
 /** A lamp of the expedition. It hangs out from the rock beside it, above everybody's head, and burns only once the cave has power (`ROUND`). */
 export const CAVE_LAMP = 'i';
+/** A long table, one letter for each metre of it, in one row. Where the cave gets power there is a light over it. */
+export const CAVE_TABLE = 'T';
+/** Where somebody stands who lets nobody through (`systems/supper.ts`). It is a doorway one tile wide, and as shut as the rock until they have gone. */
+export const CAVE_KEEPER = 'W';
 /**
- * Where one room ends and the next begins. `:` is open, a door, a boulder and a barrier (`G`, `R`, `S`) have to be got out of the way first. Whoever stands in it is in both rooms. Each room
+ * Where one room ends and the next begins. `:` is open, a door, a boulder and a barrier (`G`, `R`, `S`) have to be got out of the way first. Nor does anybody get past the one at `W`. Whoever stands in it is in both rooms. Each room
  * has a digit somewhere on its floor, which is its name in saved games: it must stay when the plan changes.
  */
-export const CAVE_DOORWAYS = ':DOGRS';
+export const CAVE_DOORWAYS = `:DOGRS${CAVE_KEEPER}`;
 /**
  * The other letters: `#` rock, `.` floor, `~` salt water to wade through, `=` planks, `X` where the cave opens to the island, `@` where a captive wakes, `P` where their
  * pack is thrown, `H` where a guard stands between a captive and the way out.
@@ -126,26 +130,26 @@ export const CAVES: Record<CaveId, CavePlan> = {
     rows: [
       '##############################################',
       '###################.....######################',
-      '#################.........####################',
+      '#################.k.......####################',
       '################.....M..h..###################',
       '################...........R....##############',
       '#####.....######.L.4.......##....#############',
       '###.........#####....rrr..####.....###########',
       '###....A.....######rrrrr######......##########',
-      '##............#######:::#######..5..##########',
-      '##...h........####...rrr..######....##########',
+      '##............########W########..5..##########',
+      '##...h........####.......L######....##########',
       '###......2...:....rrrrr.....#####....#########',
-      '####.........:...rrrrr..h....####....#########',
+      '####.........:...rrrrr.....h.####....#########',
       '######....####..rrrttrr..rr...###..B..########',
       '#######..#####..rr.ttrr.rrrr...###....########',
       '##############.h.r.....rrrrrr..####::#########',
       '##############....1...rrrrr....###....########',
-      '###############..rrr...rr.....###......#######',
-      '################........F...######..v...######',
-      '#################.........#######......L######',
-      '##################:::#########..........######',
-      '####..6...#######......######:....3..C..######',
-      '###..c..s..G.................:..........######',
+      '###############..rrr...rr.....###..Cj..#######',
+      '################........F...######..v...L#####',
+      '#################.........#####..........#####',
+      '##################:::#########i.nTTTTTT..#####',
+      '####..6...#######....xi######:....3...q..#####',
+      '###..c..s..G.............i..i:..........######',
       '###......######..0......#####:....v.....######',
       '####....c.#####........########........#######',
       '################..X..#########################',
@@ -153,6 +157,9 @@ export const CAVES: Record<CaveId, CavePlan> = {
     ],
     gear: { M: 'steelPick' },
     clues: { A: 'seedJars', B: 'rootSketch', C: 'sixCoats', F: 'storeBook' },
+    stations: { x: 'rootBox', n: 'rootTable', j: 'rootHook', k: 'rootDesk', q: 'rootSeat' },
+    // From the bell on the long table along the passage to the box.
+    cable: [[32.5, 20], [31.9, 20.5], [30.6, 21.3], [28, 21.8], [25.5, 21.7], [23.6, 21.9], [22.4, 21.6], [21.8, 21.1]],
     // Dry and brown, like the inside of a cupboard.
     look: {
       floor: { top: [0x6e4f35, 0x644730, 0x7a593d], side: 0x4a3423, worn: 0xa98a63 }, rock: { top: [0x30231a, 0x2b1f17, 0x37291e], side: 0x5c4029 },

@@ -22,9 +22,9 @@ export async function toMouth(page: Page, id: CaveId, pack: readonly ItemId[], k
   }, [id, pack, kept] as const);
 }
 
-/** Through the mouth by the large button, whatever stands in it. None of that is drawn, because it is not what these tests are about. */
-export async function goInto(page: Page, id: CaveId, kept = false): Promise<void> {
-  await toMouth(page, id, KEYS, kept);
+/** Through the mouth by the large button, whatever stands in it, with all that opens a way or only with this. None of that is drawn, because it is not what these tests are about. */
+export async function goInto(page: Page, id: CaveId, kept = false, pack = KEYS): Promise<void> {
+  await toMouth(page, id, pack, kept);
   const box = (await page.locator('[data-b="action"]').boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
   const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };

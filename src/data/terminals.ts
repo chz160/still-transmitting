@@ -4,7 +4,7 @@ import type { PersonId } from './story.ts';
  * What can be read on the screens of the expedition. They are not notes: they do not count among those, because one cannot walk past them, and the journal has none of them. The same
  * tests look at both (`tests/unit/clues.test.ts` and `tests/unit/terminals.test.ts`).
  */
-export type TerminalId = 'agnesKeys' | 'rennPower';
+export type TerminalId = 'agnesKeys' | 'rennPower' | 'hughSupper' | 'hughTools';
 
 export interface TerminalDef {
   by: PersonId;
@@ -31,6 +31,23 @@ export const TERMINALS: Record<TerminalId, TerminalDef> = {
       'The mast had too little last night. It will not have too little again. I am taking your lines this evening at six, all of them.',
       'Put away what you are working on. What is locked stays locked. I am sorry about the lamps, Agnes.',
       'I have been sitting without mine for a week. One gets used to it.',
+    ],
+  },
+  hughSupper: {
+    by: 'hugh', date: '20 January, fourth year', year: 4,
+    text: [
+      'Supper is at six. I ring as always, and they come. Stefan has not said a word since the new year, but he passes the salt.',
+      'Nobody eats. Agnes wants me to stop, because of the stores. There is nothing wrong with the stores. We have food for thirty for two years, because nobody eats.',
+      'They like to be called for something.',
+    ],
+  },
+  hughTools: {
+    by: 'hugh', date: '2 December, third year', year: 3, to: 'Tools out',
+    text: [
+      'Shovel, T. Renn. Back.',
+      'Steel pick, T. Renn, for the Sump. Back, and he had sharpened it.',
+      'Winch handle, T. Renn. Back. He hung it up with the coats, and I have stopped arguing.',
+      'Lamp, S. Moll. Not back. He says that he can hear where he is going.',
     ],
   },
 };

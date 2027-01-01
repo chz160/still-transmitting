@@ -36,6 +36,12 @@ const PATHS = {
   throw: '<path d="M4 13.500h11v7H4zM9.500 13.500 16 4.500"/><circle fill="currentColor" cx="16.800" cy="3.800" r="2"/><path d="M20 15V9M17.500 11.200 20 8.700l2.500 2.500"/>',
   wipe: '<path d="M3 3.500h12v5M3 3.500v17h7"/><path fill="currentColor" d="m9.500 13 6-3.500 6 6-4.500 5.500c-3 .3-6.500-2.500-7.500-8z"/><path d="M6.500 7v5M18.500 4v3M21.500 6.500 19.500 8.500"/>',
   press: '<path d="M4 20.500h16M6.500 20.500v-4h11v4"/><path d="M12 3v9M8.500 9l3.500 3.500L15.500 9"/>',
+  /** A breaker that goes into its gap, a winch with its handle, a bell, and a chair at a table. */
+  fit: '<path d="M4 9v11.500h16V9"/><path d="M9 2.500h6v9H9z"/><path d="M12 12.500v5M9.500 15.200l2.500 2.500 2.500-2.500"/>',
+  wind: '<circle cx="9" cy="14" r="5.500"/><path d="M9 14V5.500h6.500"/><path d="M15.500 3v5" stroke-width="3.500"/><path d="M17.500 11.500a9 9 0 0 1-2 8M13.200 18.800l2.300.9.900-2.300"/>',
+  ring: '<path fill="currentColor" d="M5.500 17c1.500-1.500 1.500-3.500 1.500-6a5 5 0 0 1 10 0c0 2.500 0 4.500 1.500 6z"/><path d="M12 6V3.500M10 20a2.200 2.200 0 0 0 4 0M3 8.500c.3-1.800 1-3.300 2.200-4.500M21 8.500c-.3-1.800-1-3.300-2.200-4.500"/>',
+  spoon: '<ellipse cx="7.500" cy="7.500" rx="3.600" ry="4.600" transform="rotate(-45 7.500 7.500)" fill="currentColor"/><path d="M10.500 10.500 20.500 20.500"/>',
+  sit: '<path d="M6 3v18M6 12.500h8.500V21"/><path d="M6 6h3M15.500 8.500H22M19.500 8.500V21"/>',
   /* On the ring */
   handle: '<path d="M4 18.500h8V6h7.500"/><circle cx="4.500" cy="18.500" r="2"/><path d="M19.500 3.500v5" stroke-width="3.500"/>',
   breaker: '<path d="M6 3.500h12v17H6z"/><path fill="currentColor" d="M10 7h4v5h-4z"/><path d="M9.500 16.500h5M12 3.500V1.500M12 22.500v-2"/>',

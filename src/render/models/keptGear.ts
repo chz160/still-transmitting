@@ -6,7 +6,7 @@ import { meshVox, shade, Vox, type MeshData } from '../voxel.ts';
  * growth that has swallowed the person. All of it is what these people were wearing, carrying or sleeping in. Nothing here may look like a
  * costume: no masks, horns, feathers, paint or bones.
  */
-export type Gear = 'cape' | 'radio' | 'maul' | 'overgrown' | 'rooted';
+export type Gear = 'cape' | 'radio' | 'maul' | 'overgrown' | 'rooted' | 'apron';
 
 export interface GearColors {
   main: number;
@@ -37,7 +37,22 @@ export function addGear(m: MeshData, gear: Gear, c: GearColors, size: number, bo
       return overgrown(m, size, bone);
     case 'rooted':
       return rooted(m, c, size, bone);
+    case 'apron':
+      return apron(m, c, size, bone);
   }
+}
+
+/** An apron from the chest to the shins, which he has gone on washing, and a wooden spoon as long as an arm. It hangs straight down from the hand, so that a raised arm holds it up. */
+function apron(m: MeshData, c: GearColors, size: number, bone: Bones): void {
+  const v = new Vox(12, 15, 9);
+  v.box(1, 0, 8, 10, 8, 1, c.main).box(2, 8, 8, 8, 5, 1, c.main).box(0, 0, 5, 1, 7, 3, c.main).box(11, 0, 5, 1, 7, 3, c.main);
+  // The band round the waist is tied behind, and another goes over the neck. A pocket in front, with a cloth in it.
+  v.box(0, 7, 0, 12, 1, 9, shade(c.main, -0.22)).box(1, 7, 1, 10, 1, 7, -1).box(3, 12, 2, 1, 1, 6, c.main).box(8, 12, 2, 1, 1, 6, c.main).box(4, 3, 8, 5, 3, 1, shade(c.main, -0.12)).box(7, 2, 8, 2, 3, 1, 0x8f3f34);
+  v.box(1, 0, 8, 10, 1, 1, shade(c.main, -0.12));
+  meshVox(m, v, { size, origin: [6, 5, 4.9], bone: bone.body });
+  const spoon = new Vox(4, 13, 3);
+  spoon.box(1, 4, 1, 1, 9, 1, 0xc08a52).box(0, 0, 1, 3, 4, 1, 0xd29c62).box(0, 1, 1, 3, 2, 2, 0xb9834c);
+  meshVox(m, spoon, { size: size * 1.05, origin: [1.5, 20, 0.6], bone: bone.armR });
 }
 
 /** Hangs from the shoulders to the thighs, so that the arms only show when they are raised. Plain cloth with a reflective band. */

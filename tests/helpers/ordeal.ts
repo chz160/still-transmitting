@@ -6,7 +6,7 @@ import { ITEM_IDS, ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
-import { GATES, STATION, STATIONS, STATION_IDS, STEP_IDS, STEPS } from '../../src/data/puzzles.ts';
+import { GATES, STATION, STATIONS, STATION_IDS, STEP_IDS, STEPS, type PartId, type StationId, type StepId } from '../../src/data/puzzles.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -19,6 +19,7 @@ import { defeat } from '../../src/sim/systems/needs.ts';
 import { canDo, gateOpen, isDone, rightCount } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
+import { rhythmOf } from '../../src/sim/systems/supper.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
 import type { AreaId, Command, Stack, Structure } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
@@ -43,6 +44,10 @@ export interface Ordeal {
 
 const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 const JUNK = ITEM_IDS.filter((id) => !ITEMS[id].required && id !== 'satchel');
+
+/** Where a step is done. One without a station of its own is on the way to another, and done at the same one: a question is read where its answer is given. */
+const stationFor = (step: StepId): StationId | undefined =>
+  STATION_IDS.find((s) => STATIONS[s].step === step) ?? STEP_IDS.filter((o) => STEPS[o].needs.includes(step)).map(stationFor).find((s) => s !== undefined);
 
 export function ordeal(seed: number, turns: number, { log, from }: { log?: ((line: string) => void) | undefined; from?: Sim } = {}): Ordeal {
   const rng = Rng.seeded(seed ^ 0x51ab);
@@ -134,7 +139,9 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
 
   /** The next thing that there is to do at a puzzle, with the button and what the page sends. False if they cannot get there now. */
   const solveOn = (id: CaveId): boolean => {
-    const step = mood.pick(STEP_IDS.filter((s) => STEPS[s].puzzle === id && canDo(sim, s)));
+    // A part is of no use any more once it, or the next one that it leads to, is where it belongs.
+    const spent = (part?: PartId): boolean => part !== undefined && STEP_IDS.some((s) => isDone(sim, s) && (STEPS[s].fits === part || (STEPS[s].gives && STEPS[s].needs.some((o) => STEPS[o].gives === part) && spent(STEPS[s].gives))));
+    const step = mood.pick(STEP_IDS.filter((s) => STEPS[s].puzzle === id && canDo(sim, s) && !spent(STEPS[s].gives)));
     if (STEPS[step].by) {
       // Nobody waits for the morning here.
       sim.state.tick += 240 * TICK_RATE;
@@ -142,8 +149,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
       note('puzzle', step);
       return true;
     }
-    // A question is read where its answer is given.
-    const station = STATION_IDS.find((s) => STATIONS[s].step === step) ?? STATION_IDS.find((s) => STATIONS[s].step && STEPS[STATIONS[s].step].needs.includes(step))!;
+    const station = stationFor(step)!;
     if (STATIONS[station].outside ? !goOut() : !goIn(id)) return false;
     const it = sim.area.stations.find((s) => s.id === station)!;
     const reach = around();
@@ -160,11 +166,16 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
         if (t?.verb === 'station' && t.station === station) break;
         until(sim, 2, () => false, tapping);
         if (sim.area.stations.every((s) => s.id !== station)) return false;
+        // That thumb may have been on it in the end.
+        if (isDone(sim, step)) {
+          note('puzzle', step);
+          return true;
+        }
       }
       const t = pickTarget(sim);
       if (t?.verb !== 'station' || t.station !== station) continue;
       until(sim, STATIONS[station].seconds + 2, () => isDone(sim, step), () => ({ action: true }));
-      if (!isDone(sim, step)) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }] });
+      if (!isDone(sim, step)) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }, { type: 'ring', rhythm: [...rhythmOf(sim)] }] });
       if (!isDone(sim, step)) fail(`${step} cannot be done at ${station}`);
       note('puzzle', step);
       return true;

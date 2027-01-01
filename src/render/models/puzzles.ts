@@ -1,4 +1,6 @@
 import type { BufferGeometry } from 'three';
+import { CAVE_TABLE, CAVES } from '../../data/caves.ts';
+import type { CaveId } from '../../data/places.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, mergeUpright, toGeometry, toLinear, Vox, type MeshData, type Part } from '../voxel.ts';
 import { once } from './once.ts';
@@ -132,6 +134,114 @@ export const buttonGeometry = (lit: boolean): BufferGeometry => once(`button ${l
   return build(v);
 });
 
+/** What one sees of the box near the mouth of the Rootcellar: shut as the other one is, open with a burnt breaker, and with a new one in its place, and then with power. */
+export type Fuse = 'shut' | 'burnt' | 'spare' | 'on';
+/** It is made like the box of the Tidewell, with the same lever. Its front has come off its latch with a bang and hangs open to one side, and on the inside of that somebody has drawn something. */
+export const fuseBoxGeometry = (state: Fuse): BufferGeometry => state === 'shut' ? boxGeometry(0) : once(`fuse box ${state}`, () => {
+  const v = new Vox(19, 11, 13);
+  const [x, z] = [7, 2];
+  v.box(x + 1, 0, z + 1, 9, 9, 7, 0x707c7c).box(x + 1, 0, z + 1, 9, 1, 7, DARK).box(x + 1, 9, z + 1, 9, 1, 7, shade(0x707c7c, 0.18));
+  dial(v, x + 3, 9, z + 2, state === 'on' ? 1 : 0);
+  v.box(x + 2, 1, z + 5, 7, 7, 3, -1).box(x + 2, 1, z + 4, 7, 7, 1, 0x1d2322);
+  // Three places for breakers. The outer two are empty holders, and the one in the middle is what it is about.
+  for (const k of [2, 7]) v.box(x + k + 1, 3, z + 5, 1, 3, 1, 0x56615f);
+  if (state === 'burnt') {
+    v.box(x + 4, 2, z + 5, 3, 5, 1, 0x0f0e0d).set(x + 5, 3, z + 5, 0x6b3a22).set(x + 4, 5, z + 5, 0x3a332e);
+    // Soot on the edge above it.
+    v.box(x + 3, 9, z + 7, 5, 1, 1, 0x2a2624).box(x + 4, 8, z + 7, 3, 1, 1, 0x1d1a18);
+  } else v.box(x + 4, 2, z + 5, 3, 5, 2, 0xe9e4cf).box(x + 5, state === 'on' ? 5 : 3, z + 7, 1, 1, 1, 0xc9452f).box(x + 4, 6, z + 6, 3, 1, 1, state === 'on' ? SCREEN : 0x4c5a56, state === 'on');
+  // The lid stands open on its hinges, turned toward whoever stands before it. Pale inside, with lines on it.
+  v.box(x - 6, 1, z + 7, 7, 8, 1, 0xd9d3bd).box(x - 6, 1, z + 7, 7, 1, 1, 0x7f8c8b).box(x - 6, 8, z + 7, 7, 1, 1, 0x7f8c8b);
+  for (const [lx, ly] of [[-5, 2], [-5, 3], [-4, 4], [-4, 5], [-3, 6], [-2, 6], [-1, 5], [-1, 4], [0, 3], [0, 2], [-3, 4], [-2, 4]] as const) v.set(x + lx, ly, z + 7, INK);
+  v.box(x + 10, 4, z + 3, 1, 3, 3, DARK).box(x, 0, z + 4, 1, 2, 1, YELLOW);
+  return build(v, { origin: [x + 6, 0, z + 4.5] });
+});
+
+/** The bell at the near end of the long table: a gong of brass on a post, with two knobs for a wide and a narrow ring and a tag with the cable in it. */
+export const bellGeometry = (lit: boolean): BufferGeometry => once(`bell ${lit}`, () => {
+  const v = new Vox(11, 18, 11);
+  const brass = 0xc79a3c;
+  v.box(1, 0, 1, 9, 7, 9, shade(WOOD, -0.18)).box(0, 7, 0, 11, 1, 11, WOOD).box(1, 0, 1, 9, 1, 9, shade(WOOD, -0.35));
+  // Dust lies on it for as long as nobody has rung it.
+  v.box(2, 8, 2, 7, 1, 5, 0x707c7c).box(5, 9, 3, 1, 7, 1, STEEL);
+  v.box(3, 12, 4, 5, 5, 1, brass).box(4, 11, 4, 3, 7, 1, brass).box(4, 13, 5, 3, 3, 1, shade(brass, 0.22)).box(5, 14, 6, 1, 1, 1, shade(brass, -0.3));
+  v.box(2, 8, 8, 4, 1, 2, lit ? WHITE : 0x8a938d, lit).box(8, 8, 8, 1, 1, 2, lit ? WHITE : 0x8a938d, lit);
+  v.box(8, 9, 3, 1, 1, 1, lit ? SCREEN : 0x55302a, lit).box(0, 6, 5, 1, 2, 1, YELLOW);
+  return build(v, { origin: [5.5, 0, 5.5] });
+});
+
+const WOOD = 0x7d5c3d;
+const INK = 0x2e3a52;
+/** How high the top of the long table is, in metres. */
+export const TABLE_HIGH = 0.72;
+/** A table of so many metres, laid on both sides and at its far end. Everything on it has dust on it, until somebody sits there. */
+export const tableGeometry = (long: number): BufferGeometry => once(`long table ${long}`, () => {
+  const v = new Vox(long * 10, 11, 10);
+  for (let x = 0; x < v.w; x++) v.box(x, 6, 0, 1, 1, 10, shade(WOOD, (hash2(Math.floor(x / 9), 7, 211) - 0.5) * 0.22 + (x % 10 === 0 ? -0.2 : 0)));
+  for (let x = 1; x < v.w; x += 19) v.box(x, 0, 1, 1, 6, 1, shade(WOOD, -0.3)).box(x, 0, 8, 1, 6, 1, shade(WOOD, -0.3)).box(x, 2, 2, 1, 1, 6, shade(WOOD, -0.3));
+  for (let k = 0; k < long; k++) for (const z of [0, 7]) {
+    const x = k * 10 + 3;
+    // A plate with a spoon beside it, and a mug behind.
+    v.box(x, 7, z, 4, 1, 3, 0xd2cdbd).box(x + 1, 7, z + 1, 2, 1, 1, 0xa9a493).box(x + 5, 7, z, 1, 1, 3, 0x8d9790);
+    v.box(x + 4, 7, z ? 5 : 4, 1, 2, 1, [0x4f7485, 0xb9573a, 0xd9d6c8][(k + z) % 3]!);
+  }
+  // At the head of it.
+  v.box(v.w - 4, 7, 3, 3, 1, 4, 0xe4dfcf).box(v.w - 3, 7, 4, 1, 1, 2, 0xb9b4a2);
+  for (const k of [1, 4]) v.box(k * 10 + 1, 7, 4, 1, 3, 1, 0x8d9790).box(k * 10, 7, 3, 3, 1, 3, 0x6d746f);
+  return build(v);
+});
+/** Somebody has hung lamps over the table on two poles. They are all on one line, and come on at once. */
+export const garlandGeometry = (long: number, lit: boolean): BufferGeometry => once(`lamps over a table ${long} ${lit}`, () => {
+  const n = long * 10 + 4;
+  const v = new Vox(n, 24, 3);
+  for (const x of [0, n - 1]) v.box(x, 0, 1, 1, 24, 1, shade(WOOD, -0.25));
+  const sag = (x: number) => 22 - Math.round(Math.sin(((x % (n / 2)) / (n / 2)) * Math.PI) * 3);
+  for (let x = 1; x < n - 1; x++) v.set(x, sag(x), 1, DARK);
+  for (let x = 6; x < n - 4; x += 9) v.box(x, sag(x) - 1, 1, 1, 1, 1, STEEL).box(x - 1, sag(x) - 3, 0, 3, 2, 3, lit ? WHITE : 0x6f7b76, lit);
+  return build(v, { shadow: false });
+});
+/** What one sits on at the table, and the chair of whoever sits at its head. */
+export const stoolGeometry = (): BufferGeometry => once('stool', () => {
+  const v = new Vox(4, 4, 4);
+  v.box(0, 3, 0, 4, 1, 4, 0x946d48);
+  for (const [x, z] of [[0, 0], [3, 0], [0, 3], [3, 3]] as const) v.box(x, 0, z, 1, 3, 1, 0x5f4630);
+  return build(v);
+});
+/** The one chair that is free. It has a back and a blanket over it, so that it is no stool like the others. */
+export const chairGeometry = (): BufferGeometry => once('free chair', () => {
+  const v = new Vox(5, 10, 5);
+  v.box(0, 3, 0, 5, 1, 5, 0xa98050).box(0, 4, 4, 5, 5, 1, 0x946d48).box(1, 5, 4, 3, 3, 1, 0xa98050);
+  for (const [x, z] of [[0, 0], [4, 0], [0, 4], [4, 4]] as const) v.box(x, 0, z, 1, 3, 1, 0x5f4630);
+  v.box(0, 7, 4, 5, 2, 1, 0xd8693f).box(0, 4, 1, 5, 1, 3, 0x4f7485);
+  return build(v);
+});
+/** What he passes. */
+export const saltGeometry = (): BufferGeometry => once('salt', () => {
+  const v = new Vox(3, 5, 3);
+  v.box(0, 0, 0, 3, 3, 3, 0xe9f2f4).box(0, 1, 0, 3, 1, 3, 0x3f78ad).box(0, 3, 0, 3, 1, 3, 0xaeb9ba).box(1, 4, 1, 1, 1, 1, 0xaeb9ba);
+  return build(v, { size: 0.07 });
+});
+
+/** A crank with a square hole, hung up by its bend: of bright steel with a red grip, which no hook has. Its blocks are smaller than those of the coats beside it. */
+export const handleGeometry = (): BufferGeometry => once('winch handle', () => {
+  const v = new Vox(8, 12, 4);
+  v.box(1, 9, 1, 3, 3, 2, 0xd5dcda).box(2, 10, 1, 1, 1, 2, DARK).box(2, 2, 1, 1, 7, 1, 0xd5dcda).box(3, 2, 1, 1, 1, 1, 0xd5dcda).box(3, 1, 1, 4, 2, 2, 0xc9452f).box(6, 1, 1, 1, 2, 2, WHITE);
+  return build(v, { size: 0.065, upright: false, origin: [2.5, 0, 2] });
+});
+
+/** A desk with a small terminal that asks for no name, and sheets of paper in rows. */
+export const deskGeometry = (): BufferGeometry => once('stores desk', () => {
+  const v = new Vox(15, 15, 9);
+  v.box(0, 6, 0, 15, 1, 9, WOOD).box(0, 0, 1, 4, 6, 7, shade(WOOD, -0.18)).box(11, 0, 1, 1, 6, 1, shade(WOOD, -0.3)).box(14, 0, 1, 1, 6, 1, shade(WOOD, -0.3)).box(14, 0, 7, 1, 6, 1, shade(WOOD, -0.3)).box(11, 0, 7, 1, 6, 1, shade(WOOD, -0.3));
+  v.box(1, 2, 8, 2, 1, 1, STEEL).box(1, 4, 8, 2, 1, 1, STEEL);
+  v.box(5, 7, 1, 7, 7, 5, 0xa9a68f).box(6, 8, 5, 5, 5, 1, 0x15402b, true);
+  for (const [y, w] of [[12, 3], [10, 4], [9, 2]] as const) v.box(6, y, 5, w, 1, 1, SCREEN, true);
+  v.box(5, 7, 6, 6, 1, 2, 0x3c4644).box(1, 7, 2, 3, 1, 4, 0xe9dcc0).box(1, 7, 3, 3, 1, 1, 0xa39b86);
+  // A sack of sugar with a string round it. He has nothing else to hide.
+  v.box(12, 7, 2, 3, 3, 3, 0xe4dcc4).box(12, 9, 2, 3, 1, 3, 0x9a7446);
+  return build(v, { origin: [7.5, 0, 4.5] });
+});
+
 /** Metres from one panel to the next, how far one leans back for each metre of height, and how high its foot is. The blocks of a panel are half as large, for what is on its glass. */
 const PANEL = { from: 0.55, lean: -0.55, foot: 0.12, w: 10, h: 19 };
 const panel = (clean: boolean, n: number): BufferGeometry => once(`panel ${clean} ${n}`, () => {
@@ -224,10 +334,73 @@ function flat(m: MeshData, corners: [number, number, number][], normal: [number,
   m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-/** Everything that stands under the ground, for a queue that makes it ahead of time, one at a time. */
-export const allPuzzleModels: readonly (() => void)[] = [
-  ...(['dark', 'lit', 'broken'] as const).map((s) => () => void watchLamp(s)),
-  ...([0, 1, 2] as const).map((n) => () => void boxGeometry(n)),
-  () => void leverGeometry(),
-  ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
+/** What belongs to the winch at the survey tower. Its blocks are half as large as those of the tower. */
+const drum = (handle: boolean, turn: number): BufferGeometry => once(`winch ${handle} ${turn}`, () => {
+  const v = new Vox(12, 14, 9);
+  // A frame against the leg, with the drum across it and the wire that goes up from it.
+  v.box(0, 0, 0, 1, 9, 5, 0x707c7c).box(7, 0, 0, 1, 9, 5, 0x707c7c).box(0, 0, 0, 8, 1, 5, DARK);
+  v.box(1, 5, 1, 6, 3, 3, 0xb9c2bf).box(1, 5, 1, 1, 4, 4, 0x8d9790).box(6, 5, 1, 1, 4, 4, 0x8d9790);
+  // The pin is square, pale and alone, or the crank is on it.
+  v.box(8, 6, 2, handle ? 1 : 2, 2, 2, 0xe6ece9);
+  if (handle) {
+    const [dy, dz] = ([[3, 0], [0, 3], [-3, 0], [0, -2]] as const)[turn % 4]!;
+    for (let k = 1; k <= 3; k++) v.box(9, 6 + Math.round((dy * k) / 3), 2 + Math.round((dz * k) / 3), 1, 2, 1, 0xd5dcda);
+    v.box(9, 6 + dy, 2 + dz, 3, 2, 2, 0xc9452f);
+  }
+  return build(v, { origin: [4, 0, 0] });
+});
+/** The box that hangs from it, painted like all that the expedition brought, with the lightning on its front. */
+const tinBox = (open: boolean): BufferGeometry => once(`tin box ${open}`, () => {
+  const v = new Vox(9, 9, 7);
+  v.box(0, 0, 0, 9, 5, 6, 0xc2c8bd).box(0, 0, 0, 9, 1, 6, 0x8d9790).box(1, 1, 1, 7, 4, 4, -1);
+  if (open) v.box(0, 5, 0, 9, 4, 1, 0xd8693f).box(2, 1, 2, 1, 3, 2, 0xe9e4cf).box(6, 1, 2, 1, 3, 2, 0xe9e4cf);
+  else v.box(0, 5, 0, 9, 1, 6, 0xd8693f).box(4, 6, 2, 1, 3, 1, STEEL);
+  for (const [x, y] of [[5, 4], [4, 3], [5, 3], [4, 2], [3, 1]] as const) v.set(x, y, 5, YELLOW);
+  return build(v);
+});
+const rope = (long: number): BufferGeometry => once(`wire ${long}`, () => build(new Vox(1, long, 1).box(0, 0, 0, 1, long, 1, 0x59635f), { size: 0.06 }));
+/** The winch at a moment: in how many parts of its way the box has come down, and the quarter of a turn in which the crank is, or null if there is none on it. */
+export interface Winch {
+  down: number;
+  turn: 0 | 1 | 2 | 3 | null;
+}
+export const WINCH = { steps: 16, turns: 12, up: 3.55, low: 0.3, box: { x: 0.95, z: 0.1 }, wire: { x: 0, z: 0.25 }, top: 5.05 };
+const boxAt = (down: number) => WINCH.up + (WINCH.low - WINCH.up) * (down / WINCH.steps);
+/** How long the wire from a height to the top is, in steps of more than half a metre, so that few have to be made. */
+const wire = (from: number) => Math.round((WINCH.top - from) / 0.6) * 10;
+const WIRES = new Set([wire(0.7), ...Array.from({ length: WINCH.steps + 1 }, (_, down) => wire(boxAt(down) + 0.85))]);
+export const winchModels: readonly (() => void)[] = [
+  () => void drum(false, 0), ...[0, 1, 2, 3].map((n) => () => void drum(true, n)), ...[false, true].map((open) => () => void tinBox(open)), ...[...WIRES].map((long) => () => void rope(long)),
 ];
+/** All of it from where the winch stands, as parts of the tower. */
+export function winchParts({ down, turn }: Winch, { x, z }: { x: number; z: number }): Part[] {
+  const at = { quarters: 0, y: 0 };
+  const y = boxAt(down);
+  const open = down === WINCH.steps;
+  return [
+    { geometry: drum(turn !== null, turn ?? 0), ...at, x, z: z + WINCH.wire.z, casts: true },
+    { geometry: rope(wire(0.7)), ...at, x, y: 0.7, z: z + WINCH.wire.z + 0.25 },
+    { geometry: tinBox(open), ...at, x: x + WINCH.box.x, y, z: z + WINCH.box.z, casts: true },
+    { geometry: rope(wire(y + 0.85)), ...at, x: x + WINCH.box.x, y: y + 0.85, z: z + WINCH.box.z },
+  ];
+}
+/** The winch alone, to put a line around it. */
+export const winchGeometry = (): BufferGeometry => drum(false, 0);
+
+/** What is in more than one cave, once, so that the queue does not come to it again. */
+const SHARED: readonly (() => void)[] = [() => void watchLamp('dark'), () => void watchLamp('lit'), () => void boxGeometry(0), () => void leverGeometry()];
+/** Everything that stands under the ground, by the cave that it is in, for a queue that makes it ahead of time, one at a time. */
+export const puzzleModels: Partial<Record<CaveId, readonly (() => void)[]>> = {
+  tidewell: [
+    ...SHARED, () => void watchLamp('broken'), () => void boxGeometry(1), () => void boxGeometry(2),
+    ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
+  ],
+  rootcellar: [
+    ...SHARED, ...(['burnt', 'spare', 'on'] as const).map((s) => () => void fuseBoxGeometry(s)),
+    () => void tableGeometry(TABLE_LONG), () => void stoolGeometry(), () => void chairGeometry(), () => void saltGeometry(), () => void handleGeometry(), () => void deskGeometry(),
+    ...[false, true].flatMap((on) => [() => void bellGeometry(on), () => void garlandGeometry(TABLE_LONG, on)]),
+  ],
+};
+/** How many metres the one table there is has. */
+export const TABLE_LONG = Math.max(...CAVES.rootcellar.rows.map((r) => r.split(CAVE_TABLE).length - 1));
+export const allPuzzleModels: readonly (() => void)[] = [...new Set(Object.values(puzzleModels).flat())];

@@ -199,12 +199,13 @@ export const CLUE_MODELS: Record<ClueDef['look'], () => BufferGeometry> = {
     for (let x = 2; x < 13; x += 4) v.box(x, 12, 2, 2, 1, 2, 0xf0e6c8, true);
     return make(v, SMALL);
   },
-  /** Six coats on a rail, in the orange and blue of the expedition. */
+  /** Coats on a rail with six hooks, in the orange and blue of the expedition. What is on the last hook has a model of its own (`handleGeometry`). */
   coats: () => {
     const v = new Vox(19, 15, 6);
     v.box(0, 0, 2, 1, 14, 2, IRON).box(18, 0, 2, 1, 14, 2, IRON).box(0, 13, 2, 19, 1, 1, IRON).box(0, 0, 0, 1, 1, 6, IRON).box(18, 0, 0, 1, 1, 6, IRON);
-    for (let k = 0; k < 6; k++) {
-      const c = [0x3d5a78, 0xd8693f, 0x6b6446, 0xd8693f, 0x3d5a78, 0xd8693f][k]!;
+    for (let k = 0; k < 6; k++) v.box(1 + k * 3, 12, 3, 1, 1, 2, 0xb9c2bf);
+    for (let k = 0; k < 5; k++) {
+      const c = [0x3d5a78, 0xd8693f, 0x6b6446, 0xd8693f, 0x3d5a78][k]!;
       v.box(1 + k * 3, 4 - (k % 2), 1, 2, 9 + (k % 2), 4, c).box(1 + k * 3, 11, 1, 2, 1, 4, shade(c, 0.2)).box(1 + k * 3, 9, 0, 2, 1, 1, 0xf0e6c8, true).box(1 + k * 3, 9, 5, 2, 1, 1, 0xf0e6c8, true);
     }
     return make(v, SMALL);

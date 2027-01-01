@@ -1,9 +1,11 @@
 import { STATIONS, type StationId } from '../../src/data/puzzles.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import type { CaveId } from '../../src/data/places.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { freshPuzzle, rightCount } from '../../src/sim/systems/puzzles.ts';
+import { freshPuzzle, rightCount, stationJob } from '../../src/sim/systems/puzzles.ts';
+import { rhythmOf } from '../../src/sim/systems/supper.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { solidGround } from '../../src/sim/world/area.ts';
@@ -14,12 +16,12 @@ export const DAY = TIME.day * 30;
 export const NOON = 0.42;
 export const MIDNIGHT = 0.9;
 
-/** A game on the third day in which the player stands before the mouth of the Tidewell, at a part of the day from 0 to 1. */
-export function atMouth({ seed = 1, peaceful = true, at = NOON } = {}): Sim {
+/** A game on the third day in which the player stands before the mouth of a cave, that of the Tidewell if nothing is said, at a part of the day from 0 to 1. */
+export function atMouth({ seed = 1, peaceful = true, at = NOON, cave = 'tidewell' as CaveId } = {}): Sim {
   const sim = newGame({ seed, area: 'island', peaceful });
   sim.state.animals = [];
   setClock(sim, 2 + at);
-  const { x, y } = mouthOf('tidewell');
+  const { x, y } = mouthOf(cave);
   standAt(sim, x, y + 1);
   return sim;
 }
@@ -71,7 +73,7 @@ export function wait(sim: Sim, seconds: number): SimEvent[] {
 /** Goes there and does what there is to do. */
 export function work(sim: Sim, id: StationId): SimEvent[] {
   goTo(sim, id);
-  return hold(sim, STATIONS[id].seconds + 0.2);
+  return hold(sim, stationJob(sim, id)!.seconds + 0.2);
 }
 export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): SimEvent[] {
   sim.step({ ...idleInput(), commands: [{ type: 'report', count }] });
@@ -79,7 +81,16 @@ export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): 
 }
 /** The cage stands open and nothing else has been done, as for somebody who had the machete before there was a puzzle. For tests about something else. */
 export const openCage = (sim: Sim): void => void (sim.state.puzzles.tidewell = { ...freshPuzzle(), open: true });
-/** The whole of it, by day. */
+/** Tells the bell on the long table how they know it, or something else. */
+export function ring(sim: Sim, rhythm: readonly boolean[] = rhythmOf(sim)): SimEvent[] {
+  sim.step({ ...idleInput(), commands: [{ type: 'ring', rhythm: [...rhythm] }] });
+  return [...sim.events];
+}
+/** All of the Rootcellar up to the bell, which has its power then. */
+export function toBell(sim: Sim): void {
+  for (const id of ['rootHook', 'towerWinch', 'rootBox', 'rootBox', 'rootBox', 'rootTable'] as const) work(sim, id);
+}
+/** The whole of the Tidewell, by day. */
 export function solve(sim: Sim): void {
   for (const id of ['tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
   tell(sim);

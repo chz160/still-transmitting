@@ -1,7 +1,7 @@
 import type { SoundName } from '../data/cues.ts';
 import { LEVELS } from '../data/levels.ts';
 import type { Figure, Instrument } from '../data/music.ts';
-import { BEDS, BED_NAMES, LIVE, type Bed, type Part } from '../data/sounds.ts';
+import { BEDS, BED_NAMES, BEDS_KEPT, LIVE, type Bed, type Part } from '../data/sounds.ts';
 import { BED_SOUNDS, FIGURE_SOUNDS, PART_SOUNDS, SOUNDS, TUNED } from './recipes.ts';
 import { dice, lengthOf, makeNoise, noiseFor, Voice, type Recipe } from './voice.ts';
 
@@ -59,6 +59,10 @@ export function build(ctx: BaseAudioContext, name: ClipName, out: AudioNode, his
 export class Bank {
   readonly clips = new Map<ClipName, Clip>();
   readonly beds = new Map<Bed, AudioBuffer>();
+  /** Those that are being played, or about to be. They are never let go of. */
+  readonly heard = new Set<Bed>();
+  /** Seconds of beds that are kept. */
+  room = BEDS_KEPT;
   private wanted: (() => Promise<void>)[] = [];
   private asked = new Set<Bed>();
   private busy: Promise<void> | null = null;
@@ -85,7 +89,30 @@ export class Bank {
     return null;
   }
 
+  /** Nobody hears it any more. It stays as long as there is room for it, and goes before those that were heard later. */
+  rest(name: Bed): void {
+    this.heard.delete(name);
+    const b = this.beds.get(name);
+    if (!b) return;
+    this.beds.delete(name);
+    this.beds.set(name, b);
+  }
+  /** Lets go of those that have not been heard for the longest until there is room for another. */
+  private clear(seconds: number): void {
+    let kept = seconds;
+    for (const name of this.beds.keys()) kept += BEDS[name].seconds;
+    for (const name of [...this.beds.keys()]) {
+      if (kept <= this.room) return;
+      if (this.heard.has(name)) continue;
+      this.beds.delete(name);
+      this.asked.delete(name);
+      kept -= BEDS[name].seconds;
+    }
+  }
+
+  /** All that there is, also what the game would not keep at the same time. For whoever measures it. */
   async all(): Promise<void> {
+    this.room = Infinity;
     for (const b of BED_NAMES) this.bed(b);
     await this.fill();
   }
@@ -131,6 +158,7 @@ export class Bank {
 
   private async loop(name: Bed): Promise<void> {
     const { seconds } = BEDS[name];
+    this.clear(seconds);
     const ctx = new OfflineAudioContext(1, Math.ceil((RUN_IN + seconds + SEAM + 0.05) * BED_RATE), BED_RATE);
     const out = ctx.createGain();
     out.gain.value = LEVELS[`bed/${name}`];

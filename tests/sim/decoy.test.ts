@@ -543,8 +543,8 @@ describe('the words are true the first time, and stay true', () => {
     expect(of(log(sim, 5), 'unmoved')).toBe(1);
   });
 
-  /** All that they can be busy with. The Warden is not in the game yet. */
-  const BUSY: Record<Exclude<KeptType, 'warden'>, KeptMode[]> = {
+  /** All that they can be busy with. The Warden is not in the game yet, and the one in the doorway hears nothing but his own spoon (`rootcellar.test.ts`). */
+  const BUSY: Record<Exclude<KeptType, 'warden' | 'steward'>, KeptMode[]> = {
     watcher: ['watch', 'guard', 'scout', 'probe', 'retreat', 'circle', 'charge', 'strike', 'recover', 'evade', 'stagger', 'flee', 'down', 'fetch'],
     caller: ['watch', 'scout', 'probe', 'retreat', 'circle', 'charge', 'lead', 'call', 'recover', 'stagger', 'flee', 'down', 'fetch'],
     breaker: ['watch', 'guard', 'scout', 'probe', 'retreat', 'circle', 'charge', 'strike', 'sweep', 'recover', 'flee', 'down', 'wreck'],

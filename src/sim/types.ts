@@ -10,7 +10,7 @@ import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, CaveId, PlaceId } from '../data/places.ts';
-import type { PartId, StationId, StepId } from '../data/puzzles.ts';
+import type { PartId, StationId, StationLabel, StepId } from '../data/puzzles.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { TalkId } from '../data/vale.ts';
@@ -49,6 +49,8 @@ export type Command =
   | { type: 'noted' }
   /** What they tell the screen of the Tidewell: how many lamps burn, room by room, in the order of `ROUND.rooms`. */
   | { type: 'report'; count: number[] }
+  /** The bell on the long table, by the four strokes that somebody has given it: long or short. */
+  | { type: 'ring'; rhythm: boolean[] }
   /** The choice at the root, which is made once in a game (`ending.ts`). */
   | { type: 'choose'; end: EndId }
   /** They want to be led to the modulator. */
@@ -288,7 +290,14 @@ export type KeptMode =
   | 'wreck' // a Breaker on its way to a structure
   | 'scout' // going round the base
   | 'probe' // on its way to knock on a wall, or at a box
-  | 'lured'; // going to see what rattles
+  | 'lured' // going to see what rattles
+  | GuestMode;
+/** What only those do who are called to a table, and the one who calls them (`systems/supper.ts`). */
+export type GuestMode =
+  | 'bars' // in a doorway, and lets nobody through
+  | 'comes' // on its way to the long table
+  | 'sits' // at it, or getting up from it
+  | 'goes'; // on its way back from there
 
 export interface Kept extends Body {
   type: KeptType;
@@ -332,6 +341,8 @@ export interface Kept extends Body {
   callIn: number;
   /** Seconds that it goes on after whoever hit it, before it turns to structures again. */
   grudge: number;
+  /** Its place at the long table, by its number (`seatsOf`). */
+  seat?: number;
   /** Where it keeps guard. While it hears nothing it stays near there. */
   post?: { x: number; y: number };
   /** What it carries off. It drops that when it goes down. */
@@ -523,6 +534,8 @@ export interface Arrow {
   vy: number;
   left: number;
   damage: number;
+  /** It has gone through somebody whom nothing hurts. */
+  through?: true;
 }
 
 /** A rattling tin that was thrown or let fall. */
@@ -601,8 +614,8 @@ export interface PuzzleState {
   /** Seconds of play since the last step, as `HINT_AFTER` counts them, and the day on which somebody was last at a station. */
   idle: number;
   day: number;
-  /** The lamps that somebody has looked at since they burn: one bit each, in the order in which they come on. */
-  lamps: number;
+  /** What somebody has looked at, as bits. In the Tidewell one for each lamp since it burns, in the order in which they come on. In the Rootcellar what `NOTED` says. */
+  noted: number;
   /** What it guards stands open, whatever the steps say: it did in a game from before there were puzzles. */
   open: boolean;
   /** Who gave the last answer, as the screen says it. */
@@ -697,6 +710,8 @@ export interface GameState {
   parts: Partial<Record<PartId, 'held' | 'fitted'>>;
   /** The beacon's note is thin from one tick until another, or null. `gone`: it is not there at all. */
   thin: { from: number; until: number; gone: boolean } | null;
+  /** The last time that the bell in the Rootcellar has called them to the table: on which day, and from one tick until another. */
+  supper: { day: number; from: number; until: number } | null;
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -857,11 +872,11 @@ export type SimEvent =
   /** A step of a puzzle is done. For whoever wants to know how far somebody has got (`steps` in the state has the tick). */
   | { type: 'solved'; puzzle: CaveId; step: StepId }
   /** A hand has been laid on a station. */
-  | { type: 'station'; station: StationId; x: number; y: number }
+  | { type: 'station'; station: StationId; job: StationLabel; x: number; y: number }
   /** One stroke of a cloth over a station that takes longer. */
   | { type: 'rubs'; station: StationId; x: number; y: number }
-  /** The big lever: it stays up, or drops back. */
-  | { type: 'lever'; station: StationId; x: number; y: number; holds: boolean }
+  /** The big lever: it stays up, or drops back. `burns`: something in the box goes up in smoke. */
+  | { type: 'lever'; station: StationId; x: number; y: number; holds: boolean; burns?: true }
   /** Something has power again, out there. `x`, `y` is the way to it from where the player is, or null if they are nowhere near. */
   | { type: 'hum'; at: { x: number; y: number } | null }
   /** The beacon's note gets thin for so many seconds. */
@@ -872,6 +887,18 @@ export type SimEvent =
   | { type: 'gate'; puzzle: CaveId; x: number; y: number }
   /** What was told at the screen was not right. */
   | { type: 'wrong' }
+  /** A stroke of a spoon, and where. */
+  | { type: 'tap'; id: number; x: number; y: number; long: boolean }
+  /** A hand on the player's chest, which puts them back a step that way. */
+  | { type: 'handed'; id: number; x: number; y: number; dx: number; dy: number }
+  /** A blow that has gone through somebody like through a coat. */
+  | { type: 'through'; id: number; x: number; y: number }
+  /** The bell on the long table. If it is how they know it, they come. */
+  | { type: 'bell'; x: number; y: number; rhythm: boolean[]; right: boolean }
+  /** One of them has sat down at the table, or gets up from it. */
+  | { type: 'seat'; id: number; x: number; y: number; up: boolean }
+  /** The salt is passed from one place to another. */
+  | { type: 'salt'; x: number; y: number; to: { x: number; y: number } }
   /** A door has gone open by itself. */
   | { type: 'slides'; x: number; y: number }
   /** A part has come onto the ring, or has been fitted. */

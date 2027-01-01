@@ -2,6 +2,7 @@ import { BRUSHES, IN_FOG, LOOMS, SIGN, SIGNS, type SignName } from '../data/cues
 import { DT } from '../data/tuning.ts';
 import { FOG } from '../data/weather.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isPeaceful } from '../sim/systems/foes.ts';
 import { sees } from '../sim/systems/light.ts';
 import { lostInFog } from '../sim/systems/weather.ts';
 import type { Kept } from '../sim/types.ts';
@@ -46,7 +47,8 @@ export class Signs {
     let first: { k: Kept; trail: Trail; sound: SignName; lost: boolean; every: number } | null = null;
     let looms: { k: Kept; trail: Trail; d: number } | null = null;
     for (const k of sim.state.kept) {
-      if (k.area !== p.area || k.dead) continue;
+      // Nobody has to be warned of whoever comes to a table, or stands in a doorway with a spoon.
+      if (k.area !== p.area || k.dead || isPeaceful(k)) continue;
       let trail = this.trails.get(k);
       if (!trail) this.trails.set(k, (trail = { hidden: 0, next: 0, tile: -1, since: 99, lost: false, loomed: 0 }));
       const d = Math.hypot(k.x - p.x, k.y - p.y);

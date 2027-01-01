@@ -30,12 +30,14 @@ import { stepNoise } from './systems/noise.ts';
 import { stepRuins } from './systems/ruins.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepSignal } from './systems/signal.ts';
-import { stepPuzzles } from './systems/puzzles.ts';
+import { isBarred, stepPuzzles } from './systems/puzzles.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { clearFor, stepWeather } from './systems/weather.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
+import type { Walker } from './move.ts';
 import { Paths } from './path.ts';
+import { stepSupper } from './systems/supper.ts';
 
 /**
  * One running game. `state` is exactly what gets saved. Everything else is a cache that can be rebuilt from it.
@@ -85,6 +87,11 @@ export class Sim {
     this.masked = wearsMask(this);
   }
 
+  /** Whether something stands in the way on a tile that is not part of the map: what has been built, or somebody who lets nobody through. Him neither the Kept nor the player get past. */
+  blocks(a: Area, tile: number, who: Walker): boolean {
+    return this.base.blocks(a, tile, who) || isBarred(this, a, tile);
+  }
+
   /** The area the player is in. Only this one is simulated. */
   get area(): Area {
     return getArea(this.state.player.area);
@@ -115,6 +122,7 @@ export class Sim {
     stepPlayer(this, input);
     openRooms(this);
     stepPuzzles(this);
+    stepSupper(this);
     stepHazards(this);
     stepStructures(this);
     stepLight(this);

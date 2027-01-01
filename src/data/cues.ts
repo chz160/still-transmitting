@@ -161,6 +161,16 @@ export const SOUND_CUES = {
   /** The screen has heard what it wanted, or not. */
   agrees: { told: 'another page' },
   denied: { told: 'a line in the place of the question, and a frame around it' },
+  /** A spoon on a pan. It is only heard while the one who holds it is in the picture, where a mark would say that he is a danger. */
+  tapLong: { told: 'the arm that swings wide, and a wide ring that spreads from it' },
+  tapShort: { told: 'the arm that hardly moves, and a small ring' },
+  /** The bell for supper, and the same on its page. */
+  bellLong: { told: 'a wide ring that spreads from it, or a long bar on the page, and they all come' },
+  bellShort: { told: 'a small ring, or a short bar' },
+  /** Something in the box goes up. */
+  burns: { told: 'smoke over the box, the lever that falls back, and a line' },
+  /** A winch that has not turned for years. */
+  winds: { told: 'the button that fills up, the handle that turns, and the box that comes down' },
 } as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 
@@ -197,7 +207,7 @@ export const EARSHOT = {
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
   'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
-  'rubs', 'lever', 'lampOn', 'gate', 'slides',
+  'rubs', 'lever', 'lampOn', 'gate', 'slides', 'tap', 'bell', 'handed', 'through', 'seat', 'salt',
 ]);
 
 /**

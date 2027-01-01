@@ -134,6 +134,8 @@ function tower(): Vox {
   for (const y of [10, 20]) v.box(1, y, 1, 14, 1, 1, dark).box(1, y, 14, 14, 1, 1, dark).box(1, y, 1, 1, 1, 14, dark).box(14, y, 1, 1, 1, 14, dark);
   for (let k = 0; k < 10; k++) v.set(3 + k, 10 + k, 1, dark).set(12 - k, 10 + k, 14, dark).set(1, 10 + k, 12 - k, dark).set(14, 10 + k, 3 + k, dark);
   for (let z = 2; z < 14; z += 2) if (hash2(z, 3) < 0.6) v.box(2, 21, z, 8 + Math.floor(hash2(z, 4) * 5), 1, 1, wood);
+  // One of the legs has rungs, on the side that is seen. With rails as well it would hide more than its plan says.
+  for (let y = 2; y < 21; y += 2) v.box(12, y, 15, 4, 1, 1, 0xd3b27e);
   // Flag on a pole, in the expedition's orange
   v.box(13, 22, 13, 1, 11, 1, dark).box(6, 29, 13, 7, 4, 1, 0xd8693f).box(6, 29, 13, 2, 1, 1, -1);
   return grain(v, 31, 0.08);

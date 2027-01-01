@@ -7,6 +7,7 @@ import { blockedTile, obstacleDepth } from '../sim/move.ts';
 import { packSize } from '../sim/pack.ts';
 import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
+import { isBarred } from '../sim/systems/puzzles.ts';
 import type { Body, Input } from '../sim/types.ts';
 import { gearWrong } from './keygear.ts';
 
@@ -53,6 +54,8 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
   for (const [name, b, r, who] of bodies) {
     if (b.area !== p.area) continue;
     const at = `${b.x.toFixed(2)}, ${b.y.toFixed(2)}`;
+    // He is what closes that doorway, so for everybody else the tile is a wall. In any other he would be in one himself.
+    if (name === 'a steward' && isBarred(sim, area, Math.floor(b.y) * area.w + Math.floor(b.x))) continue;
     if (blockedTile(sim, area, Math.floor(b.x), Math.floor(b.y), who)) return `${name} is inside a wall or in deep water at ${at}`;
     if (obstacleDepth(sim, area, b.x, b.y, r, who) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
   }
