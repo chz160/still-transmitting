@@ -29,6 +29,9 @@ interface Patches {
   main: number;
 }
 
+/** Whose ground it is that hangs together: that of the Kept, that of the player, who goes through gates, or as it would be for both if nothing were built. */
+type Ground = Walker | 'bare';
+
 /** Marks a tile that can be walked on and belongs to no patch yet. */
 const UNNUMBERED = -1;
 
@@ -68,14 +71,14 @@ export class Paths {
   private missed: { from: Point; to: Point; opts: PathOptions } | null = null;
   private heapT: number[] = [];
   private heapF: number[] = [];
-  /** The ground of each area that hangs together: as it is for the Kept, and as it would be if nothing were built. */
-  private patches = { kept: new Map<AreaId, Patches>(), bare: new Map<AreaId, Patches>() };
+  private patches: Record<Ground, Map<AreaId, Patches>> = { kept: new Map(), player: new Map(), bare: new Map() };
 
   constructor(private sim: Sim) {}
 
   /** Must be told when something begins or stops to be in the way. What is built makes no difference to the ground under it. */
   changed(id: AreaId, built = false): void {
     this.patches.kept.delete(id);
+    this.patches.player.delete(id);
     if (!built) this.patches.bare.delete(id);
   }
 
@@ -83,6 +86,7 @@ export class Paths {
   prepare(a: Area): void {
     this.patchesOf(a);
     this.patchesOf(a, 'bare');
+    this.patchesOf(a, 'player');
   }
 
   /**
@@ -90,7 +94,7 @@ export class Paths {
    * neighbours clear, so whatever is joined at all is joined by straight steps. The whole island is numbered anew whenever a wall stands or a tree
    * falls, in the middle of a tick, so this looks at every tile only once and calls nothing for it.
    */
-  private patchesOf(a: Area, as: 'kept' | 'bare' = 'kept'): Patches {
+  private patchesOf(a: Area, as: Ground = 'kept'): Patches {
     const known = this.patches[as].get(a.id);
     if (known) return known;
     const { w, height } = a;
@@ -125,12 +129,12 @@ export class Paths {
   }
 
   /** `UNNUMBERED` for every tile that can be walked on, else 0. The same answers as `open` and `ground` give, for all tiles at once. */
-  private openGround(a: Area, as: 'kept' | 'bare'): Int32Array {
+  private openGround(a: Area, as: Ground): Int32Array {
     const { sim } = this;
     const { empty, grown } = wild(a);
     const out = grown.slice();
     for (const tile of Object.keys(sim.state.nodes[a.id] ?? {})) if (!sim.nodeOn(a, Number(tile))) out[Number(tile)] = empty[Number(tile)]!;
-    if (as === 'kept') for (const tile of sim.base.built(a)) if (sim.base.blocks(a, tile, 'kept')) out[tile] = 0;
+    if (as !== 'bare') for (const tile of sim.base.built(a)) if (sim.base.blocks(a, tile, as)) out[tile] = 0;
     const keeper = a.cave?.keeper;
     if (keeper && as === 'kept' && isBarred(sim, a, keeper.tile)) out[keeper.tile] = 0;
     return out;
@@ -160,13 +164,13 @@ export class Paths {
    * The tile whose number counts for somebody who stands at a point. That is their own, but one can also stand beside a trunk or a rock, on its tile,
    * which has no number. Then it is the free tile on the side of it that they stand on. One that is walled up will do only if there is no other.
    */
-  private footing(a: Area, at: Point): number {
+  private footing(a: Area, at: Point, who: Walker = 'kept'): number {
     const x = Math.floor(at.x);
     const y = Math.floor(at.y);
     const own = y * a.w + x;
     const bare = this.patchesOf(a, 'bare').of;
     if (bare[own]) return own;
-    const now = this.patchesOf(a).of;
+    const now = this.patchesOf(a, who).of;
     let best = own;
     let least = Infinity;
     for (let ty = Math.max(0, y - 1); ty <= Math.min(a.h - 1, y + 1); ty++) {
@@ -203,6 +207,26 @@ export class Paths {
     const bare = this.patchesOf(a, 'bare');
     const free = tiles.filter((t) => bare.of[t] === bare.main);
     return free.length > 0 && free.every((t) => now.of[t] !== now.main);
+  }
+
+  /**
+   * Whether nothing but what is built keeps the player from walking away from a place. Their own gate lets them through, and a trunk in a gap is as good as a wall, as it is for the Kept. The island is
+   * numbered for this only when something has been built or has gone and somebody asks. After that it is a look at one tile.
+   */
+  shutIn(a: Area, at: Point): boolean {
+    const now = this.patchesOf(a, 'player');
+    const bare = this.patchesOf(a, 'bare');
+    const here = this.footing(a, at, 'player');
+    return now.of[here] !== now.main && bare.of[here] === bare.main;
+  }
+
+  /**
+   * Whether the ground itself keeps somebody at a place away from most of the map, as in a hollow between cliffs. Nothing that is built counts, because that can be taken down. In a cave it says nothing: a barrier
+   * divides the ground there, and is no reason to be anywhere else.
+   */
+  marooned(a: Area, at: Point): boolean {
+    const { of, main } = this.patchesOf(a, 'bare');
+    return !a.cave && of[this.footing(a, at)] !== main;
   }
 
   /** The tile that can be walked to which is nearest to a goal that cannot. */

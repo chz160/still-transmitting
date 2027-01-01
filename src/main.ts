@@ -33,7 +33,7 @@ import { SIGNAL } from './data/signal.ts';
 import { ROUND, SAID, SPOON } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
-import { AFTER_SCENE, LINES, SKIPPED, type CardId } from './data/teaching.ts';
+import { AFTER_SCENE, LINES, SHUT_IN, SKIPPED, type CardId } from './data/teaching.ts';
 import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
@@ -60,7 +60,7 @@ import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { isOpen } from './sim/systems/caves.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
-import { hardPressed } from './sim/systems/danger.ts';
+import { hardPressed, shutIn } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
 import { isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
 import { findOf, heardFrom, signalHour, withoutRadio } from './sim/systems/signal.ts';
@@ -269,6 +269,8 @@ class Game {
   /** Dodge was lit in the last frame, and seconds until that is felt again. */
   private warned = false;
   private quiet = 0;
+  /** What is built had closed around the player in the last frame. */
+  private penned = false;
   /** The tile of water that the marker is on, or -1. */
   private bank = -1;
   private statsOn = false;
@@ -1569,6 +1571,9 @@ class Game {
     if (this.inMenu) this.menu.root.dataset.lesson = this.steps.inBag(this.sim);
     if (this.mode !== 'playing') return;
     this.hud.showPrompt(this.steps.prompt);
+    const penned = shutIn(this.sim);
+    if (penned && !this.penned) this.instruct(SHUT_IN);
+    this.penned = penned;
     const line = this.placing.tool === null && this.cards.line(this.sim, this.hud.speaks, this.waits);
     if (line) this.instruct(line);
   }

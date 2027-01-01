@@ -351,13 +351,14 @@ function fitToMap(s: GameState, id: AreaId): void {
   for (const k of s.kept) if (k.area === id) k.route = [];
   // What grows there now makes way for what was built, and comes back when that is gone.
   for (const o of s.structures) if (o.area === id) for (const tile of tilesUnder(sim, o)) if (sim.nodeOn(a, tile)) sim.nodeChange(id, tile).back = s.tick;
-  if (p.area === id && !free(p.x, p.y, PLAYER.radius)) {
+  // In a hollow between cliffs or on top of a rock there is room to stand as well, but no way out.
+  if (p.area === id && (!free(p.x, p.y, PLAYER.radius) || sim.paths.marooned(a, p))) {
     let least = Infinity;
     const to = { ...a.spawn };
     for (let y = 1; y < a.h - 1; y++) {
       for (let x = 1; x < a.w - 1; x++) {
         const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
-        if (d >= least || !free(x + 0.5, y + 0.5, PLAYER.radius) || !sim.paths.canLeave(a, x, y)) continue;
+        if (d >= least || !free(x + 0.5, y + 0.5, PLAYER.radius) || !sim.paths.canLeave(a, x, y) || sim.paths.marooned(a, { x: x + 0.5, y: y + 0.5 })) continue;
         least = d;
         Object.assign(to, { x: x + 0.5, y: y + 0.5 });
       }
