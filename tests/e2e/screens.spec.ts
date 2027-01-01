@@ -4,7 +4,7 @@ import { PROMPTS, type Points } from '../../src/data/teaching.ts';
 import { PAGE_NAMES } from '../../src/ui/pages.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND } from '../helpers/page.ts';
-import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, SCREENS, settle, show, stage, WIDE } from '../helpers/screens.ts';
+import { BACKUP_SCREENS, CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, SCREENS, settle, show, stage, WIDE } from '../helpers/screens.ts';
 
 /** Every page and every state of the controls, on the narrowest phone, for either hand and with the smallest and the largest buttons. The list is in helpers/screens.ts. */
 
@@ -93,14 +93,30 @@ test('the pages of the stations fit where the narrow layout ends, for either han
   }
 });
 
-test('the pages of the settings fit the lowest phone, for either hand and in a wide font', async ({ page }) => {
-  for (const [inset, font] of [[NOTCH, ''], [NO_INSET, WIDE], [NOTCH, WIDE]] as const) {
+/** With a notch, a home bar and a font that is wider than that of any phone, all at once, these words have no room: why no copy was made, under all that is said about a backup before there is one. */
+const TOO_MUCH = 'backup, off, and no copy was made';
+for (const [inset, font] of [[NOTCH, ''], [NO_INSET, WIDE], [NOTCH, WIDE]] as const) {
+  test(`every page fits the lowest phone with ${inset.left ? 'a notch and home bar' : 'no insets'}${font && ' and a wide font'}, for either hand`, async ({ page }) => {
     await stage(page, 568, 260, inset, font);
-    for (const screen of PAGE_SCREENS.filter((s) => s.name.startsWith('settings'))) {
+    for (const screen of [...PAGE_SCREENS, ...BACKUP_SCREENS.filter((s) => !(inset.left && font) || s.name !== TOO_MUCH)]) {
       await show(page, screen);
       for (const left of [false, true]) {
         await settle(page, { left });
-        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${font && 'wide font, '}${left ? 'left' : 'right'}-handed`).toEqual([]);
+        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${left ? 'left' : 'right'}-handed`).toEqual([]);
+      }
+    }
+  });
+}
+
+/** In the phone's own font. What is said about a thing may scroll here, and small.spec.ts has the wide ones. */
+test('the bag and the boxes fit the lowest phone in every state, for either hand', async ({ page }) => {
+  for (const inset of [NOTCH, NO_INSET]) {
+    await stage(page, 568, 260, inset);
+    for (const screen of MENU_SCREENS) {
+      await show(page, screen);
+      for (const left of [false, true]) {
+        await settle(page, { left });
+        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [], scrolls: true }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed`).toEqual([]);
       }
     }
   }
@@ -127,7 +143,7 @@ test('the list has every page and every state that the stylesheet knows', async 
     return parts.map((s) => [s, document.querySelector(s.replace(/::(before|after)/g, '') || '*') !== null] as const);
   }, ELSEWHERE.source);
   let rules: string[] = [];
-  for (const screen of SCREENS) {
+  for (const screen of [...SCREENS, ...BACKUP_SCREENS]) {
     pages.add(await show(page, screen, { left: true, lessFlash: true, lessShake: true }));
     const seen = await look();
     rules = seen.map(([s]) => s);

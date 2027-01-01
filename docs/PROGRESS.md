@@ -316,6 +316,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are the engine, the first sight of the script and a part of the island's map ("Start" in `docs/BUDGETS.md`, which also has what would help more and was not built). How long
   they take on a phone is not known.
 - With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
+- On a screen of 568x260 with a notch and a home bar every page fits in the phone's own font. In the widest test font one line does not: why a backup could not be turned on lies partly under the buttons. No real phone with that screen is known.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
 - Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
@@ -328,7 +329,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
-- How long it takes (#40, #198): how many hours had you played when you got to the end, on which day was that, and on which days did you get to each cave? Did you go to bed at dark or stay up, and how many fires burned at night? `docs/BALANCE.md` guesses at 2.6 hours, between 1.5 and 4.8, and the largest part of that doubt is whether people stay up. If they finish in clearly less than three hours, the way from the Rootcellar to the Choir wants something to prepare for on the island, or the brief wants another number. **That is for chz160 to decide, in #198.**
+- How long it takes (#40): how many hours had you played when you got to the end, on which day was that, and on which days did you get to each cave? Did you go to bed at dark or stay up, and how many fires burned at night? `docs/BALANCE.md` guesses at 2.6 hours, between 1.5 and 4.8, and the largest part of that doubt is whether people stay up. What to do about the length is decided: puzzles in every cave (#203). The estimate is made anew when all four are there, and the hours that people really took are collected in #49. **If it is still clearly less than three hours then, chz160 is asked again, in #49.**
 - Raids (#40): on which nights did one come, and how much had you felled and fought before? Did they come too seldom, too often, or two nights in a row?
 - Bases (#40): did you put up spikes, how many, and where? Did a raid come to them, and did you still have something to do?
 - What you have put down (#172): did any of it ever get back into your bag when you did not want it? It comes only with a tap of its own when there is nothing else to do in reach, so a thumb that goes on tapping after a tree is gone and its wood is in the bag still takes it. Did that happen to you? And when you wanted something back, did you see how?

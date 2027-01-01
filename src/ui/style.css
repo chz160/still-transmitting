@@ -3964,6 +3964,52 @@ button.tile {
     background: linear-gradient(75deg, #081013e8 35%, #081013bf 66%, transparent 92%);
   }
 }
+/*
+ * The lowest phone with a notch and a home bar on top of that. The code and its button still share a line, and the lines stand closer. What a notch leaves of the
+ * width tells whether there is one, so a phone without one keeps its page as it is. Where it is on one side only, 568 px are left as wide as 640 with two, which is why the
+ * height counts there. The padding goes by the width as well, because an element cannot ask for its own.
+ */
+@media (max-height: 316px) {
+  .page.backup {
+    --room: clamp(0px, 100vw - var(--sl) - var(--sr) - 540px, 6px);
+    container: backup / size;
+    padding-left: calc(var(--sl) + 4px + var(--room));
+    padding-right: calc(var(--sr) + 4px + var(--room));
+  }
+  .page.backup:not(.typing) {
+    gap: calc(2px + var(--room) / 3);
+    padding-top: calc(var(--st) + 2px + var(--room));
+    padding-bottom: calc(var(--sb) + 2px + var(--room));
+  }
+  @container backup (width < 490px) or ((width < 532px) and (height < 260px)) {
+    .backup:not(.typing) h2 {
+      line-height: 1.05;
+    }
+    .backup p {
+      line-height: 1.2;
+    }
+    .backup .say {
+      min-height: 1.2em;
+    }
+    .backup .row {
+      gap: 4px;
+    }
+    .backup .go {
+      min-width: 48px;
+      padding: 0 6px;
+    }
+    .code {
+      padding: 11px 6px;
+      font-size: 20px;
+    }
+  }
+}
+/* The page that asks before it loads a game has the most to say, and then there may be no room for the one that is open. */
+@media (max-height: 280px) {
+  .backup:has(.dim + .say:not(:empty) + .row [data-act='over']) p {
+    line-height: 1.2;
+  }
+}
 /* A journal: paper by the light of a lamp, and the buttons beside it on the side of the thumb. The paper has the height, so that on nearly every phone nothing has to be moved. */
 .page.journal {
   grid-template-columns: minmax(0, 600px) auto;

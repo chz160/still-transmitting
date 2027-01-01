@@ -19,6 +19,7 @@ import type { Weather } from '../../src/data/weather.ts';
 import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
 import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
+import { FAILED, NO_ROOM, NOT_COPYING, notCopied } from '../../src/ui/backup.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
 import type { StationId, StepId } from '../../src/data/puzzles.ts';
@@ -56,7 +57,7 @@ type Game = TestWindow['__game'] & {
   controls: { hint(): void; take(yaw: number): Input };
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
-  backup: { memory: object | null; aside(): object | null };
+  backup: { memory: object | null; aside(): object | null; goOn(): void; auto(): void };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, copy: object | string, over: string): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
   banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
@@ -152,6 +153,13 @@ const LINK = { code: 'WWWWWWWWWWWWWWWWWWWWWWWH', sum: 'x', sent: [], seed: 1, at
 /** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
+const longest = (all: string[]) => all.reduce((a, b) => (b.length > a.length ? b : a));
+/** The longest that the backup has to say: why no copy was made, and why none was found. */
+const BACKUP = {
+  noCopy: longest((['away', 'busy', 'gone', 'full', 'refused'] as const).map(notCopied)),
+  none: longest(Object.entries(FAILED).filter(([f]) => f !== 'newer').map(([, said]) => said)),
+  NO_ROOM, NOT_COPYING,
+};
 /** As long as a name can be. */
 const LONGEST = { name: 'Anselm Marchetti' };
 /** The one with the most to read. */
@@ -162,7 +170,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { START: TIME.start * TICK_RATE, TAKE_DOWN: TAKE_DOWN.text, SHUT_IN, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { START: TIME.start * TICK_RATE, TAKE_DOWN: TAKE_DOWN.text, SHUT_IN, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, BACKUP, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -471,6 +479,30 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
+const late = 'tick: 111 * c.DAY';
+const linked = (more = '') => `s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed, at: Date.now() - 23 * 3600e3, ${more} }`;
+const first = (more: string) => `${linked(more)}, s.g.pause(), s.tap('[data-act=backup]')`;
+const aside = `s.g.backup.aside = () => ({ ...s.g.sim.state, ${late} })`;
+const load = `${linked()}, ${aside}, Object.assign(s.g.sim.state, { ${late} }), s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })`;
+/** All else that the pages of the backup can say, each with the longest words for it. This is about how much fits, so only the lowest phone is asked. */
+export const BACKUP_SCREENS: Screen[] = Object.entries({
+  'off, and no copy was made': `s.g.pause(), s.tap('[data-act=backup]'), s.g.backupPages.main(c.BACKUP.noCopy)`,
+  'on, and no copy was made': `${first('')}, s.g.backupPages.main(c.BACKUP.noCopy)`,
+  'on, and the code cannot be copied': `${first('')}, s.g.backupPages.say(c.BACKUP.NOT_COPYING)`,
+  ...Object.fromEntries(['away', 'busy', 'full', 'refused'].map((f) => [`on, the last try failed: ${f}`, first(`failed: '${f}'`)])),
+  'on, of another game': first('seed: -1'),
+  'on, of the game that was loaded': first('loaded: true, tick: s.g.sim.state.tick + 9000'),
+  'on, further on than this game': first('tick: s.g.sim.state.tick + 9000'),
+  'on, a copy that nobody knows': first(`failed: 'other'`),
+  'on, a loaded game that may not have been kept': first(`loaded: true, failed: 'other'`),
+  'replace, late in the game': `${linked()}, Object.assign(s.g.sim.state, { ${late} }), Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, { ...s.g.sim.state, tick: s.g.sim.state.tick + 1 }, 'x')`,
+  'forget, which failed': `${linked()}, s.g.pause(), s.g.backupPages.askForget(), s.g.backupPages.say(c.BACKUP.none)`,
+  'typing, no copy, and a game from before': `${linked()}, ${aside}, s.g.pause(), s.g.backupPages.typing(c.LINK.code), s.g.backupPages.say(c.BACKUP.none)`,
+  'newer, and this game is not saved': `s.g.saves.trouble = 'full', s.g.pause(), s.g.backupPages.askReload('')`,
+  'load, with another code and a game from before': load,
+  'load, and no room for this game': `${load}, s.g.backupPages.say(c.BACKUP.NO_ROOM)`,
+}).map(([name, open]) => ({ name: `backup, ${name}`, open: new Function('s', open) as Screen['open'] }));
+
 /** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
 export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
@@ -523,6 +555,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
     const g = window.__game;
     // A save that ends well would take "Not saved" away again.
     g.saves.save = () => {};
+    // It would write down what one screen has for a backup, and all after that would have it too.
+    g.backup.goOn = g.backup.auto = () => {};
     const { renderer } = g.engine;
     const { render } = renderer;
     renderer.render = () => {};
@@ -544,6 +578,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.placing.settle = 0;
         g.saves.trouble = null;
         g.backup.memory = null;
+        delete (g.backup as { aside?: unknown }).aside;
         g.shade = 0;
         delete (navigator as { vibrate?: unknown }).vibrate;
         delete (document as { fullscreenEnabled?: unknown }).fullscreenEnabled;
