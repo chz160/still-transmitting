@@ -1,7 +1,7 @@
 import type { SoundName } from '../data/cues.ts';
 import { LEVELS } from '../data/levels.ts';
 import type { Figure, Instrument } from '../data/music.ts';
-import { BEDS, BED_NAMES, type Bed, type Part } from '../data/sounds.ts';
+import { BEDS, BED_NAMES, LIVE, type Bed, type Part } from '../data/sounds.ts';
 import { BED_SOUNDS, FIGURE_SOUNDS, PART_SOUNDS, SOUNDS, TUNED } from './recipes.ts';
 import { dice, lengthOf, makeNoise, noiseFor, Voice, type Recipe } from './voice.ts';
 
@@ -65,7 +65,7 @@ export class Bank {
 
   /** Makes everything but the beds, which are made when they are first heard. */
   fill(): Promise<void> {
-    const order = [...FIRST, ...CLIP_NAMES.filter((n) => !FIRST.includes(n))];
+    const order = [...FIRST, ...CLIP_NAMES.filter((n) => !FIRST.includes(n) && !LIVE.has(n))];
     for (let i = 0; i < order.length; i += BATCH) this.wanted.push(() => this.batch(order.slice(i, i + BATCH)));
     return this.work();
   }

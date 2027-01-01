@@ -5,6 +5,7 @@ import { screenToWorld, worldToScreen } from '../render/direction.ts';
 import { GROUND, WATER } from '../render/palette.ts';
 import { restsOf, whereIs, type Rest } from '../sim/journal.ts';
 import type { Fallen } from '../sim/types.ts';
+import { stationsSeen } from '../sim/systems/puzzles.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
 import { shutBy } from '../sim/systems/ways.ts';
 import { G, heightAt, regionAt, SEA, type Area } from '../sim/world/area.ts';
@@ -152,7 +153,7 @@ export class MapTab implements Tab {
       for (const place of a.places) {
         if (!found.includes(place.id)) continue;
         const { name, cave } = PLACES[place.id];
-        marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}"></button>`, this.spot(place.x, place.y)));
+        marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}">${cave ? this.worked(place.id) : ''}</button>`, this.spot(place.x, place.y)));
         taken.push(this.spot(place.x, place.y));
       }
       for (const o of this.rests) {
@@ -171,6 +172,12 @@ export class MapTab implements Tab {
     }
     this.list.replaceChildren(this.canvas, ...marks);
     if (seen) this.write(a, seen, taken, w, h);
+  }
+
+  /** Under the mark of a cave, one small ring for each of its stations that somebody has been at, and a full dot once there is nothing more to do at it. Those outside stand so near that they would lie on the same spot. */
+  private worked(of: PlaceId): string {
+    const spots = stationsSeen(this.shell.sim).filter((s) => s.cave === of);
+    return spots.length ? `<span class="worked">${spots.map(({ finished }) => `<i${finished ? ' class="finished"' : ''}></i>`).join('')}</span>` : '';
   }
 
   /**
@@ -298,7 +305,7 @@ export class MapTab implements Tab {
       const id = this.chosen as PlaceId;
       const { name, about, region: where } = PLACES[id];
       const shut = shutBy(this.shell.sim, id);
-      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>`;
+      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>${stationsSeen(this.shell.sim).some((s) => s.cave === id && !s.finished) ? '<p>There is still something to do here.</p>' : ''}`;
     } else {
       says = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
     }

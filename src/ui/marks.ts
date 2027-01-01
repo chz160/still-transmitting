@@ -17,7 +17,7 @@ const ASIDE = { most: 1.3, step: 0.025 };
 /** A mark is first drawn at the end of the frame in which it is added, and the next frame can tell when that was. */
 const UNSEEN = 2;
 
-const URGENCY: Record<MarkLook, number> = { bird: 0, beast: 1, beacon: 2, sign: 3, alarm: 4, call: 5, threat: 6 };
+const URGENCY: Record<MarkLook, number> = { bird: 0, beast: 1, beacon: 2, thin: 2, sign: 3, alarm: 4, call: 5, threat: 6 };
 
 interface Mark {
   el: HTMLElement;

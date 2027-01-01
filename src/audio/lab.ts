@@ -2,6 +2,7 @@ import type { Stage } from '../data/attention.ts';
 import type { SoundName } from '../data/cues.ts';
 import type { Mood } from '../data/music.ts';
 import { BED_NAMES, type Bed } from '../data/sounds.ts';
+import { LIVE } from '../data/sounds.ts';
 import { Bank, CLIP_NAMES, type ClipName } from './clips.ts';
 import { Mixer, silence, type Levels, type PlayOptions, type Volumes } from './mixer.ts';
 import { Score } from './score.ts';
@@ -30,7 +31,7 @@ const STEP = 0.05;
  */
 export class Lab {
   readonly bank = new Bank();
-  readonly names = { clips: CLIP_NAMES, beds: BED_NAMES };
+  readonly names = { clips: CLIP_NAMES, beds: BED_NAMES, kept: CLIP_NAMES.filter((n) => !LIVE.has(n)) };
   private ready: Promise<void> | null = null;
 
   /** One sound by itself, as it lies in memory. */

@@ -19,6 +19,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import type { StepId } from '../../src/data/puzzles.ts';
 import { CARD_IDS, IN_FOG, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
@@ -123,6 +124,12 @@ export interface Stage {
   over(choice: EndId): void;
   /** So many seconds into a breath of the root in the Choir. */
   breath(seconds: number): void;
+  /** At the screen in the Tidewell, which has its power back, with these steps done as well. */
+  power(...more: StepId[]): void;
+  /** Tells the screen the right number. */
+  tell(): void;
+  /** On the island again. */
+  outside(): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
@@ -368,6 +375,22 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
+  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a lever that is thrown', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
+  { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
+  { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
+  { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
+  { name: 'a part comes onto the ring, and another is fitted', open: (s) => ((s.g.sim.state.parts = { handle: 'held', coat: 'held', wheel: 'held', breaker: 'fitted' }), s.on({ type: 'part', part: 'breaker', to: 'fitted' })), sees: '.ring .gone' },
+  { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
+  { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
+  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count' },
+  { name: 'the screen has seen something else', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=report]')), sees: '.station .wrong' },
+  { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
+  { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
+  { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
+  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.lamps = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
+  { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
+  { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
   ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
   ...Object.keys(NEED_CARDS).map((need) => ({ name: `the card about ${need}`, open: new Function('s', `s.g.sim.state.player.needs.${need} = 10, s.g.explain('need')`) as Screen['open'], sees: '.card .go' })),
   { name: 'the card about warmth, in the rain', open: (s) => (s.g.setWeather('rain'), (s.g.sim.state.player.needs.warmth = 10), s.g.explain('need')), sees: '.card .go' },
@@ -667,6 +690,25 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         finale.end = { choice, tick: 123 * consts.DAY, by: { nth: 7, name: consts.LONGEST.name }, at: 'away', told: 7 };
       },
       breath: (seconds) => void (g.sim.state.tick = Math.ceil(g.sim.state.tick / consts.BREATH) * consts.BREATH + Math.round(seconds * 30)),
+      power(...more) {
+        s.cave('E');
+        s.hush();
+        const steps = Object.fromEntries(['tideWipe1', 'tideWipe2', 'tideWipe3', 'tideSun', 'tideLever', ...more].map((step) => [step, g.sim.state.tick - 3000]));
+        g.sim.state.puzzles.tidewell = { steps, seen: ['tideScreen', 'tideBox', 'tidePanel2'], idle: 0, day: 0, lamps: 0, open: false, by: null };
+      },
+      tell() {
+        // By trying them all, as nobody would on a phone. What is right is not to be known from in here.
+        const turn = (i: number, by: number, n: number) => { for (; n > 0; n--) tap(`[data-room="${i}"][data-turn="${by}"]`); };
+        for (let n = 0; n < 125; n++) {
+          [n % 5, Math.floor(n / 5) % 5, Math.floor(n / 25)].forEach((to, i) => (turn(i, -1, 4), turn(i, 1, to)));
+          tap('[data-act=report]');
+          if (!document.querySelector('.station.count')) return;
+        }
+      },
+      outside() {
+        g.sim.state.player.area = 'island';
+        s.mouth('tidewell');
+      },
       draw: (on) => void (renderer.render = on ? render : () => {}),
     };
     window.__stage = s;

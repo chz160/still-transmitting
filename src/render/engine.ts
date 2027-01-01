@@ -39,6 +39,9 @@ import { blankEnvironment, environmentAt, SteadySun, underGround } from './envir
 import { chamberModels, ChamberView } from './chamber.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
 import { fittingModels, FittingsView } from './fittings.ts';
+import { ROUND } from '../data/puzzles.ts';
+import { TICK_RATE } from '../data/tuning.ts';
+import { poweredAt } from '../sim/systems/puzzles.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -579,6 +582,18 @@ export class Engine {
         case 'crack':
           this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.3, up: 2.2, gravity: 9, life: 0.45, size: 0.08, colors: [0xd0b88c, 0x9c8056, 0x7a5c3c] });
           break;
+        // Salt and droppings that come off the glass.
+        case 'rubs':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.9, e.y + 0.25, { n: 6, speed: 0.9, up: 0.7, size: 0.07, life: 0.7, gravity: 5, colors: [0xd9d3c0, 0xb9b09a, 0xf0ece0] });
+          break;
+        // Dust of five years, shaken out of the box. The bang is heard, seen here, and felt only by whoever wants that.
+        case 'lever':
+          this.particles.burst(e.x, y(e.x, e.y) + 1, e.y, { n: e.holds ? 16 : 7, speed: 1.1, up: 0.9, size: 0.08, life: 0.9, gravity: 1.6, drag: 1.2, colors: [0x8d948e, 0x6d746f, 0xa9aea6] });
+          this.nudge(0, 0.5, e.holds ? 0.1 : 0.05);
+          break;
+        case 'gate':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
+          break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
           if (e.done) this.nudge(0, 0.5, 0.12);
@@ -795,6 +810,25 @@ export class Engine {
     this.particles.burst(x + aside(), y + (steams ? 1.3 : 0.6 + Math.random() * 0.7), z + aside(), steams ? WISP : DROP);
   }
 
+  /** How far the picture has drawn back to show how the lamps of a cave come on, from 0 to 1, and which way. */
+  private back = 0;
+  private wave = { x: 0, z: 0 };
+
+  /** They run away into the cave, out of the picture, and that is the one moment in which somebody sees how large it is. Not for whoever wants the picture to keep still, and not for long if they walk on. */
+  private drawBack(sim: Sim, dt: number, plays: boolean): void {
+    const { cave } = sim.area;
+    const { player: p } = sim.state;
+    const since = cave ? poweredAt(sim, cave.id) : undefined;
+    const t = since === undefined ? Infinity : (sim.state.tick - since) / TICK_RATE;
+    const on = cave && plays && this.settings.shake > 0 && t < ROUND.first + ROUND.every * cave.round.length + ROUND.back.stays && Math.hypot(p.vx, p.vy) < 0.5;
+    if (on && this.back === 0) {
+      const { round } = cave;
+      const middle = (of: 'x' | 'y') => round.reduce((sum, l) => sum + l[of], 0) / round.length;
+      this.wave = { x: (middle('x') - p.x) * ROUND.back.towards, z: (middle('y') - p.y) * ROUND.back.towards };
+    }
+    this.back = plays ? Math.max(0, Math.min(1, this.back + (on ? dt : -dt * 2) / ROUND.back.eases)) : 0;
+  }
+
   private nudge(dx: number, dy: number, by: number): void {
     this.bump.x += dx * by * this.settings.shake;
     this.bump.y += dy * by * this.settings.shake;
@@ -839,7 +873,13 @@ export class Engine {
     const look = this.middle.set(0, 0, 0);
     if (shot) this.act(shot, look);
     else this.stage.tidy(p.x, p.y);
-    this.zoom(shot ? numberAt(shot.shot.camera.near, shot.t) : 1);
+    this.drawBack(sim, dt, shot === null);
+    const back = this.back * this.back * (3 - 2 * this.back);
+    if (!shot) {
+      look.x += this.wave.x * back;
+      look.z += this.wave.z * back;
+    }
+    this.zoom(shot ? numberAt(shot.shot.camera.near, shot.t) : 1 - (1 - ROUND.back.near) * back);
     this.bump.x *= Math.exp(-dt * 13);
     this.bump.y *= Math.exp(-dt * 13);
     this.shake = Math.max(0, this.shake - dt);

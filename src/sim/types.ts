@@ -844,6 +844,8 @@ export type SimEvent =
   | { type: 'solved'; puzzle: CaveId; step: StepId }
   /** A hand has been laid on a station. */
   | { type: 'station'; station: StationId; x: number; y: number }
+  /** One stroke of a cloth over a station that takes longer. */
+  | { type: 'rubs'; station: StationId; x: number; y: number }
   /** The big lever: it stays up, or drops back. */
   | { type: 'lever'; station: StationId; x: number; y: number; holds: boolean }
   /** Something has power again, out there. `x`, `y` is the way to it from where the player is, or null if they are nowhere near. */

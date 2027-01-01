@@ -76,6 +76,8 @@ export const STATIONS: Record<StationId, StationDef> = {
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
 
 export const STATION = {
+  /** Seconds from one stroke of the cloth to the next. */
+  stroke: 0.6,
   /** Metres from its middle within which the button gets it. */
   reach: 1.7,
   /** With one of the Kept this near and after the player none is offered. */
@@ -96,6 +98,8 @@ export const ROUND = {
   /** Seconds after the lever until the first comes on, and from one to the next. */
   first: 0.7,
   every: 0.42,
+  /** While they come on the picture draws back: so much of its size is left, so much of the way to the middle of the lamps it goes, in so many seconds, and it stays there for so long after the last. Whoever walks on has it back at once. */
+  back: { near: 0.6, towards: 0.42, eases: 1.3, stays: 1.4 },
   /** From how near a lamp counts as looked at, for the picture in the journal. */
   noted: 8,
 };

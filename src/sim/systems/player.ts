@@ -357,6 +357,10 @@ function stepAct(sim: Sim, p: Player): Foe | null {
     return null;
   }
   act.t += DT;
+  if (act.kind === 'station' && act.dur > STATION.stroke && (act.t - DT) % STATION.stroke < DT) {
+    const at = sim.area.stations.find((s) => s.id === act.station)!;
+    sim.emit({ type: 'rubs', station: act.station, x: at.x, y: at.y });
+  }
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
   const at = act.kind === 'attack' ? COMBAT.hitAt : isStroke(act.kind) ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {

@@ -1,6 +1,6 @@
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
-import { GATES, HINT_AFTER, PART_IDS, POWER, PUZZLE_LINES, ROUND, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StepId } from '../../data/puzzles.ts';
+import { GATES, HINT_AFTER, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StepId } from '../../data/puzzles.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, PLACE, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
@@ -324,6 +324,17 @@ export function puzzleLine(sim: Sim): string | null {
   }
   return null;
 }
+
+/** What became of a part that somebody had on their ring when they died, for whoever comes next, until they have it in their own hands. */
+export function partBack(sim: Sim): string | null {
+  const last = sim.state.fallen.at(-1);
+  const back = last?.ring.filter((id) => sim.state.parts[id] === undefined) ?? [];
+  return back.length ? back.map((id) => PARTS[id].back).join(' ') : null;
+}
+
+/** The stations that somebody has laid a hand on, for the map: where each is, or the cave that it is in, and whether there is nothing more to do there. */
+export const stationsSeen = (sim: Sim): { id: StationId; cave: CaveId; finished: boolean }[] =>
+  (Object.entries(sim.state.puzzles) as [CaveId, PuzzleState][]).flatMap(([cave, { seen }]) => seen.map((id) => ({ id, cave, finished: isFinished(sim, id) })));
 
 /** Whether there is still something to do at a station that somebody has touched, for the map. */
 export const isFinished = (sim: Sim, id: StationId): boolean => {
