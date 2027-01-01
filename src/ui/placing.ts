@@ -1,7 +1,7 @@
 import { BUILD, PLACING, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
-import { hardPressed } from '../sim/systems/danger.ts';
+import { awayFor, hardPressed, isHit } from '../sim/systems/danger.ts';
 import { canLift, canMove, type MoveProblem, type StayProblem } from '../sim/systems/relocate.ts';
 import { canPlace, contents, footprint, gapTo, isRuin, pieceById } from '../sim/systems/structures.ts';
 import type { Command, SimEvent, Structure, Turn } from '../sim/types.ts';
@@ -40,8 +40,6 @@ const facingBack = (facing: number): Turn => ((Math.round((facing * 2) / Math.PI
 export class Placing {
   tool: Tool | null = null;
   rot: Turn = 0;
-  /** Makes room for a fight. The tool stays in hand, and nothing can be placed. */
-  waiting = false;
   /** Where the next piece would go. Null while waiting, or with another tool. */
   spot: Spot | null = null;
   /** What would be taken down or picked up. */
@@ -58,13 +56,19 @@ export class Placing {
   refused = false;
   /** The thumb came up before the piece was down. */
   hasty = false;
-  private calm = 0;
+  /** For how many seconds it has been making room, or null. */
+  private away: number | null = null;
   private settle = 0;
   private laid: { x: number; y: number } | null = null;
   /** The thumb is laying a row. */
   private laying = false;
   /** The piece that the thumb went down for. */
   private meant = 0;
+
+  /** Makes room for a fight. The tool stays in hand, and nothing can be placed. */
+  get waiting(): boolean {
+    return this.away !== null;
+  }
 
   /** The three buttons are there. */
   get on(): boolean {
@@ -87,8 +91,7 @@ export class Placing {
     this.lifted = this.moved = null;
     this.spot = this.piece = null;
     this.rot = facingBack(sim.state.player.facing);
-    this.waiting = hardPressed(sim);
-    this.calm = 0;
+    this.away = awayFor(sim, null);
     this.swap();
     this.aim(sim);
   }
@@ -96,7 +99,7 @@ export class Placing {
   stop(): void {
     if (this.tool === null) return;
     this.tool = this.spot = this.piece = this.lifted = null;
-    this.waiting = false;
+    this.away = null;
     this.swap();
   }
 
@@ -179,14 +182,11 @@ export class Placing {
 
   /** Makes room as soon as somebody comes for the player, and takes its place again once they have been left alone for a while. */
   private look(sim: Sim): void {
-    if (hardPressed(sim)) {
-      this.calm = 0;
-      this.wait();
-    } else if (this.waiting && (this.calm += DT) >= PLACING.calm) {
-      this.waiting = false;
-      this.swap();
-      this.aim(sim);
-    }
+    const was = this.waiting;
+    this.away = awayFor(sim, this.away);
+    if (this.waiting === was) return;
+    this.swap();
+    this.aim(sim);
   }
 
   onEvents(events: readonly SimEvent[]): void {
@@ -198,15 +198,8 @@ export class Placing {
       this.swap();
     }
     // Whoever is hit out of the dark needs the dodge button too.
-    if (this.tool !== null && events.some((e) => e.type === 'playerHurt' || e.type === 'cough')) {
-      this.calm = 0;
-      this.wait();
-    }
-  }
-
-  private wait(): void {
-    if (this.waiting) return;
-    this.waiting = true;
+    if (this.tool === null || this.waiting || !isHit(events)) return;
+    this.away = 0;
     this.spot = this.piece = null;
     this.swap();
   }

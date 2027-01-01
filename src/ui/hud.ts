@@ -11,6 +11,7 @@ import { PACK, PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { WARDEN } from '../data/warden.ts';
 import { isStopped, opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
+import { shutIn } from '../sim/systems/danger.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { isOpenWarden } from '../sim/systems/warden.ts';
 import { comfort, NEED_IDS, needLevel, staminaCap, type Comfort } from '../sim/systems/needs.ts';
@@ -386,8 +387,8 @@ export class Hud {
       this.marks.stale = true;
       if (on) this.placer.innerHTML = `${icon(clear ? 'clear' : choose ? 'move' : 'place')}<u>${icon('close')}</u>`;
     }
-    // The outline goes away without having been cancelled, which has to be said.
-    if (placing.waiting && !this.waited) this.toast('Placing waits: danger');
+    // The outline goes away without having been cancelled, which has to be said. Whoever is shut in has been told something else (`SHUT_IN`), and there it is only for the moment of a blow.
+    if (placing.waiting && !this.waited && !shutIn(sim)) this.toast('Placing waits: danger');
     this.waited = placing.waiting;
     if (!on) return;
     this.placer.classList.toggle('off', clear ? !piece : choose ? !piece || placing.fixed !== null : spot === null || spot.problem !== null);

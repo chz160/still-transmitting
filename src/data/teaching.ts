@@ -104,6 +104,8 @@ export const LINES = { apart: 12, stays: 5000 } as const;
 export const IN_FOG = 'Fog hides where sounds come from. It hides you too';
 /** Said to whoever has built this many pieces and never taken one down or moved one. */
 export const TAKE_DOWN = { pieces: 3, text: 'Pieces can come down again: bag, Build' };
+/** Said each time that what is built has closed around the player, also while the Kept stand outside: then the button for it stays (`awayFor` in `sim/systems/danger.ts`). */
+export const SHUT_IN = 'Shut in? Take down a piece: bag, Build';
 /** After the scene before the first raid, which shows what is coming and not what to do. */
 export const AFTER_SCENE = 'Get behind your walls, weapon in hand';
 export const SKIPPED = 'First steps skipped';

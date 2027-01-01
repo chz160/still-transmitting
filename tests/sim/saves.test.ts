@@ -9,6 +9,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { solidGround } from '../../src/sim/world/area.ts';
 import { isFinal } from '../../src/sim/systems/capture.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { endingOf } from '../../src/sim/systems/survivors.ts';
@@ -438,6 +439,28 @@ describe('a map that has changed since', () => {
         far = Math.max(far, Math.hypot(next.state.player.x - from.x, next.state.player.y - from.y));
       }
       expect(far).toBeGreaterThan(1);
+    }
+  });
+
+  it('leaves nobody in a hollow or on a rock with no way out, as if the land had moved under them', () => {
+    const { state } = richGame('work', 'island');
+    const sim = new Sim(state);
+    const a = sim.area;
+    // From the shore with everything felled and cleared. What is left is ground that nobody gets on to, and so not off it either.
+    const walks = new Uint8Array(a.w * a.h);
+    const todo = [Math.floor(a.spawn.y) * a.w + Math.floor(a.spawn.x)];
+    for (let t = todo.pop(); t !== undefined; t = todo.pop()) {
+      if (walks[t]) continue;
+      walks[t] = 1;
+      for (const o of [t - 1, t + 1, t - a.w, t + a.w]) if (!walks[o] && Math.abs(a.height[o]! - a.height[t]!) <= 1 && !solidGround(a, o % a.w, Math.floor(o / a.w))) todo.push(o);
+    }
+    const pockets = [...walks.keys()].filter((t) => !walks[t] && !solidGround(a, t % a.w, Math.floor(t / a.w)) && !sim.nodeOn(a, t));
+    expect(pockets.length).toBeGreaterThan(50);
+    for (const t of pockets.filter((_, i) => i % 12 === 0)) {
+      Object.assign(state.player, { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5, act: null });
+      const { player } = opened({ ...other(seal(state, 5, 'a', BUILD)) });
+      expect(walks[Math.floor(player.y) * a.w + Math.floor(player.x)], `from ${t % a.w}, ${Math.floor(t / a.w)}`).toBe(1);
+      expect(Math.hypot(player.x - state.player.x, player.y - state.player.y)).toBeLessThan(12);
     }
   });
 

@@ -456,6 +456,7 @@ and can be repaired for materials in proportion, also from inside while somebody
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
+Whoever is shut in by what is built keeps these buttons while Kept stand about outside, and loses them only for a blow, so that there is always a way out.
 
 **Moving:** what one person could carry can be put somewhere else for free: storage box, workbench, drying rack, water collector, standing torch and snare. It is chosen
 beside "Take down": one tap at the piece, one at its new place. Damage, uses, contents and what is still to come stay as they are. The piece stands where it stood until it is put down.

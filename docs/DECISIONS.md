@@ -1118,3 +1118,16 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
 - **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.
 - **Sounds that are heard a few times in a game are made when they are wanted** (`LIVE` in `data/sounds.ts`) and take no memory.
+
+## Shut in (#221)
+- **Whoever has no way out on foot can always take a piece down.** Anything built can be taken down with bare hands, also what is damaged, what somebody has left behind and the wall under one's own feet. But that alone was not enough:
+  Take down makes room while one of the Kept is near, and one that cannot get at somebody behind walls may go round outside for as long as it likes, as those of a ruin do. Then the button never came, until they died of thirst.
+- **So around somebody who is shut in only a blow counts** (`awayFor` in `systems/danger.ts`): the tools make room while an arm is up or a charge comes, and when something has hit. For everybody else nothing has changed, and the Dodge button is back at once.
+- **There the 2.5 s run from the first blow on, and the next ones do not begin them anew.** Behind low pieces several Watchers can strike one after the other. Tried with somebody who stands at the edge of a ring of boxes and holds the button
+  whenever it is there, 10 games each: with the time begun anew at every blow 4 of 10 died before they got out with three Watchers around them and 7 of 10 with four. As it is now it was none and one.
+- **Shut in means that only what is built keeps the player from most of the island** (`Paths.shutIn`). Their own gate is a way out. A trunk in a gap counts as closed, as it does for the Kept, also where somebody might just squeeze past. It is worked out
+  anew only when a piece or a tree comes or goes (about 1 ms for the whole island on a desktop computer), and is otherwise a look at one tile.
+- **The screen says so once each time it happens:** "Shut in? Take down a piece: bag, Build", with or without somebody near. "Placing waits: danger" does not come there.
+- **The bot goes by the same answer**, so it takes nothing down when a person could not.
+- **An old save on a map that has changed** could put somebody into a hollow between cliffs. Now they are put where the rest of the island can be walked to.
+- **The bot takes down only what it has marked out itself.** Shut in by anything else it still stands there and counts as stuck, so that a mistake in the game shows.
