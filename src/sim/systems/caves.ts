@@ -9,6 +9,7 @@ import { getArea } from '../world/world.ts';
 import { sendOff, spawnKept } from './keptArrive.ts';
 import { enter } from './keptBrain.ts';
 import { litRooms } from './puzzles.ts';
+import { leaveTable } from './supper.ts';
 
 /**
  * What has become of the caves. All of it belongs to the world and not to the survivor: which rooms somebody has been in, and what has been laid out. A cave that nobody
@@ -50,10 +51,11 @@ export function postGuards(sim: Sim, id: AreaId): void {
   for (const k of sim.state.kept) {
     if (!k.post || k.area !== id) continue;
     k.group = 0;
-    if (k.mode === 'down') continue;
+    if (k.mode === 'down' || k.type === 'steward') continue;
     enter(k, KEPT[k.type].blind ? 'listen' : 'guard');
     Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, bold: 0, chased: 0, grudge: 0, callIn: CALLER.first, heard: null, quiet: 99 });
   }
+  leaveTable(sim, id);
   sendOff(sim, id, (k) => !k.post);
 }
 

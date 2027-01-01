@@ -5,8 +5,9 @@ import { BREAKER, CALLER, COMBAT, DT, GUARD, HOLLOW, KEPT_AI as AI, PACK, PLAYER
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept, KeptMode, WardenMode } from '../types.ts';
+import type { GuestMode, Kept, KeptMode, WardenMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
+import { isPeaceful } from './foes.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { isHaven } from './after.ts';
 import { stepIslandVisits } from './islandVisits.ts';
@@ -20,6 +21,7 @@ import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
+import { stepGuest, strikeGuest } from './supper.ts';
 import { dropLoot } from './theft.ts';
 import { darkness } from './time.ts';
 import { hurtWarden, inChamber, stepWarden } from './warden.ts';
@@ -28,9 +30,9 @@ export { spawnKept };
 
 /**
  * One entry per mode. A new type of Kept adds modes here, or changes how it moves between them through its numbers in `data/enemies.ts`.
- * The Warden has a table of his own.
+ * The Warden has a table of his own, and whoever is called to one (`stepGuest`) needs none of this.
  */
-const MODES: Record<Exclude<KeptMode, WardenMode>, Mode> = {
+const MODES: Record<Exclude<KeptMode, WardenMode | GuestMode>, Mode> = {
   ...ROLE_MODES,
   ...ERRAND_MODES,
   ...LURED_MODES,
@@ -312,6 +314,10 @@ export function stepKept(sim: Sim): void {
     k.t += DT;
     k.plan -= DT;
     k.grudge = Math.max(0, k.grudge - DT);
+    if (isPeaceful(k)) {
+      stepGuest(sim, k);
+      continue;
+    }
     if (panics(sim, k)) continue;
     const s = sense(sim, k);
     if (k.type === 'warden') stepWarden(sim, k, s);
@@ -379,6 +385,7 @@ function leave(sim: Sim, k: Kept): void {
 /** A trap does the same whatever the Kept is busy with, and is nobody that it could turn on. */
 export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: number, by: 'player' | 'trap' = 'player'): void {
   if (k.type === 'warden') return hurtWarden(sim, k, damage, dx, dy);
+  if (strikeGuest(sim, k)) return;
   if (k.mode === 'down') {
     // One that still lies there can be finished off.
     if (k.dead) return;

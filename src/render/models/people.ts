@@ -294,6 +294,8 @@ export const KEPT_OUTFIT: Record<KeptType, Outfit> = {
   caller: { skin: 0xbcbfae, hair: 0x8b8f84, hairStyle: 'short', coat: 0x7f5747, coatTrim: 0x4d3a32, over: 'none', overColor: 0x59614c, legs: 0x45423b, boots: 0x33302a, growth: 0.6, gear: 'radio' },
   breaker: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x5a5560, coatTrim: 0xa08a5c, over: 'harness', overColor: 0xb08a35, legs: 0x3e3b40, boots: 0x2a2829, beard: true, growth: 0.7, scale: 1.22, bulk: 2, gear: 'maul' },
   hollow: { skin: 0xc9cdbd, hair: 0xb8beb0, hairStyle: 'bald', coat: 0x5d7072, coatTrim: 0x46585b, over: 'none', overColor: 0, legs: 0x4c5c5f, boots: 0x55574f, growth: 0.3, gear: 'overgrown' },
+  // No hood and no weapon, and an apron that is still clean: he is to be told from all others at the first look.
+  steward: { skin: 0xb9bcab, hair: 0xc9cbbf, hairStyle: 'short', coat: 0x6c4a3a, coatTrim: 0x4d3529, over: 'none', overColor: 0xe4dcc4, legs: 0x3c3a36, boots: 0x2c2a27, beard: true, growth: 0.45, scale: 1.06, gear: 'apron' },
   warden: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x3f4a4d, coatTrim: 0x2c3436, over: 'harness', overColor: 0xb08a35, legs: 0x32383a, boots: 0x24282a, beard: true, growth: 1.1, scale: 1.75, bulk: 2, gear: 'rooted' },
 };
 

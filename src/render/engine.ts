@@ -19,6 +19,7 @@ import { isOpen, shownRooms } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
+import { isPeaceful } from '../sim/systems/foes.ts';
 import { darkAt, darkness, dayTime } from '../sim/systems/time.ts';
 import { comfort, type Comfort } from '../sim/systems/needs.ts';
 import { skyOver } from '../sim/systems/weather.ts';
@@ -39,9 +40,10 @@ import { blankEnvironment, environmentAt, SteadySun, underGround } from './envir
 import { chamberModels, ChamberView } from './chamber.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
 import { fittingModels, FittingsView } from './fittings.ts';
-import { ROUND } from '../data/puzzles.ts';
+import { ROUND, SUPPER } from '../data/puzzles.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { poweredAt } from '../sim/systems/puzzles.ts';
+import { isSeated, supperOn } from '../sim/systems/supper.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -61,6 +63,7 @@ import { AutoQuality, LEVELS } from './quality.ts';
 import { endOf, type Ending } from './scenes/ending.ts';
 import { seaward, Stage, type Anchor } from './scenes/stage.ts';
 import { numberAt } from './scenes/track.ts';
+import { StrokesView } from './supper.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y, type Box } from './terrain.ts';
@@ -227,6 +230,7 @@ export class Engine {
   private marker = new TargetMarker();
   private ghost = new GhostView();
   private earshot = new EarshotView();
+  readonly strokes = new StrokesView();
   /** How far the player is heard, in metres, and how much of the ring that shows it is there. */
   loud = { radius: 0, share: 0 };
   /** What is about to be placed, or the piece with this id that is about to be taken down. */
@@ -269,7 +273,7 @@ export class Engine {
     this.player = new PlayerView(this.plain, PLAYER_OUTFIT, body);
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh, this.strokes.group,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -454,6 +458,7 @@ export class Engine {
       list.clear();
     }
     this.decoys.reset();
+    this.strokes.reset();
     this.chamber.reset();
     this.terrain.clear();
     this.structures.reset();
@@ -571,6 +576,7 @@ export class Engine {
       if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
       this.chamber.onEvent(e, this.sim!);
       this.stations.onEvent(e);
+      this.strokes.onEvent(e);
       switch (e.type) {
         case 'rummage':
           this.props.shake(e.node, e.dx, e.dy);
@@ -607,10 +613,16 @@ export class Engine {
         // Dust of five years, shaken out of the box. The bang is heard, seen here, and felt only by whoever wants that.
         case 'lever':
           this.particles.burst(e.x, y(e.x, e.y) + 1, e.y, { n: e.holds ? 16 : 7, speed: 1.1, up: 0.9, size: 0.08, life: 0.9, gravity: 1.6, drag: 1.2, colors: [0x8d948e, 0x6d746f, 0xa9aea6] });
-          this.nudge(0, 0.5, e.holds ? 0.1 : 0.05);
+          // Something in it has burnt: that hangs over the box for a while, and it can be smelt, as they say.
+          if (e.burns) {
+            this.particles.burst(e.x, y(e.x, e.y) + 0.95, e.y + 0.2, { n: 26, speed: 0.7, up: 1.5, gravity: -0.35, life: 2.6, size: 0.17, drag: 0.5, colors: SOOT });
+            this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y + 0.25, { n: 10, speed: 2.1, up: 2, gravity: 7, life: 0.5, size: 0.06, colors: EMBERS });
+          }
+          this.nudge(0, 0.5, e.burns ? 0.2 : e.holds ? 0.1 : 0.05);
           break;
+        // That of the Rootcellar is somebody who walks away.
         case 'gate':
-          this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
+          if (e.puzzle !== 'rootcellar') this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -658,6 +670,13 @@ export class Engine {
           this.nudge(e.dx, e.dy, (e.bark ? 0.08 : 0.16) * (e.trap ? this.felt(e.x, e.y) : 1));
           break;
         }
+        // Cloth and dust, and nothing that bleeds. He does not so much as turn his head.
+        case 'through':
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: 9, speed: 1, up: 0.8, gravity: 1.5, life: 0.8, size: 0.09, drag: 1, colors: [0xe4dcc4, 0xb9ad92, 0x8a7a5a] });
+          break;
+        case 'handed':
+          this.nudge(e.dx, e.dy, 0.1);
+          break;
         case 'animalHit': {
           const figure = this.animals.get(e.id);
           if (figure) figure.pose.hurt = 0;
@@ -832,16 +851,22 @@ export class Engine {
   private back = 0;
   private wave = { x: 0, z: 0 };
 
-  /** They run away into the cave, out of the picture, and that is the one moment in which somebody sees how large it is. Not for whoever wants the picture to keep still, and not for long if they walk on. */
+  /**
+   * The lamps run away into the cave, out of the picture, and that is the one moment in which somebody sees how large it is. And when a bell has called them all, one wants to see who comes. Not for whoever wants
+   * the picture to keep still, and not for long if they walk on.
+   */
   private drawBack(sim: Sim, dt: number, plays: boolean): void {
     const { cave } = sim.area;
-    const { player: p } = sim.state;
+    const { player: p, supper, tick } = sim.state;
     const since = cave ? poweredAt(sim, cave.id) : undefined;
-    const t = since === undefined ? Infinity : (sim.state.tick - since) / TICK_RATE;
-    const on = cave && plays && this.settings.shake > 0 && t < ROUND.first + ROUND.every * cave.round.length + ROUND.back.stays && Math.hypot(p.vx, p.vy) < 0.5;
+    const t = since === undefined ? Infinity : (tick - since) / TICK_RATE;
+    const lamps = cave && t < ROUND.first + ROUND.every * cave.round.length + ROUND.back.stays;
+    const guests = cave && cave.table.length > 0 && supperOn(sim) && !isSeated(sim) && tick - supper!.from < SUPPER.shows * TICK_RATE;
+    const on = plays && this.settings.shake > 0 && (lamps || guests) && Math.hypot(p.vx, p.vy) < 0.5;
     if (on && this.back === 0) {
-      const { round } = cave;
-      const middle = (of: 'x' | 'y') => round.reduce((sum, l) => sum + l[of], 0) / round.length;
+      const { round, table } = cave!;
+      const list = guests ? table : round;
+      const middle = (of: 'x' | 'y') => list.reduce((sum, l) => sum + l[of], 0) / list.length;
       this.wave = { x: (middle('x') - p.x) * ROUND.back.towards, z: (middle('y') - p.y) * ROUND.back.towards };
     }
     this.back = plays ? Math.max(0, Math.min(1, this.back + (on ? dt : -dt * 2) / ROUND.back.eases)) : 0;
@@ -886,6 +911,7 @@ export class Engine {
     this.syncAnimals(sim, alpha, dt, alone);
     this.syncLoose(sim, alpha, alone);
     this.decoys.update(sim, alpha, this.settings.shake === 0);
+    this.strokes.update(sim, dt);
 
     const at = this.player.group.position;
     // Look slightly ahead of the player, so there is more warning in the direction of travel.
@@ -1389,6 +1415,8 @@ export class Engine {
 
   private placeMarker(t: Target | null, dt: number): void {
     if (this.sim!.state.player.defeated) t = null;
+    // Somebody who does nobody any harm is not marked like a foe. Who wants to strike at them has to want it.
+    if (t?.verb === 'attack' && 'mode' in t.foe && isPeaceful(t.foe)) t = null;
     let around: Outlined | null = null;
     let { x, y } = t ?? { x: 0, y: 0 };
     if (t?.verb === 'attack') {
@@ -1436,6 +1464,7 @@ const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
 const ROOTS = [0x6b4a40, 0x4a3436, 0xffb648, 0x8a6f58];
 const SPARKS = [0xeaf8ff, 0xa8e4ff, 0xffe9b0];
 const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
+const SOOT = [0x3a3532, 0x4c4642, 0x25221f, 0x5d5650];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ name: 'arrow', color: 0xd9c9a0 });

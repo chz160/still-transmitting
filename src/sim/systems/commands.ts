@@ -10,7 +10,9 @@ import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 import { isAway } from './after.ts';
 import { choose, seek, stepAway } from './ending.ts';
+import { noteNoises } from './noise.ts';
 import { report } from './puzzles.ts';
+import { ring } from './supper.ts';
 import { relocate } from './relocate.ts';
 import { signalIn } from './signal.ts';
 import { nextSurvivor } from './survivors.ts';
@@ -34,6 +36,7 @@ export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
 export function applyNow(sim: Sim, commands: Command[]): SimEvent[] {
   sim.events = [];
   runCommands(sim, { commands });
+  noteNoises(sim);
   return sim.events;
 }
 
@@ -48,6 +51,9 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'report':
       if (Array.isArray(c.count)) report(sim, c.count);
+      break;
+    case 'ring':
+      if (Array.isArray(c.rhythm)) ring(sim, c.rhythm);
       break;
     case 'setQuick':
       if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;

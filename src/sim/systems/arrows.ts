@@ -31,6 +31,12 @@ export function stepArrows(sim: Sim): void {
       arrow.y = ny;
       for (const k of sim.state.kept) {
         if (k.area !== a.id || k.mode === 'down' || Math.hypot(k.x - nx, k.y - ny) > KEPT[k.type].radius + 0.25) continue;
+        // It goes through him, and on into the dark behind.
+        if (k.type === 'steward') {
+          if (!arrow.through) hurtKept(sim, k, 0, 0, 0);
+          arrow.through = true;
+          continue;
+        }
         hurtKept(sim, k, arrow.damage, arrow.vx / v, arrow.vy / v);
         land(sim, nx, ny);
         return false;

@@ -182,7 +182,7 @@ test('the way back of the phone leaves the screen, and a reload in the middle lo
   await begin(page);
   await page.evaluate(() => {
     const t = window.__game.sim.state.tick;
-    window.__game.sim.state.puzzles.tidewell = { steps: { tideWipe1: t, tideWipe2: t, tideWipe3: t, tideSun: t, tideLever: t }, seen: ['tideBox', 'tideScreen', 'tidePanel2'], idle: 0, day: 0, lamps: 0, open: false, by: null };
+    window.__game.sim.state.puzzles.tidewell = { steps: { tideWipe1: t, tideWipe2: t, tideWipe3: t, tideSun: t, tideLever: t }, seen: ['tideBox', 'tideScreen', 'tidePanel2'], idle: 0, day: 0, noted: 0, open: false, by: null };
   });
   await goIn(page);
   await beside(page, 'tideScreen', 'Look');

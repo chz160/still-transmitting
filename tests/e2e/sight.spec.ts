@@ -303,7 +303,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   wardenCrash: { type: 'wardenCrash', id: 900, relay: 0 },
   relay: { type: 'relay', index: 0, on: true },
   solved: { type: 'solved', puzzle: 'tidewell', step: 'tideLever' },
-  station: { type: 'station', station: 'tideBox' },
+  station: { type: 'station', station: 'tideBox', job: 'Throw' },
   rubs: { type: 'rubs', station: 'tidePanel1' },
   lever: { type: 'lever', station: 'tideBox', holds: true },
   hum: { type: 'hum', at: { x: 1, y: 1 } },
@@ -312,6 +312,12 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   gate: { type: 'gate', puzzle: 'tidewell' },
   wrong: { type: 'wrong' },
   slides: { type: 'slides' },
+  tap: { type: 'tap', id: 900, long: true },
+  handed: { type: 'handed', id: 900, dx: 0, dy: 1 },
+  through: { type: 'through', id: 900 },
+  bell: { type: 'bell', rhythm: [true, false, false, true], right: true },
+  seat: { type: 'seat', id: 900, up: false },
+  salt: { type: 'salt', to: { x: 1, y: 1 } },
   part: { type: 'part', part: 'coat', to: 'held' },
   chosen: { type: 'chosen', choice: 'silence' },
   returned: { type: 'returned' },
@@ -378,9 +384,11 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  */
 const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'thin'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong', 'bell'];
 /** These only ever happen where the player has a hand on something, or right after it in the same room, and are told by what is seen of it (`told` in SOUND_CUES). A mark would say that somebody is there. */
 const AT_HAND: SimEvent['type'][] = ['rubs', 'lever', 'gate', 'slides'];
+/** What those do who mean nobody any harm. It is only heard while they are in the picture (puzzles.spec.ts), and never marked, or they would be taken for a danger. */
+const HARMLESS: SimEvent['type'][] = ['tap', 'seat'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);
@@ -410,6 +418,10 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
     if (e.type === 'lampOn') {
       expect(e.right.played.length, 'a lamp in the picture is heard').toBe(1);
       expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => o.marks)).toEqual([]);
+      continue;
+    }
+    if (HARMLESS.includes(e.type)) {
+      expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => [...o.marks, ...o.played]), e.type).toEqual([]);
       continue;
     }
     for (const [name, way] of [['right', [1, 0]], ['above', [0, 1]], ['breaker', [1, 0]], ['hollow', [1, 0]]] as const) {
@@ -448,7 +460,7 @@ for (const [width, height] of [[915, 412], [568, 260]] as const) {
           const { cave, w } = sim.area;
           const known = sim.state.caves.tidewell!.rooms;
           const past = sim.state.tick - 900;
-          sim.state.puzzles.tidewell = { steps: { tideWipe1: past, tideWipe2: past, tideWipe3: past, tideSun: past }, seen: [], idle: 0, day: 0, lamps: 0, open: false, by: null };
+          sim.state.puzzles.tidewell = { steps: { tideWipe1: past, tideWipe2: past, tideWipe3: past, tideSun: past }, seen: [], idle: 0, day: 0, noted: 0, open: false, by: null };
           const heard: { x: number; y: number; at: number; black: number; bright: number }[] = [];
           const silent: { x: number; y: number; inside: boolean }[] = [];
           const canvas = document.createElement('canvas');

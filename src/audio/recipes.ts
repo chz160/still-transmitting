@@ -279,6 +279,31 @@ export const SOUNDS: Record<SoundName, Recipe> = {
   denied: (v) => {
     for (const at of [0, 0.19]) v.tone('square', 587, 580, 0.04, 0.08, at, 0.005, 0.09);
   },
+  /** A spoon on the bottom of a pan. The long one rings, and the short one is stopped by the hand at once: nobody has to know a pitch to tell them apart. */
+  tapLong: (v) => {
+    v.noise('bandpass', 2600, 2200, 4, 0.02, 0.7);
+    for (const [pitch, gain] of [[932, 0.16], [1540, 0.1], [2380, 0.05]] as const) v.tone('triangle', pitch, pitch * 0.997, 0.5, gain, 0, 0.002, 0.04);
+  },
+  tapShort: (v) => {
+    v.noise('bandpass', 2600, 1900, 3, 0.03, 1);
+    v.tone('triangle', 932, 900, 0.045, 0.2, 0, 0.002);
+  },
+  /** An electric bell in an iron bowl, which beats for as long as the button is down. Steady, where everything that warns changes. */
+  bellLong: (v) => bell(v, 9),
+  bellShort: (v) => bell(v, 2),
+  /** A breaker that has had its day: a crack, a spit of sparks, and something that fries. */
+  burns: (v) => {
+    v.noise('bandpass', 1500, 700, 1.2, 0.13, 0.75, 0, 0.002, 0.03);
+    v.tone('triangle', 640, 260, 0.14, 0.3, 0, 0.002);
+    for (const at of [0.09, 0.15, 0.24, 0.3, 0.41]) v.noise('bandpass', 3000 - at * 2000, 2200, 5, 0.025, 0.6 - at, at, 0.002);
+    v.noise('bandpass', 2300, 1500, 1.5, 0.55, 0.3, 0.12, 0.1);
+  },
+  /** One turn of a dry axle, and the teeth of its stop. */
+  winds: (v) => {
+    v.tone('sawtooth', 610, 760, 0.12, 0.035, 0, 0.06, 0.08);
+    v.tone('sawtooth', 790, 640, 0.14, 0.03, 0.24, 0.05, 0.06);
+    for (const at of [0.06, 0.26, 0.46]) v.noise('bandpass', 1900, 1500, 5, 0.025, 0.8, at, 0.002);
+  },
   /**
    * The beacon once it has the modulator. The pitch of `signal`, but it wavers now as if something were carried on it: seven notes as uneven as words, over a steady one. It is no voice, and nobody
    * could take it for one. The words are read.
@@ -456,6 +481,15 @@ export const SOUNDS: Record<SoundName, Recipe> = {
 };
 
 /** One bubble that bursts, or a drop. */
+/** So many strokes of the hammer, and then the bowl dies away. */
+function bell(v: Parameters<Recipe>[0], strokes: number): void {
+  for (let i = 0; i < strokes; i++) {
+    const last = i === strokes - 1;
+    v.noise('bandpass', 3100, 2700, 6, 0.012, 0.5, i * 0.055, 0.001);
+    v.tone('triangle', 1245, 1245, last ? 0.3 : 0.06, 0.13, i * 0.055, 0.002);
+    v.tone('sine', 2960, 2960, last ? 0.2 : 0.05, 0.05, i * 0.055, 0.002);
+  }
+}
 const drop = (v: Parameters<Recipe>[0], pitch: number, gain: number, at: number) => v.tone('sine', pitch, pitch * 1.9, 0.045, gain, at, 0.006);
 
 export const PART_SOUNDS: Record<Part, Recipe> = {

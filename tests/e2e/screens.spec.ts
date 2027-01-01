@@ -79,6 +79,20 @@ for (const [width, height, inset, font] of [[740, 360, NOTCH, ''], [740, 360, NO
   });
 }
 
+/** From 660 px on most pages have room for the wide layout, and that of the three numbers only from 680: in between its dials lay on top of each other. */
+test('the pages of the stations fit where the narrow layout ends, for either hand and in a wide font', async ({ page }) => {
+  for (const width of [660, 661, 668, 675, 680, 681, 700]) {
+    await stage(page, width, 340, NOTCH, WIDE);
+    for (const screen of PUZZLE_SCREENS.filter((s) => s.sees?.startsWith('.station'))) {
+      await show(page, screen);
+      for (const left of [false, true]) {
+        await settle(page, { left });
+        expect.soft(await audit(page, { inset: NOTCH, needs: [screen.sees!] }), `${screen.name} at ${width}, ${left ? 'left' : 'right'}-handed`).toEqual([]);
+      }
+    }
+  }
+});
+
 test('the pages of the settings fit the lowest phone, for either hand and in a wide font', async ({ page }) => {
   for (const [inset, font] of [[NOTCH, ''], [NO_INSET, WIDE], [NOTCH, WIDE]] as const) {
     await stage(page, 568, 260, inset, font);

@@ -24,11 +24,12 @@ import { cookFirst } from './crafting.ts';
 import { throwDecoy } from './decoy.ts';
 import { softened } from './gear.ts';
 import { collect, spill } from './drops.ts';
-import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
+import { dodgeWay, isAnimal, isPeaceful, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
-import { openStations, useStation } from './puzzles.ts';
+import { openStations, stationJob, useStation } from './puzzles.ts';
+import { isSeated } from './supper.ts';
 import { openJournal } from './ruins.ts';
 import { startRelay, talkToVale } from './warden.ts';
 import { airAhead, choke, coughs, letGo, meetSpores, stepCough } from './spores.ts';
@@ -66,7 +67,7 @@ export function stepPlayer(sim: Sim, input: Input): void {
     // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
     if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
     // The rest after the lever ends as soon as they walk on, or press for a blow at somebody who has come.
-    if (p.act?.kind === 'station' && p.act.done && (Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone || (input.action && pickTarget(sim)?.verb === 'attack'))) p.act = null;
+    if (p.act?.kind === 'station' && p.act.done && (Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone || (input.action && isUrgent(pickTarget(sim))))) p.act = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);
@@ -81,6 +82,9 @@ export function stepPlayer(sim: Sim, input: Input): void {
   // A blow that has yet to land stays with the foe that it was begun for. An arrow goes wherever the bow points in the end.
   if (p.act?.kind !== 'attack' || p.act.done || weaponStats(p.act.weapon).ranged) p.aim = aimAt(pickTarget(sim));
 }
+
+/** A blow at somebody who is after them. */
+const isUrgent = (t: Target | null): boolean => t?.verb === 'attack' && !isPeaceful(t.foe);
 
 /** What nothing but a dodge may take: the last breath, while a blow is on its way that only a dodge avoids. */
 const held = (sim: Sim, p: Player): number => (sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area) ? STAMINA.breath : 0);
@@ -318,7 +322,8 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
       break;
     case 'station': {
-      const { seconds, press } = STATIONS[t.station];
+      const { press } = STATIONS[t.station];
+      const { seconds } = stationJob(sim, t.station)!;
       // The lever is thrown once for each press. Only a cloth goes on from one thing to the next.
       if (press) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
       if (seconds) p.act = { kind: 'station', t: 0, dur: seconds, done: false, station: t.station };
@@ -375,6 +380,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
     else if (act.kind === 'station') useStation(sim, act.station);
     else hitNode(sim, act.node, act.kind);
   }
+  if (isSeated(sim)) return null;
   // A thumb that goes on tapping after the lever has been thrown would be on the way out of the cave by then.
   if (act.t >= act.dur + (act.kind === 'station' && STATIONS[act.station].press ? STATION.settles : 0)) p.act = null;
   return act.done ? null : foe;

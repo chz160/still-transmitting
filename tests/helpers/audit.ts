@@ -76,7 +76,7 @@ export const install = (page: Page): Promise<void> =>
       const was = lists.map((l) => l.scrollTop);
 
       const TARGETS = 'button, .tile, .pull, input';
-      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .sky, .need, .prompt, .toast, .tag, .banner, .ring, .unsaved, .wire, .stick`));
+      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .sky, .need, .prompt, .toast, .tag, .banner, .ring, .unsaved, .wire, .stick, .strokes, .inside svg, .dial > svg`));
       for (const e of parts) {
         const list = e.closest<HTMLElement>('.scroll');
         const target = e.matches(TARGETS);
@@ -143,6 +143,7 @@ export const install = (page: Page): Promise<void> =>
       if (acts) for (const e of root.querySelectorAll('.about > :not(.acts), .recipe > *')) if (!(scrolls && e.parentElement!.closest('.scroll')) && e.getBoundingClientRect().bottom > acts.top + 0.6) out.push(`"${e.textContent!.trim()}" runs into the buttons`);
 
       for (const n of root.querySelectorAll('.map .name')) {
+        for (const o of root.querySelectorAll('.map .worked')) if (over(n.getBoundingClientRect(), o.getBoundingClientRect(), 1)) out.push(`the name ${n.textContent} is on what has been worked at`);
         for (const o of root.querySelectorAll('.map :is(.pin, .north, .me)')) {
           const r = o.getBoundingClientRect();
           // Of a mark only the middle is to be seen. The rest is for the thumb.

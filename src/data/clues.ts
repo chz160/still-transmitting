@@ -83,7 +83,7 @@ export const CLUES: Record<ClueId, ClueDef> = {
     ],
   },
   sixCoats: {
-    cave: 'rootcellar', name: 'Six coats', about: 'Six coats on hooks. The name tags are cut out.', look: 'coats', by: 'agnes', date: '10 February, fourth year', year: 4,
+    cave: 'rootcellar', name: 'Coats on hooks', about: 'Coats on hooks. The name tags are cut out.', look: 'coats', by: 'agnes', date: '10 February, fourth year', year: 4,
     note: [
       'They do not feel the cold, but they come for their coats. I had to cut the names out. Stefan stood in front of his for two days, with a thumb on it.',
       'He is not ill and he is not dead. In my book I write: kept.',

@@ -1,7 +1,7 @@
 import { ROUND, SAID } from '../data/puzzles.ts';
 import { ago, PEOPLE } from '../data/story.ts';
 import { TERMINALS, type TerminalId } from '../data/terminals.ts';
-import { lampDrawing, ROOM_DRAWINGS } from './drawings.ts';
+import { lampDrawing, LID_DRAWING, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './make.ts';
 import { onTap } from './tap.ts';
 
@@ -64,4 +64,43 @@ export function sayWrong(page: HTMLElement): void {
   const asks = page.querySelector<HTMLElement>('.asks')!;
   asks.classList.add('wrong');
   asks.innerHTML = `${lampDrawing(false)}<span>${SAID.wrong}</span>`;
+}
+
+/** What is drawn inside the lid of the box: the one thing on the island that looks like that, and what is up there. */
+export const lidPage = (): string => frame('lid', `<p class="asks">${SAID.burnt}</p><div class="inside" role="img" aria-label="A drawing of something with four legs and a ladder, and beside it three small breakers">${LID_DRAWING}</div><p>${SAID.lid}</p>`, BACK);
+
+/**
+ * The page of the supper bell. Each ring is done at once and takes the next place, and the last one tells. `rung` is called with each of them, `told` with all. What tells the two buttons apart is their shape, as it was
+ * with what they were learnt from.
+ */
+export function bellPage(does: { back: () => void; rung: (long: boolean) => void; told: (rhythm: boolean[]) => void }): HTMLElement {
+  const page = make(frame('bell', `
+    <p class="asks" role="status"><span>${SAID.rhythm}</span></p>
+    ${strokesDrawing([null, null, null, null])}
+    <div class="knobs"><button class="dah" data-long="1" aria-label="A long ring"><i></i></button><button class="dit" aria-label="A short ring"><i></i></button></div>`, BACK));
+  let rhythm: boolean[] = [];
+  onTap(page, (b) => {
+    if (b.dataset.act === 'back') return does.back();
+    const long = b.dataset.long === '1';
+    rhythm.push(long);
+    does.rung(long);
+    page.querySelector('.strokes')!.outerHTML = strokesDrawing([0, 1, 2, 3].map((i) => rhythm[i] ?? null));
+    if (rhythm.length < STROKES) return unsay(page);
+    const all = rhythm;
+    rhythm = [];
+    does.told(all);
+  });
+  return page;
+}
+const STROKES = 4;
+function unsay(page: HTMLElement): void {
+  const asks = page.querySelector<HTMLElement>('.asks')!;
+  asks.classList.remove('wrong');
+  asks.innerHTML = `<span>${SAID.rhythm}</span>`;
+}
+/** Nobody has come. What was rung stays there to be looked at, until the next ring begins anew. */
+export function sayNobody(page: HTMLElement): void {
+  const asks = page.querySelector<HTMLElement>('.asks')!;
+  asks.classList.add('wrong');
+  asks.innerHTML = `<span>${SAID.nobody}</span>`;
 }

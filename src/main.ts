@@ -30,7 +30,7 @@ import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
-import { ROUND } from './data/puzzles.ts';
+import { ROUND, SAID, SPOON } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { AFTER_SCENE, LINES, SKIPPED, type CardId } from './data/teaching.ts';
@@ -95,7 +95,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
-import { countPage, relieved, relievedPage, sayWrong, screenPage } from './ui/station.ts';
+import { bellPage, countPage, lidPage, relieved, relievedPage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
 import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
@@ -1083,6 +1083,55 @@ class Game {
     this.autosave();
   }
 
+  /** The page of a station at which there is no more to do than to read. The world stands still for it. */
+  private useStation(show: (open: (page: string | HTMLElement, actions?: Record<string, () => void>) => void) => void): void {
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
+    this.halt();
+    this.wire.clear();
+    this.shutNote = () => this.pages.name === 'station' && this.resume();
+    const back = () => this.shutNote();
+    show((page, actions = {}) => (typeof page === 'string' ? this.pages.open('station', page, { back, ...actions }, true) : this.pages.show('station', page, true)));
+    this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.shutNote();
+      return this.pages.name !== 'station';
+    });
+    this.autosave();
+  }
+  /** The desk of the stores, where the newer of two pages is on top. */
+  private readDesk(open: (page: string, actions: Record<string, () => void>) => void): void {
+    const newer = () => open(screenPage('hughSupper', { does: 'older', says: 'Older' }, SAID.stores), { older: () => open(screenPage('hughTools', { does: 'newer', says: 'Newer' }), { newer }) });
+    newer();
+  }
+  /** The supper bell, as long as nobody has rung it rightly. Once somebody has, one press does all of it. */
+  private useBell(): void {
+    let heard: readonly SimEvent[] = [];
+    this.useStation((open) => {
+      const page = bellPage({
+        back: () => this.shutNote(),
+        rung: (long) => this.sound.play(long ? 'bellLong' : 'bellShort', { own: true }),
+        told: (rhythm) => {
+          const events = applyNow(this.sim, [{ type: 'ring', rhythm }]);
+          if (!events.some((e) => e.type === 'solved')) return sayNobody(page);
+          // What it sets off is seen and heard once the page is out of the way, and that goes by itself.
+          heard = events;
+          this.autosave();
+          this.shutNote();
+        },
+      });
+      open(page);
+    });
+    const shut = this.shutNote;
+    this.shutNote = () => {
+      shut();
+      const events = heard;
+      heard = [];
+      if (!events.length) return;
+      this.engine.onEvents(events);
+      this.react(events);
+    };
+  }
+
   /** The beacon has less for a while. It is heard in the radio, so whoever has none only sees what the Kept do. */
   private hearThin(seconds: number): void {
     const from = heardFrom(this.sim);
@@ -1936,13 +1985,16 @@ class Game {
           break;
         case 'station':
           if (e.station === 'tideScreen') this.useScreen(events.some((o) => o.type === 'solved' && o.step === 'tideAsk'));
+          else if (e.station === 'rootBox' && e.job === 'Look') this.useStation((open) => open(lidPage()));
+          else if (e.station === 'rootDesk') this.useStation((open) => this.readDesk(open));
+          else if (e.station === 'rootTable' && e.job === 'Ring' && !isDone(this.sim, 'rootBell')) this.useBell();
           break;
         // A step that is done is not lost by closing the game.
         case 'solved':
           this.autosave();
           break;
         case 'rubs':
-          at('wipe', e.x, e.y);
+          at(e.station === 'towerWinch' ? 'winds' : 'wipe', e.x, e.y);
           vibrate('weakStroke');
           break;
         // It goes for as long as the note is thin. Not through `playAt`, like the signal itself.
@@ -1950,8 +2002,8 @@ class Game {
           this.hearThin(e.seconds);
           break;
         case 'lever':
-          at(e.holds ? 'clack' : 'drops', e.x, e.y);
-          vibrate(e.holds ? 'treeDown' : 'refused');
+          at(e.burns ? 'burns' : e.holds ? 'clack' : 'drops', e.x, e.y);
+          vibrate(e.holds || e.burns ? 'treeDown' : 'refused');
           break;
         case 'lampOn':
           // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
@@ -1967,7 +2019,29 @@ class Game {
           this.sound.play('denied');
           break;
         case 'gate':
-          at('cage', e.x, e.y);
+          // In the Rootcellar it is somebody who walks away.
+          if (e.puzzle !== 'rootcellar') at('cage', e.x, e.y);
+          break;
+        // Only from somebody in the picture, or it would need a mark, and that would say that he is a danger.
+        case 'tap':
+          if (this.engine.shows(e.id) && this.onScreen(e.x, e.y)) at(e.long ? 'tapLong' : 'tapShort', e.x, e.y);
+          break;
+        case 'bell':
+          e.rhythm.forEach((long, i) => this.sound.play(long ? 'bellLong' : 'bellShort', { own: true, after: i * SPOON.apart }));
+          break;
+        case 'handed':
+          this.playAt('pickup', e.x, e.y, 1, 0.8, true, ['get/soft']);
+          vibrate('refused');
+          break;
+        case 'through':
+          this.playAt('pickup', e.x, e.y, 1, 1.2, true, ['get/soft']);
+          break;
+        // A stool on rock. Of those behind something nobody hears it.
+        case 'seat':
+          if (this.engine.shows(e.id) && this.onScreen(e.x, e.y)) this.playAt('pickup', e.x, e.y, 1, e.up ? 1.1 : 0.9, true, ['get/wood']);
+          break;
+        case 'salt':
+          this.playAt('pickup', e.x, e.y, 1, 1.3, true, ['get/stone']);
           break;
         case 'slides':
           at('slides', e.x, e.y);

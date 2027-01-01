@@ -146,7 +146,7 @@ export class Rut {
     this.now++;
     // Not food and drink. Whoever lives eats, and every meal would look like progress.
     const pack = state.player.pack.filter((s) => ITEMS[s.item].kind !== 'food').map((s) => s.item + s.n).sort();
-    const key = JSON.stringify([seen, pack, state.structures, Object.values(state.puzzles).map((o) => [o.steps, o.lamps])]);
+    const key = JSON.stringify([seen, pack, state.structures, Object.values(state.puzzles).map((o) => [o.steps, o.noted])]);
     if (rests || !this.met.has(key)) this.since = this.now;
     this.met.delete(key);
     this.met.set(key, this.now);

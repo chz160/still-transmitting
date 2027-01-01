@@ -21,6 +21,11 @@ const LEAST = 36;
 const NAMED_FROM = 6;
 /** Between the middles of two marks, in CSS px. */
 const APART = 20;
+/** Under the mark of a place: how far below its middle, and from one to the next. */
+const RINGS = { below: 18, apart: 14 };
+/** One small ring for each of the stations there that somebody has been at, and a full dot once there is nothing more to do at it. Those of one place stand so near that they would lie on the same spot. */
+const worked = (spots: readonly { finished: boolean }[]): string =>
+  spots.length ? `<span class="worked">${spots.map(({ finished }) => `<i${finished ? ' class="finished"' : ''}></i>`).join('')}</span>` : '';
 /** How far out at sea a name may stand, and how finely the land nearest to it is looked for, in CSS px. */
 const AT_SEA = 60;
 const FINE = 1;
@@ -149,12 +154,17 @@ export class MapTab implements Tab {
     };
     const marks: HTMLElement[] = [];
     const taken = [this.spot(p.x, p.y)];
+    const below: Point[] = [];
     if (seen) {
       for (const place of a.places) {
         if (!found.includes(place.id)) continue;
         const { name, cave } = PLACES[place.id];
-        marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}">${cave ? this.worked(place.id) : ''}</button>`, this.spot(place.x, place.y)));
-        taken.push(this.spot(place.x, place.y));
+        const at = this.spot(place.x, place.y);
+        const spots = stationsSeen(sim).filter((s) => s.place === place.id);
+        marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}">${worked(spots)}</button>`, at));
+        taken.push(at);
+        // The rings below it are to be seen as well.
+        spots.forEach((_, i) => below.push({ x: at.x + (i - (spots.length - 1) / 2) * RINGS.apart, y: at.y + RINGS.below }));
       }
       for (const o of this.rests) {
         const at = this.spot(o.x, o.y);
@@ -171,13 +181,7 @@ export class MapTab implements Tab {
       marks.push(put(`<span class="north" role="img" aria-label="North"><i style="transform:rotate(${Math.atan2(n.right, n.up).toFixed(3)}rad)"></i>N</span>`, { x: w - 32, y: 32 }));
     }
     this.list.replaceChildren(this.canvas, ...marks);
-    if (seen) this.write(a, seen, taken, w, h);
-  }
-
-  /** Under the mark of a cave, one small ring for each of its stations that somebody has been at, and a full dot once there is nothing more to do at it. Those outside stand so near that they would lie on the same spot. */
-  private worked(of: PlaceId): string {
-    const spots = stationsSeen(this.shell.sim).filter((s) => s.cave === of);
-    return spots.length ? `<span class="worked">${spots.map(({ finished }) => `<i${finished ? ' class="finished"' : ''}></i>`).join('')}</span>` : '';
+    if (seen) this.write(a, seen, [...taken, ...below], w, h);
   }
 
   /**
@@ -305,7 +309,7 @@ export class MapTab implements Tab {
       const id = this.chosen as PlaceId;
       const { name, about, region: where } = PLACES[id];
       const shut = shutBy(this.shell.sim, id);
-      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>${stationsSeen(this.shell.sim).some((s) => s.cave === id && !s.finished) ? '<p>There is still something to do here.</p>' : ''}`;
+      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>${stationsSeen(this.shell.sim).some((s) => s.place === id && !s.finished) ? '<p>There is still something to do here.</p>' : ''}`;
     } else {
       says = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
     }

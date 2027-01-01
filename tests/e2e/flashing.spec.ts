@@ -258,7 +258,7 @@ for (const id of CAVE_IDS) {
           renderer: { properties: { get(m: object): { uniforms: { uLampPower: { value: { x: number; y: number } } } } } };
         };
         // A station glints as well until somebody has laid a hand on it. Here it is about the gear.
-        if (id === 'tidewell') sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox'], idle: 0, day: 0, lamps: 0, open: false, by: null };
+        if (id === 'tidewell') sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox'], idle: 0, day: 0, noted: 0, open: false, by: null };
         window.__stage.draw(true);
         window.__frames(1, 50);
         window.__stage.draw(false);

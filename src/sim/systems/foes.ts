@@ -18,6 +18,10 @@ export const isAngry = (an: Animal): boolean => an.angry > 0 && an.mode !== 'dow
 
 export const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sweep', 'recover', 'evade', 'stagger', 'hunt']);
 
+/** What the Kept do who have been called to a table, or stand in a doorway (`systems/supper.ts`). None of them harms anybody or is drawn into anything. */
+const PEACEFUL: ReadonlySet<string> = new Set<KeptMode>(['bars', 'comes', 'sits', 'goes']);
+export const isPeaceful = (k: { mode?: Foe['mode'] }): boolean => k.mode !== undefined && PEACEFUL.has(k.mode);
+
 /** Whether somebody whom the player sees is after them. Goes by nothing that the player cannot know, because the button shows the answer. */
 export function inFight(sim: Sim): boolean {
   const p = sim.state.player;

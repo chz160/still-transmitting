@@ -19,7 +19,8 @@ export const PARTS: Record<PartId, { name: string; back: string }> = {
 export const PART_IDS = Object.keys(PARTS) as PartId[];
 
 /** Saved under these names, and counted by them, so none of them is ever renamed. */
-export type StepId = 'tideWipe1' | 'tideWipe2' | 'tideWipe3' | 'tideSun' | 'tideLever' | 'tideAsk' | 'tideCount';
+export type StepId = 'tideWipe1' | 'tideWipe2' | 'tideWipe3' | 'tideSun' | 'tideLever' | 'tideAsk' | 'tideCount'
+  | 'rootBurnt' | 'rootHandle' | 'rootWind' | 'rootFit' | 'rootLever' | 'rootBell';
 
 export interface StepDef {
   puzzle: CaveId;
@@ -41,22 +42,30 @@ export const STEPS: Record<StepId, StepDef> = {
   tideLever: { puzzle: 'tidewell', needs: ['tideSun'] },
   tideAsk: { puzzle: 'tidewell', needs: ['tideLever'] },
   tideCount: { puzzle: 'tidewell', needs: ['tideAsk'] },
+  rootBurnt: { puzzle: 'rootcellar', needs: [] },
+  rootHandle: { puzzle: 'rootcellar', needs: [], gives: 'handle' },
+  rootWind: { puzzle: 'rootcellar', needs: ['rootHandle'], gives: 'breaker' },
+  rootFit: { puzzle: 'rootcellar', needs: ['rootBurnt'], fits: 'breaker' },
+  rootLever: { puzzle: 'rootcellar', needs: ['rootFit'] },
+  rootBell: { puzzle: 'rootcellar', needs: ['rootLever'] },
 };
 export const STEP_IDS = Object.keys(STEPS) as StepId[];
 
-export type StationId = 'tideScreen' | 'tideBox' | 'tidePanel1' | 'tidePanel2' | 'tidePanel3' | 'cellButton';
+export type StationId = 'tideScreen' | 'tideBox' | 'tidePanel1' | 'tidePanel2' | 'tidePanel3' | 'cellButton' | 'rootBox' | 'rootTable' | 'rootHook' | 'towerWinch' | 'rootDesk' | 'rootSeat';
+
+export type StationLabel = 'Look' | 'Throw' | 'Wipe' | 'Press' | 'Fit' | 'Take' | 'Wind' | 'Ring' | 'Sit';
 
 export interface StationDef {
   puzzle: CaveId;
-  /** What the button says there. */
-  label: 'Look' | 'Throw' | 'Wipe' | 'Press';
-  /** Seconds that it takes. At 0 it is done at once. */
+  /** What the button says there, unless there is something else to do now (`stationJob`). */
+  label: StationLabel;
+  /** Seconds that it takes. At 0 it is done at once. A `Look` never takes any. */
   seconds: number;
   /** A thumb that is still down from something else does nothing here. */
   press?: true;
   /** The step that is done here. */
   step?: StepId;
-  /** It hangs on the wall and stands in nobody's way. */
+  /** It hangs on the wall, or is no more than a place to sit, and stands in nobody's way. */
   wall?: true;
   /** Out on the island, at a landmark: metres from the middle of its plan. It has to be on something solid there, or a map that people have built on would change under them. */
   outside?: { place: PlaceId; dx: number; dy: number };
@@ -72,6 +81,12 @@ export const STATIONS: Record<StationId, StationDef> = {
   tidePanel2: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe2', outside: { place: 'tidewell', dx: -2.7, dy: 1.7 }, mark: 'tidePanel2' },
   tidePanel3: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe3', outside: { place: 'tidewell', dx: -2.15, dy: 1.7 }, mark: 'tidePanel2' },
   cellButton: { puzzle: 'tidewell', label: 'Press', seconds: 0, press: true, wall: true },
+  rootBox: { puzzle: 'rootcellar', label: 'Throw', seconds: 0.5, press: true, step: 'rootLever', mark: 'rootBox' },
+  rootTable: { puzzle: 'rootcellar', label: 'Ring', seconds: 0, press: true, step: 'rootBell', mark: 'rootTable' },
+  rootHook: { puzzle: 'rootcellar', label: 'Take', seconds: 0, press: true, step: 'rootHandle' },
+  towerWinch: { puzzle: 'rootcellar', label: 'Wind', seconds: 4, press: true, step: 'rootWind', outside: { place: 'tower', dx: -1.5, dy: 1.5 }, mark: 'towerWinch' },
+  rootDesk: { puzzle: 'rootcellar', label: 'Look', seconds: 0, press: true },
+  rootSeat: { puzzle: 'rootcellar', label: 'Sit', seconds: 0.5, press: true, wall: true },
 };
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
 
@@ -86,12 +101,13 @@ export const STATION = {
   foes: 8,
 };
 
-/** What a puzzle guards. It cannot be taken until the step is done, or if somebody had got as far as that before there were puzzles. */
-export const GATES: Partial<Record<CaveId, { gear: ItemId; step: StepId }>> = {
-  tidewell: { gear: 'machete', step: 'tideCount' },
+/** What a puzzle guards. It cannot be had until the step is done, unless somebody had got as far as that before there were puzzles. `caged`: it is behind wire, where it can be seen and not taken. */
+export const GATES: Partial<Record<CaveId, { gear: ItemId; step: StepId; caged?: true }>> = {
+  tidewell: { gear: 'machete', step: 'tideCount', caged: true },
+  rootcellar: { gear: 'steelPick', step: 'rootBell' },
 };
 
-/** The lamps of the expedition, which burn as soon as a cave has power: `i` in its plan. */
+/** The lamps of the expedition, which burn as soon as a cave has power: `i` in its plan. Only in the Tidewell are some of them broken, and only there does somebody ask about them. */
 export const ROUND = {
   /** The rooms that are asked about, by their digit in the plan, in the order of the drawings. */
   rooms: [2, 5, 7] as readonly number[],
@@ -110,11 +126,69 @@ export const ROUND = {
 export const THIN = {
   /** Seconds that it lasts. */
   tideLever: 20,
+  rootLever: 40,
   /** Seconds in which the Kept only lift their heads. */
   lift: 2,
   /** How much faster they are then, and what no part of that may go beyond, in metres a second. A run is faster still. */
   pace: 1.15,
   most: 5.4,
+};
+
+/**
+ * What somebody taps with a spoon, over and over, and what the bell has to be told: long and short, four of them. By the seed it is one of these. They are those that can still be told apart when they
+ * come again and again: none that is all alike, none that only goes to and fro, and none that is only different in its first stroke.
+ */
+export const RHYTHMS: readonly (readonly [boolean, boolean, boolean, boolean])[] = ['-..-', '.--.', '--..', '..--', '--.-', '-.--', '..-.', '.-..', '---.', '...-'].map((s) => [...s].map((c) => c === '-') as [boolean, boolean, boolean, boolean]);
+export const SPOON = {
+  /** Seconds from one time to the next, and from one stroke to the next. */
+  every: 5,
+  apart: 0.72,
+  /** How long the arm is on its way for a long and for a short one. The stroke falls at the end of it. */
+  swing: { long: 0.6, short: 0.3 },
+  /** From how near it is noted in the journal, if it can be seen. */
+  noted: 11,
+};
+
+/** What somebody has looked at in the Rootcellar, as bits: each of the four strokes, the lid of the box, and whoever stands in the doorway. */
+export const NOTED = { strokes: 0b1111, lid: 1 << 4, keeper: 1 << 5 };
+
+/** Whoever stands in the doorway. */
+export const KEEPER = {
+  /** From how near a hand is laid on somebody who wants to get past, from middle to middle, and how long that takes, and how far they are put back. */
+  hand: 1.15,
+  takes: 0.5,
+  back: 1.3,
+  /** How near somebody has to be to know that there is no getting past. */
+  met: 7,
+};
+
+/** What the bell does. */
+export const SUPPER = {
+  /** Seconds that it lasts, from the bell on. */
+  lasts: 75,
+  /** How long they listen before they come, and how long the last of them does. */
+  listens: [0.6, 2] as const,
+  last: 5,
+  /** Metres a second. The last of them takes their time. */
+  walks: 3.3,
+  slow: 2.3,
+  /** Seconds that they need to sit down and to get up, and how far apart they get up. */
+  sits: 0.7,
+  rises: 1.2,
+  /** From the middle of the table to where somebody sits at its side, and at its head from the middle of its last tile. */
+  aside: 0.88,
+  head: 1,
+  /** They come to their place from behind, from so far. */
+  behind: 0.8,
+  /** So many metres they would rather go round than over somebody who sits. */
+  round: 40,
+  /** Somebody who stands this near to a place keeps it. */
+  crowds: 0.75,
+  /** Seconds after the player has sat down until the salt comes, and how long it is on its way. */
+  salt: 2.2,
+  passes: 1.4,
+  /** The picture draws back to show them come, for so many seconds, as it does for lamps. */
+  shows: 14,
 };
 
 /** Seconds of play without a new step after which the journal says a little more. They count while the player is in the cave, or has been at one of its stations that day. */
@@ -130,6 +204,15 @@ export const SAID = {
   ask: 'Round of the watch. How many burn?',
   /** `{name}` is the survivor who has told the right number. */
   right: 'Last round: A. Pell, 5 May, fifth year. Relieved by {name}.',
+  bell: 'A bell for supper. It is dead.',
+  rung: 'They have eaten. Tomorrow again.',
+  burnt: 'The breaker is burnt out.',
+  lid: 'Somebody has drawn this inside the lid.',
+  winch: 'It wants a handle with a square hole.',
+  rhythm: 'How did it go?',
+  /** Above what stands on the desk of the stores, which asks nobody anything. */
+  stores: 'Stores. Just read it. I have nothing to hide but the sugar.',
+  nobody: 'Nobody sits down to that. But it was heard.',
 } as const;
 
 /** What the journal says under the goal: at once, and after `HINT_AFTER`. Never an order. */
@@ -139,8 +222,16 @@ export const PUZZLE_LINES = {
   tideNight: ['The panels are clean, and it is dark.', 'The panels need daylight.'],
   tideHum: ['Something is humming outside the Tidewell.', 'The lever in the Tidewell might hold now.'],
   tideLit: ['The lamps in the Tidewell burn again.', 'The screen beside the wire is not dark any more.'],
+  rootDoor: ['Somebody stands in the doorway and lets nobody through. He does not mean any harm.', 'He taps the same thing with his spoon, again and again.'],
+  rootDead: ['There is a supper bell on the long table. It is dead.', 'The cable from the bell goes to a box near the way in.'],
+  rootLid: ['The breaker is burnt. Inside the lid is a drawing: four legs and a ladder.', 'There is one thing on the island with four legs and a ladder.'],
+  rootTower: ['A box hangs from the tower. The winch has no handle.', 'Six hooks in the Rootcellar, and five coats.'],
+  rootPin: ['You have a handle with a square hole.', 'The winch at the tower has a square pin.'],
+  rootNew: ['The new breaker is in the box.', 'The lever on the box is still down.'],
+  rootSpare: ['You have spare breakers.', 'There is a gap in the box where the old one burnt.'],
+  rootRings: ['The bell works. It has a long and a short ring.', 'The man in the doorway has a rhythm of his own.'],
   tideAsks: ['The door asks how many lamps burn.', 'Some lamps in the Tidewell are broken. The door wants only those that burn.'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type PuzzleLine = keyof typeof PUZZLE_LINES;
 /** The step that gives a cave its power back. */
-export const POWER: Partial<Record<CaveId, StepId>> = { tidewell: 'tideLever' };
+export const POWER: Partial<Record<CaveId, StepId>> = { tidewell: 'tideLever', rootcellar: 'rootLever' };

@@ -3,13 +3,15 @@ import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { SOAKS } from '../data/needs.ts';
-import { DODGE } from '../data/tuning.ts';
+import { SUPPER } from '../data/puzzles.ts';
+import { DODGE, DT } from '../data/tuning.ts';
 import { has, keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import { shivering, type Comfort } from '../sim/systems/needs.ts';
+import { isPeaceful } from '../sim/systems/foes.ts';
 import { lifted } from '../sim/systems/puzzles.ts';
 import { strength } from '../sim/systems/weather.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
@@ -18,6 +20,7 @@ import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
 import { flashes } from './flashes.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
+import { spoonAt, strokeOf } from './supper.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
 import { dress, SHOWN, wornGeometry } from './models/worn.ts';
@@ -280,6 +283,11 @@ export class PlayerView extends ActorView {
       }
     }
     if (p.defeated) item = null;
+    const at = act?.kind === 'station' ? act.station : null;
+    const sits = at === 'rootSeat' && act?.done === true && !p.defeated;
+    o.sits = Math.max(0, Math.min(1, o.sits + (sits ? dt : -dt) / SUPPER.sits));
+    o.cranks = at === 'towerWinch' && !act!.done && act!.dur > 0 ? strokeOf(act!.t) : -1;
+    if (o.cranks >= 0 || sits) o.swing = -1;
     this.hold(item);
     o.holding = item !== null;
     o.covers = holdsBreath;
@@ -299,6 +307,9 @@ const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, s
 
 /** Seconds in which one of them lifts its head, and lets it sink again. */
 const LIFT = 0.35;
+
+/** Seconds in which a hand is put out, and taken back. */
+const REACHES = 0.16;
 
 /** How much of its fall a figure covers in a second. */
 const FALL = 2.4;
@@ -356,8 +367,14 @@ export class KeptView extends ActorView {
     // dragged, and starts again for one that dies.
     o.down = k.mode === 'down' ? Math.min(1, Math.max(o.down + dt * FALL, k.t * FALL)) : 0;
     o.stirs = k.mode === 'down' && !k.dead;
+    // One that was sitting there already when somebody came in has not just sat down.
+    o.sits = k.mode === 'sits' ? Math.min(1, Math.max(o.sits + dt / SUPPER.sits, k.t / SUPPER.sits)) : Math.max(0, o.sits - dt / SUPPER.sits);
+    o.hand = Math.max(0, Math.min(1, o.hand + (k.mode === 'bars' && k.t < k.until ? dt : -dt) / REACHES));
+    const spoon = spoonAt(sim, k, alpha * DT);
+    o.spoon = spoon?.up ?? -1;
+    o.high = spoon?.long ?? false;
     o.busy = k.mode === 'call' ? 'call' : k.mode === 'drag' ? 'drag' : k.mode === 'listen' || (k.mode === 'hunt' && k.t < k.until) ? 'grope' : 'none';
-    o.crouch = CROUCH[k.mode] ?? (k.hp < def.hp * 0.3 ? 0.8 : def.blind ? 0.7 : 0.1);
+    o.crouch = CROUCH[k.mode] ?? (isPeaceful(k) ? 0.1 : k.hp < def.hp * 0.3 ? 0.8 : def.blind ? 0.7 : 0.1);
     const turn = angleDiff(k.facing, Math.atan2(p.y - k.y, p.x - k.x));
     // The blind do not look at anyone.
     o.look = def.blind || k.mode === 'flee' || k.mode === 'down' || k.mode === 'drag' ? 0 : Math.max(-1.1, Math.min(1.1, turn));

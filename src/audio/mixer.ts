@@ -21,6 +21,8 @@ export interface PlayOptions {
   own?: boolean;
   /** Out of the fog, where nobody can tell what or where it is (`DULLED`). `pan` and the distance do not count then. */
   dull?: boolean;
+  /** Seconds until it begins. For strokes that follow each other faster than the game looks. */
+  after?: number;
 }
 
 /** How loud a bed is and where it comes from. */
@@ -134,7 +136,7 @@ export class Mixer {
     for (const p of [...this.music]) this.stop(p, this.music, CROSS / 3);
   }
 
-  play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false, dull = false }: PlayOptions = {}): void {
+  play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false, dull = false, after = 0 }: PlayOptions = {}): void {
     if (dull) [gain, pan] = [gain * DULLED.gain, 0];
     if (gain < AUDIBLE) return;
     const cue = SOUND_CUES[name];
@@ -150,7 +152,7 @@ export class Mixer {
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;
     if (this.effects.length >= VOICES.effects && !this.makeRoom(this.effects, urgency, gain)) return;
-    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency, dull);
+    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency, dull, after);
   }
 
   /** `note` counts half tones from the A below middle C. */
@@ -178,7 +180,7 @@ export class Mixer {
     return true;
   }
 
-  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number, dull = false): void {
+  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number, dull = false, after = 0): void {
     const { ctx } = this;
     const out = ctx.createGain();
     const side = ctx.createStereoPanner();
@@ -200,9 +202,9 @@ export class Mixer {
         s.buffer = clip.buffer;
         s.playbackRate.value = rate;
         s.connect(out);
-        s.start(0, clip.from, clip.seconds);
+        s.start(after && ctx.currentTime + after, clip.from, clip.seconds);
         p.sources.push(s);
-      } else p.sources.push(build(ctx, n, out, (this.hiss ??= noiseFor(ctx)), ctx.currentTime + 0.005, rate).last!);
+      } else p.sources.push(build(ctx, n, out, (this.hiss ??= noiseFor(ctx)), ctx.currentTime + 0.005 + after, rate).last!);
     }
     p.left = p.sources.length;
     list.push(p);
@@ -254,7 +256,11 @@ export class Mixer {
     const gain = this.volumes.ambience && this.quiet && to.gain >= AUDIBLE ? to.gain : 0;
     let r = this.running.get(name);
     if (!r) {
-      const buffer = gain ? this.bank.bed(name) : null;
+      // It is asked for as soon as there is anything of it, so that it is there when it can be heard.
+      if (to.gain && this.volumes.ambience) this.bank.heard.add(name);
+      else if (this.bank.heard.has(name)) this.bank.rest(name);
+      const made = to.gain && this.volumes.ambience ? this.bank.bed(name) : null;
+      const buffer = gain ? made : null;
       if (!buffer) return;
       this.running.set(name, (r = this.begin(buffer)));
     }

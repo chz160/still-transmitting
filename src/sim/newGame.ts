@@ -53,6 +53,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     puzzles: {},
     parts: {},
     thin: null,
+    supper: null,
   };
   const sim = new Sim(state);
   state.attention.turned = turnOf(sim);

@@ -17,7 +17,7 @@ import { ANIMAL_LOOKS, animalGeometry } from './animals.ts';
 import { landmarkGeometry } from './landmarks.ts';
 import { KEPT_OUTFITS } from './people.ts';
 import { propGeometry, VARIANTS } from './props.ts';
-import { allPuzzleModels, rackModels } from './puzzles.ts';
+import { allPuzzleModels, rackModels, winchModels } from './puzzles.ts';
 import { structureGeometry, type Look } from './structures.ts';
 import { allItemModels } from './tools.ts';
 import { traceGeometry } from './traces.ts';
@@ -46,6 +46,7 @@ export class ModelQueue {
     ...allCavernModels,
     ...allFittingModels,
     ...rackModels,
+    ...winchModels,
     ...allPuzzleModels,
     ...allChamberModels,
     ...allRemainModels,

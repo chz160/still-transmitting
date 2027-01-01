@@ -93,10 +93,13 @@ export interface Cave {
   /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
   allOn: Lamp[];
   farOff: Lamp[];
-  /** The lamps of the expedition, in the order in which they come on. `dx`, `dy` is the side on which the rock is that each hangs from. */
+  /** The lamps of the expedition, in the order in which they come on. `dx`, `dy` is the side on which the rock is that each hangs from, and nothing for the one over a table. */
   round: { x: number; y: number; dx: number; dy: number }[];
   /** The line on the floor that joins the stations up. */
   cable: { x: number; y: number }[];
+  /** The middles of the tiles of a long table, and where somebody stands who lets nobody through. */
+  table: { x: number; y: number }[];
+  keeper: { x: number; y: number; tile: number } | null;
   /** Where Vale and the Warden are, and where the way out is, which only the endings show. */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */

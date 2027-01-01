@@ -46,8 +46,8 @@ describe('the steps of a puzzle', () => {
     for (const id of STEP_IDS) {
       const { puzzle, needs, by } = STEPS[id];
       for (const n of needs) expect(STEPS[n].puzzle, id).toBe(puzzle);
-      // Each is done by itself or at a station, or it is a question that is asked at one.
-      if (!by && id !== 'tideAsk') expect(STATION_IDS.filter((s) => STATIONS[s].step === id), id).toHaveLength(1);
+      // Each is done by itself or at a station, or it is a question that is asked at one. Where several are done at the same one, the last of them stands there.
+      if (!by && !['tideAsk', 'rootBurnt', 'rootFit'].includes(id)) expect(STATION_IDS.filter((s) => STATIONS[s].step === id), id).toHaveLength(1);
     }
     for (const [puzzle, gate] of Object.entries(GATES)) {
       expect(STEPS[gate.step].puzzle).toBe(puzzle);
@@ -160,7 +160,7 @@ describe('the puzzle of the Tidewell', () => {
     expect(progress(sim, 'tidewell')!.by).toBe(sim.state.player.name);
     expect(puzzleLine(sim)).toBeNull();
     expect(reach(sim)).toBe(true);
-    for (const id of STEP_IDS) expect(progress(sim, 'tidewell')!.steps[id], id).toBeGreaterThan(0);
+    for (const id of STEP_IDS.filter((id) => STEPS[id].puzzle === 'tidewell')) expect(progress(sim, 'tidewell')!.steps[id], id).toBeGreaterThan(0);
     for (const id of ['tideScreen', 'tideBox', 'tidePanel1'] as const) expect(isFinished(sim, id), id).toBe(true);
   });
 
@@ -399,7 +399,8 @@ describe('a station', () => {
   it('stands where somebody gets to it, and nothing can be built there', () => {
     for (const id of STATION_IDS) {
       const sim = atMouth();
-      if (id === 'cellButton') continue;
+      // The door of the cell has a button only once there is power, and nobody sits at a table that nobody has been called to (rootcellar.test.ts).
+      if (id === 'cellButton' || id === 'rootSeat') continue;
       goTo(sim, id);
       expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: id });
     }
@@ -412,11 +413,11 @@ describe('a station', () => {
     goTo(sim, 'tidePanel2');
     const p = sim.state.player;
     const k = spawnKept(sim, 'watcher', p.x, p.y + 5);
-    expect(openStations(sim).map((s) => s.id)).toEqual([...PANELS]);
+    expect(openStations(sim).map((s) => s.id)).toEqual([...PANELS, 'towerWinch']);
     k.mode = 'circle';
     expect(openStations(sim)).toEqual([]);
     k.y = p.y + STATION.foes + 1;
-    expect(openStations(sim)).toHaveLength(3);
+    expect(openStations(sim)).toHaveLength(4);
   });
 
   it('is let go of by walking away, and by a blow', () => {
@@ -522,10 +523,10 @@ describe('the light of the lamps', () => {
         .find((o) => o.b && !(o.b & bits(l)) && !solidGround(cave, Math.floor(o.x), Math.floor(o.y)) && Math.hypot(o.x - l.x, o.y - l.y) < ROUND.noted - 0.5);
       if (!beside) return;
       tried++;
-      sim.state.puzzles.tidewell!.lamps = 0;
+      sim.state.puzzles.tidewell!.noted = 0;
       standAt(sim, beside.x, beside.y);
       wait(sim, 0.1);
-      expect(sim.state.puzzles.tidewell!.lamps & (1 << k), `lamp ${k}`).toBe(0);
+      expect(sim.state.puzzles.tidewell!.noted & (1 << k), `lamp ${k}`).toBe(0);
     });
     expect(tried).toBeGreaterThan(5);
   });

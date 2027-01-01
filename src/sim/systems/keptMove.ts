@@ -11,6 +11,7 @@ import { canWade, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { isWounded, type Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
+import { isPeaceful } from './foes.ts';
 import { hurried } from './puzzles.ts';
 import { faceOf, gapTo } from './structures.ts';
 import { darkness } from './time.ts';
@@ -39,7 +40,8 @@ export function fireAt(sim: Sim, at: Point, more = 0): Lamp | null {
 }
 
 /** The blind do not know that there is a light, and on a raid nobody cares. */
-export const fearsLight = (sim: Sim, k: Pick<Kept, 'type' | 'group'>) => !KEPT[k.type].blind && !sim.state.groups[k.group]?.raid;
+/** Whoever goes to a table or comes from there minds nothing on the way. */
+export const fearsLight = (sim: Sim, k: Pick<Kept, 'type' | 'group'> & Partial<Pick<Kept, 'mode'>>) => !KEPT[k.type].blind && !isPeaceful(k) && !sim.state.groups[k.group]?.raid;
 
 /** Whether a straight line leads through the light of a fire that it would rather go round. From inside a light, or into one, any line will do. */
 function litBetween(sim: Sim, k: Kept, to: Point): boolean {
@@ -611,6 +613,9 @@ const URGENT: ReadonlySet<Kept['mode']> = new Set(['charge', 'flee', 'fetch', 'd
 /** Who makes way for whom: the lower for the higher. */
 const claim = (k: Kept) => (FIRM.has(k.mode) ? 3 : !underWay(k) ? 0 : URGENT.has(k.mode) ? 2 : 1);
 
+/** In a doorway or on a chair one stays where they are, whoever pushes. */
+export const isPlanted = (k: Kept): boolean => k.mode === 'bars' || k.mode === 'sits';
+
 /**
  * Keeps bodies from standing inside each other or the player. Of two Kept, one that only stands there makes way for one that is on its way
  * somewhere, and one that only circles for one in a hurry, or they would shut a narrow gap for as long as they like. Of two
@@ -627,7 +632,9 @@ export function separate(sim: Sim): void {
     const px = k.x - p.x;
     const py = k.y - p.y;
     const pd = Math.hypot(px, py);
-    if (pd < min && !p.dodge && !(k.type === 'warden' && k.mode === 'rush')) {
+    const fast = isPlanted(k);
+    if (pd < min && fast) moveBody(sim, a, p, (-px / (pd || 1)) * (min - pd), (-py / (pd || 1)) * (min - pd), PLAYER.radius);
+    else if (pd < min && !p.dodge && !(k.type === 'warden' && k.mode === 'rush')) {
       const push = (min - pd) * 0.6;
       // Nobody shoves the Warden about: whoever walks into him is held up. Unless there is a wall behind them, or they could not get out.
       if (k.type === 'warden' && moveBody(sim, a, p, (-px / (pd || 1)) * push, (-py / (pd || 1)) * push, PLAYER.radius) > push * 0.3) continue;
@@ -645,8 +652,8 @@ export function separate(sim: Sim): void {
       // How much of it falls to the first of the two.
       const more = claim(k) - claim(o) || (underWay(k) && underWay(o) ? o.id - k.id : 0);
       const mine = more === 0 ? 0.5 : more > 0 ? 0.1 : 0.9;
-      shove(sim, a, k, ang, push * mine, r);
-      shove(sim, a, o, ang + Math.PI, push * (1 - mine), KEPT[o.type].radius);
+      if (!fast) shove(sim, a, k, ang, push * (isPlanted(o) ? 1 : mine), r);
+      if (!isPlanted(o)) shove(sim, a, o, ang + Math.PI, push * (fast ? 1 : 1 - mine), KEPT[o.type].radius);
     }
   }
 }

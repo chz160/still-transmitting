@@ -14,14 +14,22 @@ export function stepNoise(sim: Sim): void {
   const noises: Noise[] = [];
   const share = carries(sim);
   if (p.noise > 0) noises.push({ kind: 'step', x: p.x, y: p.y, radius: p.noise * share, of: p.id });
-  for (const e of sim.events) {
-    const kind = kindOf(e);
-    if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind] * share, of: e.type === 'keptHit' || e.type === 'animalHit' || e.type === 'animalStop' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : p.id });
-  }
+  noises.push(...noisesOf(sim));
   // All of the time, not only at each beat, or it would be drowned out by every step in between.
   for (const d of rattling(sim)) noises.push({ kind: 'rattle', x: d.x, y: d.y, radius: NOISE.rattle * share, of: 0 });
   sim.state.noises = noises;
 }
+
+/** What could be heard of everything that has just happened. */
+function noisesOf(sim: Sim): Noise[] {
+  const share = carries(sim);
+  return sim.events.flatMap((e): Noise[] => {
+    const kind = kindOf(e);
+    return kind && 'x' in e ? [{ kind, x: e.x, y: e.y, radius: NOISE[kind] * share, of: e.type === 'keptHit' || e.type === 'animalHit' || e.type === 'animalStop' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : sim.state.player.id }] : [];
+  });
+}
+/** The same for what was done on a page, while the world stood still: it is heard as soon as that goes on. */
+export const noteNoises = (sim: Sim): void => void sim.state.noises.push(...noisesOf(sim));
 
 /** What a stroke at a node sounds like, and the last one. */
 const HITS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'chop', mine: 'mine', force: 'force', cut: 'cut', break: 'mine' };
@@ -53,6 +61,8 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
       return e.verb === 'build' || e.verb === 'repair' ? 'build' : 'rummage';
     case 'pieceHit':
       return 'wreck';
+    case 'bell':
+      return e.right ? null : 'bell';
     case 'relay':
       return e.on ? 'relay' : null;
     case 'pieceGone':

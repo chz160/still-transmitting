@@ -58,9 +58,11 @@ describe('where something may be built', () => {
     expect(planks).toBeGreaterThan(0);
   });
 
-  it('nothing at all close to a cave mouth or a landing point', () => {
+  it('nothing at all close to a cave mouth, a landing point or something outside that a cave needs', () => {
     expect(doors).toHaveLength(9);
-    for (const d of doors) {
+    const { stations } = a;
+    expect(stations.map((s) => s.id)).toEqual(expect.arrayContaining(['tidePanel2', 'towerWinch']));
+    for (const d of [...doors, ...stations.map(({ id, x, y }) => ({ name: id, x, y }))]) {
       const sim = island();
       clear(sim, d.x, d.y, 12);
       let allowed = 0;
@@ -83,11 +85,12 @@ describe('where something may be built', () => {
   // One test for each place, because each takes seconds and all of them together came near the limit on a busy machine.
   it.each(doors.map((d) => [d.name, d] as const))('whoever comes out where someone has walled the place in can take the walls down by hand: %s', (_, d) => {
     const sim = island();
-    clear(sim, d.x, d.y, 9);
+    // Farther out than anything that is kept free there: beside one mouth there is something that has to be reached as well.
+    clear(sim, d.x, d.y, 11);
     const out: Structure[] = [];
-    for (let y = Math.floor(d.y) - 7; y <= d.y + 7; y++) {
-      for (let x = Math.floor(d.x) - 7; x <= d.x + 7; x++) {
-        const s = Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) < 7 ? tryRaise(sim, 'stoneWall', x, y) : null;
+    for (let y = Math.floor(d.y) - 9; y <= d.y + 9; y++) {
+      for (let x = Math.floor(d.x) - 9; x <= d.x + 9; x++) {
+        const s = Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) < 9 ? tryRaise(sim, 'stoneWall', x, y) : null;
         if (s) out.push(s);
       }
     }

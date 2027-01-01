@@ -9,7 +9,7 @@ export type Walker = 'player' | 'kept';
 
 /** Whether a tile is closed to walking, ignoring height: by the ground itself or by something built there. */
 export function blockedTile(sim: Sim, a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
-  return solidGround(a, tx, ty) || sim.base.blocks(a, ty * a.w + tx, who);
+  return solidGround(a, tx, ty) || sim.blocks(a, ty * a.w + tx, who);
 }
 
 /**

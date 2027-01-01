@@ -42,6 +42,15 @@ export interface Pose {
   covers: boolean;
   /** 0 to 1: stands still with its face up, as if it heard something above. */
   lift: number;
+  /** 0 to 1: sits on something as high as the knees. */
+  sits: number;
+  /** A spoon that is brought down again and again: how far the arm is up now, from 0 to 1, or -1 without one, and whether it goes up high this time. */
+  spoon: number;
+  high: boolean;
+  /** 0 to 1: holds somebody back with the flat of the other hand. */
+  hand: number;
+  /** 0 to 1 through one turn of a crank that stands before it, or -1. */
+  cranks: number;
   /** Something heavy is in its hands: it goes up slowly and with both arms. */
   heavy: boolean;
   /** Set by `applyPose`: how far the hand tips a held tool toward the line of the arm, in radians. */
@@ -49,8 +58,11 @@ export interface Pose {
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, lift: 0, heavy: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, lift: 0, sits: 0, spoon: -1, high: false, hand: 0, cranks: -1, heavy: false, wrist: 0,
 });
+
+/** How somebody sits, with their hands on the table or in their lap. */
+const SEAT = { sinks: 0.34, body: 0.1, legs: -1.42, arms: -0.62 };
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -158,6 +170,36 @@ export function applyPose(f: Figure, p: Pose): void {
     head!.rotation.set(lerp(head!.rotation.x, -0.75, k), lerp(head!.rotation.y, 0, k), lerp(head!.rotation.z, 0, k));
     armL!.rotation.set(lerp(armL!.rotation.x, 0.12, k), 0, lerp(armL!.rotation.z, -0.2, k));
     armR!.rotation.set(lerp(armR!.rotation.x, 0.12, k), 0, lerp(armR!.rotation.z, 0.2, k));
+  }
+
+  if (p.sits > 0) {
+    const k = ease(p.sits);
+    root!.position.y = lerp(root!.position.y, f.hipHeight - SEAT.sinks, k);
+    body!.rotation.x = lerp(body!.rotation.x, SEAT.body, k);
+    head!.rotation.x = lerp(head!.rotation.x, 0.16, k);
+    legL!.rotation.set(SEAT.legs * k, 0, -0.1 * k);
+    legR!.rotation.set(SEAT.legs * k, 0, 0.1 * k);
+    armL!.rotation.set(lerp(armL!.rotation.x, SEAT.arms, k), 0, 0.16 * k);
+    armR!.rotation.set(lerp(armR!.rotation.x, SEAT.arms, k), 0, -0.16 * k);
+  }
+  if (p.spoon >= 0) {
+    // For a long one the whole arm goes up over the head and the back with it, for a short one it is no more than the forearm.
+    armR!.rotation.set(lerp(-0.55, p.high ? -2.95 : -1.25, p.spoon), 0, lerp(0.1, p.high ? 0.25 : 0, p.spoon));
+    body!.rotation.x += p.high ? lerp(0.08, -0.16, p.spoon) : 0;
+    head!.rotation.z = 0;
+  }
+  if (p.hand > 0) {
+    const k = ease(p.hand);
+    armL!.rotation.set(lerp(armL!.rotation.x, -1.55, k), 0, lerp(armL!.rotation.z, 0.12, k));
+    body!.rotation.x = lerp(body!.rotation.x, 0.16, k);
+    head!.rotation.z *= 1 - k;
+  }
+  if (p.cranks >= 0) {
+    // Both hands go round with it, and the back helps.
+    const a = p.cranks * Math.PI * 2;
+    armR!.rotation.set(-1.15 - Math.sin(a) * 0.42, 0, -0.2);
+    armL!.rotation.set(-1 - Math.sin(a) * 0.42, 0, 0.3);
+    body!.rotation.x += 0.3 + Math.cos(a) * 0.16;
   }
 
   if (p.windup >= 0 && p.low) {

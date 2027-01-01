@@ -86,7 +86,7 @@ describe('the check of what it takes to finish', () => {
     expect(without('tidewell', 'tideScreen')).toMatch(/tideAsk|tideCount/);
     expect(without('tidewell', 'cellButton')).toBeNull();
     expect(gearWrong(sim)).toBeNull();
-    sim.state.puzzles.tidewell = { steps: { tideWipe1: 1, tideWipe2: 1, tideWipe3: 1 }, seen: [], idle: 0, day: 0, lamps: 0, open: false, by: null };
+    sim.state.puzzles.tidewell = { steps: { tideWipe1: 1, tideWipe2: 1, tideWipe3: 1 }, seen: [], idle: 0, day: 0, noted: 0, open: false, by: null };
     expect(without('island', 'tidePanel2')).toBeNull();
     expect(without('tidewell', 'tideBox')).toMatch(/tideLever/);
     sim.state.puzzles.tidewell.open = true;

@@ -19,7 +19,7 @@ import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
 import { isCaged, openStations } from './puzzles.ts';
 import { staysThere } from './capture.ts';
-import { inFight, isAngry, isAnimal, type Foe } from './foes.ts';
+import { inFight, isAngry, isAnimal, isPeaceful, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
 import { rootAt } from './ending.ts';
@@ -55,9 +55,10 @@ export type Target = Common &
  * is what can wait: cooking, and more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
  * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  * It is `behind` even what cannot be done, if the player looks at that: a tap there asks why, and must not shoot at something at their back.
+ * `guest` is somebody who harms nobody and is only there to be met: a blow at them is meant, or it does not happen, so it comes last of all.
  * A thumb that stays down after such an answer leaves it alone altogether, because a fire or a shelter is no longer on offer then (`isDeliberate`).
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, shed: 13, game: 14, obstacle: 15, spurned: 16, behind: 17 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, shed: 13, game: 14, obstacle: 15, spurned: 16, behind: 17, guest: 18 };
 
 /** Nothing of a heap fits into the bag. A press then opens the page on which things can be swapped, so this is no obstacle like any other. */
 export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' && t.obstacle !== undefined;
@@ -73,7 +74,7 @@ const isShed = (t: Target): boolean => t.verb === 'pickup' && t.drop.shed === tr
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, finish off a Kept, or take back what was just put down. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'station' && STATIONS[t.station].press === true) || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'station' && STATIONS[t.station].press === true) || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && (lies(t.foe) || isPeaceful(t.foe)));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
@@ -264,7 +265,7 @@ function threats(sim: Sim, offer: Offer): void {
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
     if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe || !canStrike(sim, w, foe)) continue;
-    offer(lies(foe) ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+    offer(lies(foe) ? RANK.finish : isPeaceful(foe) ? RANK.guest : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
 

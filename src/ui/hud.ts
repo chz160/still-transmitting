@@ -18,9 +18,9 @@ import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import { SAID, STATIONS, type PartId, type StationId } from '../data/puzzles.ts';
+import { SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
 import { count } from '../sim/pack.ts';
-import { canDo, poweredAt } from '../sim/systems/puzzles.ts';
+import { canDo, poweredAt, stationJob } from '../sim/systems/puzzles.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
@@ -43,6 +43,10 @@ const MESSAGE_ROOM = 118;
 const SLOWLY = 0.4;
 const STRUCK = 1.5;
 
+/** What is said of a station at which there is no more to do than to look. */
+const stationSays = (sim: Sim, id: StationId, job: StationLabel): keyof typeof SAID | null =>
+  job !== 'Look' ? null : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : null;
+
 /** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
 const STATION_SAID = 4500;
 
@@ -54,7 +58,7 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide', station: 'Look',
 };
 /** The picture on the button for each thing that is done at a station. */
-const STATION_ICONS: Record<(typeof STATIONS)[StationId]['label'], IconName> = { Look: 'look', Throw: 'throw', Wipe: 'wipe', Press: 'press' };
+const STATION_ICONS: Record<StationLabel, IconName> = { Look: 'look', Throw: 'throw', Wipe: 'wipe', Press: 'press', Fit: 'fit', Take: 'pickup', Wind: 'wind', Ring: 'ring', Sit: 'sit' };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
@@ -189,6 +193,7 @@ export class Hud {
   warns = false;
   private told = '';
   private face = '';
+  private station: StationLabel | null = null;
   private offered = '';
   /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
   private refused = { now: '', why: '', at: -REPEAT };
@@ -221,7 +226,9 @@ export class Hud {
     // It goes on by itself once it is begun, so the button says what it is and how far.
     const works = p.act?.kind === 'station' && !p.act.done;
     const at = works ? (p.act as { station: StationId }).station : target?.verb === 'station' ? target.station : null;
-    const station = at && STATIONS[at].label;
+    const station = at && (works ? this.station ?? STATIONS[at].label : stationJob(sim, at)?.label ?? STATIONS[at].label);
+    // While it goes on it says what it was begun as: what is there to do may be something else in the moment in which it is done.
+    this.station = station;
     this.main.classList.toggle('works', works);
     if (works) this.main.style.setProperty('--held', (p.act!.t / p.act!.dur).toFixed(3));
     const label = station ?? (!target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : target.verb === 'pickup' && target.drop.shed ? shedLabel(target.drop) : LABELS[target.verb]);
@@ -498,7 +505,9 @@ export class Hud {
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
-      if (e.type === 'lever' && !e.holds) this.toast(SAID.drops, false, STATION_SAID);
+      const says = e.type === 'station' && sim && stationSays(sim, e.station, e.job);
+      if (says) this.toast(SAID[says], false, STATION_SAID);
+      if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burnt : SAID.drops, false, STATION_SAID);
       if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
       if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);
       if (e.type === 'part' && sim) this.showRing(sim, e.part);
