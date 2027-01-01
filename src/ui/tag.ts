@@ -5,7 +5,7 @@ import type { Sim } from '../sim/sim.ts';
 import { missing, repairNeeds, salvage } from '../sim/systems/build.ts';
 import type { Target } from '../sim/systems/context.ts';
 import type { MoveProblem, StayProblem } from '../sim/systems/relocate.ts';
-import { contents, isRuin, middleOf } from '../sim/systems/structures.ts';
+import { contents, isRuin, middleOf, type GateLine } from '../sim/systems/structures.ts';
 import type { Drop, Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
@@ -18,6 +18,9 @@ const PROBLEMS: Record<Exclude<MoveProblem, 'same' | 'fixed'>, string> = {
   landmark: 'Not on a landmark', keepFree: 'Keep this way free', grave: 'Somebody rests here', underground: 'Not under ground',
   noBase: 'Only within the base', raid: 'Not during a raid', danger: 'Not while they are near', ruin: 'Repair it first',
 };
+
+/** Why a gate cannot be turned. */
+export const STANDS: Record<GateLine['by'], string> = { walls: 'Walls decide how it stands', land: 'Land decides how it stands' };
 
 /** A few words that stand in the world next to what they are about. */
 export interface Tag {
@@ -55,6 +58,7 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
     if (spot) {
       const [w] = STRUCTURES[spot.kind].size;
       const at = { x: spot.x + w / 2, y: spot.y + w / 2, half: w / 2, id: null };
+      if (placing.explains && spot.by) return { ...at, look: '', html: STANDS[spot.by] };
       if (spot.fresh) return { ...at, look: '', html: `${icon('check')}Walk on for the next` };
       if (spot.problem === 'same') return { ...at, look: '', html: 'Walk to its new place' };
       if (spot.problem && spot.problem !== 'fixed') return { ...at, look: 'bad', html: `${icon('close')}${PROBLEMS[spot.problem]}` };

@@ -143,6 +143,43 @@ describe('pieces in the picture', () => {
     }
   });
 
+  it('a gate is drawn in line with its walls in every state, and turns as soon as walls come or go', () => {
+    /** How far what is drawn of the gate reaches along x and along y, above the pegs that mark a piece out. Without the edge of its tile, where the walls begin. */
+    const spread = (view: StructuresView): [number, number] => {
+      const reach = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
+      for (const mesh of drawn(view)) {
+        const all = mesh instanceof InstancedMesh ? Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, new Matrix4()), new Matrix4().fromArray(mesh.instanceMatrix.array, i * 16))) : [new Matrix4()];
+        for (const c of all.flatMap((m) => corners(mesh.geometry, m, { x: X, y: sim.area.height[Y * sim.area.w + X]! / 2, z: Y }))) {
+          const [x, y, z] = c.split(',').map(Number) as [number, number, number];
+          if (y < 50 || x <= 0 || x >= 100 || z <= 0 || z >= 100) continue;
+          [reach[0], reach[1], reach[2], reach[3]] = [Math.min(reach[0], x), Math.max(reach[1], x), Math.min(reach[2], z), Math.max(reach[3], z)];
+        }
+      }
+      return [reach[1] - reach[0], reach[3] - reach[2]];
+    };
+    const { sim, view } = field();
+    const gate = raise(sim, 'gate', X, Y, 0);
+    const states: [string, () => void][] = [
+      ['closed', () => {}],
+      ['open', () => standAt(sim, X + 0.5, Y + 0.5)],
+      ['damaged', () => (standAt(sim, X - 3, Y + 0.5), (gate.hp = STRUCTURES.gate.hp / 2))],
+      ['half built', () => Object.assign(gate, { done: false, solid: false, put: { wood: 4 } })],
+      ['ruined', () => Object.assign(gate, { done: true, ruin: 1 })],
+    ];
+    for (const [name, change] of states) {
+      change();
+      for (const axis of [0, 1]) {
+        const walls = [-1, 1].map((side) => raise(sim, 'wall', X + (axis ? 0 : side), Y + (axis ? side : 0)));
+        view.update(sim, VIEW, 0);
+        const [x, y] = spread(view);
+        expect(axis ? y - x : x - y, `${name}, walls along ${axis ? 'y' : 'x'}: ${x} by ${y}`).toBeGreaterThan(5);
+        expect([...view.tall(X + 0.5, Y - 3, 14)].find((t) => t.x === X + 0.5 && t.z === Y + 0.5)!.rot! % 2, `${name}, what it covers`).toBe(axis);
+        sim.state.structures = sim.state.structures.filter((s) => !walls.includes(s));
+        sim.base.refresh();
+      }
+    }
+  });
+
   it('a flame stands on whatever burns, and goes when it is out', () => {
     for (const kind of ['campfire', 'standingTorch'] as const) {
       const { sim, view } = field();

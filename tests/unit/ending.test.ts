@@ -2,6 +2,7 @@ import { type BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMate
 import { describe, expect, it } from 'vitest';
 import { CAPTURE } from '../../src/data/caves.ts';
 import { END, END_OF_FIRE, endAt } from '../../src/data/endScene.ts';
+import { SITES } from '../../src/data/island.ts';
 import { ITEM_IDS, ITEMS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { Shot, Track } from '../../src/data/scenes.ts';
@@ -18,13 +19,15 @@ import { fatesOf } from '../../src/render/scenes/plot.ts';
 import { keysOf, numberAt } from '../../src/render/scenes/track.ts';
 import { dressOf } from '../../src/render/structures.ts';
 import { hashState } from '../../src/sim/save.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { newGame } from '../../src/sim/newGame.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { burning, middleOf } from '../../src/sim/systems/structures.ts';
 import type { Drop } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
+import { clear } from '../helpers/build.ts';
 import { ENDS, type End } from '../helpers/ends.ts';
-import { die } from '../helpers/ruins.ts';
+import { die, plant } from '../helpers/ruins.ts';
 
 /** What the scene of a survivor's end shows is what there was and what there will be, wherever they died. That it plays, stops and leads on is in `tests/e2e/ending.spec.ts`. */
 
@@ -114,12 +117,14 @@ function open(group: Group, before: Object3D[], turn: number, geometry: string |
   return seen / all;
 }
 
-/** What the game would show of its own pieces, found by model and place. */
+/** What the game would show of its own pieces, found by model, place and the way that it is turned. */
 function missing(sim: Sim, all: Map<string, Matrix4[]>, near: { x: number; y: number }, reach: number): string[] {
   return sim.state.structures.filter((s) => s.area === 'island' && Math.hypot(middleOf(s).x - near.x, middleOf(s).y - near.y) < reach).filter((s) => {
     const { look, lean } = dressOf(sim, s);
     const { x, y } = middleOf(s);
-    return !(all.get(structureGeometry(look).uuid) ?? []).some(({ elements: e }) => Math.abs(e[12]! - x) < 1e-3 && Math.abs(e[14]! - y) < 1e-3 && Math.abs(e[4]! - lean[0]) < 1e-3 && Math.abs(e[6]! - lean[1]) < 1e-3 && Math.abs(e[5]! - 1) < 1e-3);
+    const [cos, sin] = ([[1, 0], [0, -1], [-1, 0], [0, 1]] as const)[s.rot];
+    return !(all.get(structureGeometry(look).uuid) ?? []).some(({ elements: e }) => Math.abs(e[12]! - x) < 1e-3 && Math.abs(e[14]! - y) < 1e-3 && Math.abs(e[4]! - lean[0]) < 1e-3 && Math.abs(e[6]! - lean[1]) < 1e-3 && Math.abs(e[5]! - 1) < 1e-3
+      && Math.abs(e[0]! - cos) < 1e-3 && Math.abs(e[8]! - sin) < 1e-3);
   }).map((s) => `${s.kind} ${s.id}`);
 }
 
@@ -318,6 +323,29 @@ describe('what the ends above are there for', () => {
       grows(k);
       expect(missing(theirs, shown(group), { x: old[0]!.x, y: old[0]!.y }, 20), `at ${k}`).toEqual([]);
     }
+  });
+
+  it('is a gate at a corner that is in line with the one wall that is left to it', () => {
+    const { was, will } = after('in a camp with gates at corners');
+    const way = new Map(was.structures.map((s) => [s.id, s.rot]));
+    expect(will.structures.filter((s) => s.kind === 'gate' && s.rot !== way.get(s.id)).length).toBeGreaterThan(0);
+  });
+
+  it('is an old ruin whose gate turns because a wall beside it falls, and so does not stay as it is', () => {
+    const sim = newGame({ seed: 5, area: 'island', peaceful: true });
+    const { x, y } = SITES.find((s) => s.region === 'fen')!;
+    clear(sim, x, y, 4);
+    const gate = plant(sim, 'gate', x, y, { ruin: 1 });
+    const old = plant(sim, 'wall', x, y - 1, { ruin: 1 });
+    const own = plant(sim, 'wall', x - 1, y);
+    sim.base.refresh();
+    const will = structuredClone(sim.state);
+    will.structures = will.structures.filter((s) => s.id !== own.id);
+    const fates = fatesOf(sim, new Sim(will), sim.area);
+    expect([gate.rot, will.structures.find((s) => s.id === gate.id)!.rot]).toEqual([0, 1]);
+    const fate = (id: number) => fates.find((f) => f.s.id === id)!;
+    expect(fate(old.id)).toMatchObject({ at: null, falls: false });
+    expect(fate(gate.id)).toMatchObject({ at: expect.any(Number) as number, falls: false });
   });
 
   it('is a camp whose owner lies somewhere else, so that only the pieces themselves say which trees are in the way', () => {
