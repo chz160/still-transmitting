@@ -369,13 +369,12 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
  * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message. A station is heard by what it does, a step that is done by the last thing that was
- * done for it, and what comes onto the ring by whatever it was taken out of. A lamp that comes on outside of the picture, as here, says nothing: see `lampOn` in main.ts.
+ * done for it, and what comes onto the ring by whatever it was taken out of. The thin note comes from the beacon, which
+ * this map does not have: it is heard and marked in puzzles.spec.ts.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'lampOn'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'thin'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong'];
-/** This one comes from the beacon, wherever in the world it happens. */
-const AFAR: SimEvent['type'][] = ['thin'];
 /** These only ever happen where the player has a hand on something, or right after it in the same room, and are told by what is seen of it (`told` in SOUND_CUES). A mark would say that somebody is there. */
 const AT_HAND: SimEvent['type'][] = ['rubs', 'lever', 'gate', 'slides'];
 
@@ -393,7 +392,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       });
       return { played: window.__played, marks };
     };
-    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at, ...('at' in event && { at }) }), right, up, type);
+    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at, ...('at' in event && typeof event.at === 'object' && { at }) }), right, up, type);
     return {
       events: events.map((e) => ({ type: e.type, right: one(e, 9, 0), above: one(e, 0, 9), breaker: one(e, 9, 0, 'breaker'), hollow: one(e, 9, 0, 'hollow') })),
       sounds: sounds.map((name) => ({ name, ...listen((at) => inner.playAt(name, at.x, at.y), -9, 0) })),
@@ -403,6 +402,12 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
   }, [Object.values(EVENTS), Object.keys(SOUND_CUES), MIDNIGHT] as const);
 
   for (const e of result.events) {
+    // Lamps come on one after the other through a whole cave. Only those in the picture are heard, so none of them ever needs a mark.
+    if (e.type === 'lampOn') {
+      expect(e.right.played.length, 'a lamp in the picture is heard').toBe(1);
+      expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => o.marks)).toEqual([]);
+      continue;
+    }
     for (const [name, way] of [['right', [1, 0]], ['above', [0, 1]], ['breaker', [1, 0]], ['hollow', [1, 0]]] as const) {
       const { played, marks } = e[name];
       const where = `${e.type} ${name}`;
@@ -410,7 +415,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       expect(played.length > 0, `${where} is heard`).toBe(!SILENT.includes(e.type));
       expect(placed.length > 0, `${where} has a direction`).toBe(!SILENT.includes(e.type) && !TOLD.includes(e.type));
       expect(marks.length, `${where}: marks`).toBe(placed.length && !AT_HAND.includes(e.type) ? 1 : 0);
-      if (!AFAR.includes(e.type)) for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
+      for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
     }
   }
   for (const s of result.sounds) {

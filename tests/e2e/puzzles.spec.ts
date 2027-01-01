@@ -110,6 +110,9 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await beside(page, 'tideBox', 'Throw');
   await press(page, 20);
   expect(await stepsOf(page)).toContain('tideLever');
+  // The beacon has less for a while: heard in the radio, and seen at the edge for as long.
+  expect(await page.evaluate(() => (window.__game as unknown as { sound: { log: string[] } }).sound.log)).toContain('thin');
+  await expect(page.locator('.cues i[data-look=thin]')).toHaveCount(1);
   // Nothing to press while the lamps come on, so that nobody walks out by mistake.
   await expect(action(page)).toHaveAttribute('aria-label', 'Nothing nearby');
   await frames(page, 300);
