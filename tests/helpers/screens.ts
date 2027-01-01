@@ -10,6 +10,7 @@ import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { VALE_MET } from '../../src/data/valeScene.ts';
 import { WARDEN_MET } from '../../src/data/wardenScene.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
+import { GOALS_SEEK } from '../../src/data/story.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -151,7 +152,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { TAKE_DOWN: TAKE_DOWN.text, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { TAKE_DOWN: TAKE_DOWN.text, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, SEEKS: GOALS_SEEK.find, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -201,7 +202,9 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
+  { name: 'a line of the warning at the mast', open: (s) => s.on({ type: 'warning', x: s.g.sim.state.player.x + 20, y: s.g.sim.state.player.y - 4, line: 0 }), sees: '.cues i[data-look=voice]' },
   { name: 'the signal, and what is said about it', open: (s) => s.on({ type: 'signal', x: -300, y: 110, first: true }), sees: '.toast' },
+  { name: 'the signal, and what is said about it to whoever looks for the modulator', open: (s) => s.g.hud.onEvents([{ type: 'signal', x: -300, y: 110, first: true }], c.SEEKS), sees: '.toast.once' },
   { name: 'the signal explained, with what is said about the radio', open: (s) => (s.g.hud.toast(c.RADIO_SAID.scout, true), s.on({ type: 'signal', x: 400, y: 20, first: true })), sees: '.toast.once' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')), sees: '.wire .trace' },
   { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
@@ -307,6 +310,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'bag', open: (s) => s.bag('bag') },
   { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
   { name: 'bag, over a line about the radio that is still to be read', open: (s) => (s.g.hud.toast(c.RADIO_SAID.what, true), s.bag('bag')) },
+  { name: 'bag, while the signal is explained', open: (s) => (s.on({ type: 'signal', x: 400, y: 20, first: true }), s.bag('bag')) },
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },

@@ -132,20 +132,22 @@ function atTheEnd({ state: { finale: { stage, met, talks } } }: Sim): string {
   return talks.length ? GOALS_MET.warden : GOALS_MET.talk;
 }
 
+/** What they are here for as it stands: her, or the way to her for whoever has met her, or the modulator. */
+export const findOf = (sim: Sim): string => (seeks(sim) ? GOALS_SEEK.find : sim.state.finale.met.includes('vale') ? GOALS_MET.met : GOALS_MET.find);
+
 /** What the player is to do now, in one sentence. It goes by the same lead as the signal and knows when that is quiet, so the two never say different things. */
 export function goalOf(sim: Sim): string {
   const { end } = sim.state.finale;
   if (end) return withoutRadio(sim) ? GOALS_AFTER.captive : GOALS_AFTER[end.choice];
   if (seeks(sim)) return wayToFit(sim);
-  // Somebody has found her already.
-  return sim.state.finale.met.includes('vale') ? wayTo(sim).replace(GOALS_MET.find, GOALS_MET.met) : wayTo(sim);
+  return wayTo(sim).replace(GOALS_MET.find, findOf(sim));
 }
 
 /** The same way with other words for whoever looks for the modulator. */
 function wayToFit(sim: Sim): string {
   const lead = leadOf(sim);
   const at = heardFrom(sim, lead);
-  if (lead.item !== FITS || withoutRadio(sim)) return wayTo(sim).replace(GOALS_MET.find, GOALS_SEEK.find);
+  if (lead.item !== FITS || withoutRadio(sim)) return wayTo(sim).replace(GOALS_MET.find, findOf(sim));
   const near = at !== null && closeTo(sim, at);
   if (lead.area === sim.state.player.area) return GOALS_SEEK[near ? 'close' : 'here'];
   const inside = getArea(lead.area).cave;
