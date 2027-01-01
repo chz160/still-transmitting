@@ -494,7 +494,7 @@ What differs between them is how much is shown, and on Easy how many come only t
 | Evenings: watch, scout, probe, raid | 37, 26, 1, 0 | 54, 14, 0, 0 | 43, 20, 3, 0 |
 | Health lost to the Kept and to the Warden | 677 | 437 | 660 |
 
-**Somebody careless,** who dodges half as often and does not run in time, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. CI asks for 13 of them on Normal, so there is one to spare.
+**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. CI asks for 13 of them on Normal, so there is one to spare.
 
 The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
 

@@ -140,6 +140,53 @@ test('a blueprint from the bag: the outline goes ahead of the player, turns, and
   await expect(page.locator('.about .needs-row')).toContainText('2/10');
 });
 
+for (const [width, height] of [[915, 412], [568, 260]] as const) {
+  test(`a gate goes by the walls beside it: Turn is dimmed and says so, and is back at once in the open, at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await start(page);
+    await page.evaluate(({ x, y }) => {
+      const { sim } = window.__game;
+      for (const dy of [-2, -1, 1, 2]) sim.state.structures.push({ id: 700 + dy, area: sim.area.id, kind: 'wall', x, y: y + dy, rot: 0, put: { wood: 4 }, done: true, solid: true, hp: 160 });
+      sim.base.refresh();
+    }, AT);
+    const spot = () => page.evaluate(() => window.__game.placing.spot);
+    const turn = button(page, 'turn');
+    for (const lefty of [false, true]) {
+      const how = lefty ? 'left-handed' : 'right-handed';
+      await page.evaluate((lefty) => void document.querySelector('.hud')!.classList.toggle('lefty', lefty), lefty);
+      await choose(page, 'gate');
+      // They look at the gap between two walls.
+      const { rot, by } = (await spot())!;
+      expect([rot % 2, by], how).toEqual([1, 'walls']);
+      await expect(turn).toHaveClass(/\boff\b/);
+      await expect(page.locator('.tag')).toContainText('Gate');
+      await heard(page);
+      await turn.tap();
+      await frames(page, 2);
+      await expect(page.locator('.tag')).toHaveText('Walls decide how it stands');
+      // One sound, that of a press that does nothing.
+      expect(await heard(page), how).toEqual(['tap']);
+      expect((await spot())!.rot, how).toBe(rot);
+      const box = (await turn.boundingBox())!;
+      expect(Math.min(box.width, box.height), how).toBeGreaterThanOrEqual(48);
+      expect(await audit(page, { root: '.hud' }), how).toEqual([]);
+
+      await face(page, Math.PI);
+      expect((await spot())!.by, how).toBeUndefined();
+      await expect(turn).not.toHaveClass(/\boff\b/);
+      await expect(turn).toHaveAttribute('aria-label', 'Turn the piece');
+      await expect(page.locator('.tag')).toContainText('Gate');
+      const was = (await spot())!.rot;
+      await turn.tap();
+      await frames(page, 2);
+      expect((await spot())!.rot, how).toBe((was + 1) % 4);
+      await button(page, 'cancel').tap();
+      await frames(page, 20);
+      await face(page, 0);
+    }
+  });
+}
+
 test('walls follow one another, and cancel gives the buttons back without placing', async ({ page }) => {
   await start(page);
   await choose(page, 'wall');

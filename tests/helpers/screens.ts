@@ -212,6 +212,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'open for a blow, with its health', open: (s) => (s.foe('recover'), s.on({ type: 'keptHit', id: 77, x: 0, y: 0, dx: 1, dy: 0, damage: 20, dead: false })), sees: '.foe' },
   { name: 'placing', open: (s) => s.g.placing.start(s.g.sim, 'shelter'), sees: '.tag' },
   { name: 'placing where it cannot stand', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'gate')), sees: '.tag.bad' },
+  { name: 'placing a gate that goes by the wall beside it, and a tap on Turn', open: (s) => (s.piece('wall', { x: Math.floor(s.g.sim.state.player.x) + 2 }), s.g.placing.start(s.g.sim, 'gate'), (s.g.placing.settle = 0), s.g.placing.turn(s.g.sim)), sees: '.btn.turn-piece.off' },
   { name: 'just placed', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), (s.g.placing.laid = { ...s.g.placing.spot! }), s.g.placing.aim(s.g.sim)) },
   { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear'), sees: '.tag' },
   { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag.away' },

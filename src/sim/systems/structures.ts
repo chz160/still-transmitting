@@ -2,7 +2,7 @@ import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
-import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
+import { BUILD, COLLECTOR, FENCES, FIRE, RACK, SNARE, SPIKES, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { RUIN } from '../../data/ruins.ts';
 import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { canStand, type Walker } from '../move.ts';
@@ -131,6 +131,8 @@ export class StructureMap {
       sim.lamps.push({ kind: s.kind, area: s.area, x: at.x, y: at.y });
       this.due = Math.min(this.due, s.burns!);
     }
+    // Here and not where they are drawn: so it holds for walls that come later and for games from before, and everything that draws a gate has only to go by its `rot`.
+    for (const s of sim.state.structures) if (s.kind === 'gate') s.rot = gateTurn(gateLine(sim, sim.areaOf(s.area), s.x, s.y), s.rot);
   }
 
   /** What is built or marked out on a tile. */
@@ -169,6 +171,36 @@ export class StructureMap {
     return x0 !== x1 && y0 !== y1 && this.tall(a, y0 * a.w + x1) && this.tall(a, y1 * a.w + x0);
   }
 }
+
+/** Whether nobody walks on from a tile to the one beside it, because of the map itself: a cliff up or down, rock, a landmark or deep water. What grows or can be broken does not count, or a gate would turn when it is gone. */
+function closedByLand(a: Area, x: number, y: number, dx: number, dy: number): boolean {
+  const t = (y + dy) * a.w + x + dx;
+  return a.ground[t] === G.wall || a.ground[t] === G.deep || a.solid[t] !== 0 || Math.abs(heightAt(a, x + dx, y + dy) - heightAt(a, x, y)) > 1;
+}
+
+/** What decides along which axis a gate stands, and which: 0 for x, 1 for y, as in `rot % 2`. */
+export interface GateLine {
+  axis: 0 | 1;
+  by: 'walls' | 'land';
+}
+
+/**
+ * How a gate on this tile has to stand so that it is in line with what is beside it. Null if that decides nothing, as at a corner or in the open.
+ * The axis with more walls and gates has it, be they ruined or only marked out. If both have as many, it is the one on which the gate closes a gap.
+ */
+export function gateLine(sim: Sim, a: Area, x: number, y: number): GateLine | null {
+  const wall = (dx: number, dy: number): boolean => {
+    const s = sim.base.at(a, (y + dy) * a.w + x + dx);
+    return s !== null && FENCES.has(s.kind);
+  };
+  const shut = (dx: number, dy: number): boolean => wall(dx, dy) || closedByLand(a, x, y, dx, dy);
+  const walls = Number(wall(-1, 0)) + Number(wall(1, 0)) - Number(wall(0, -1)) - Number(wall(0, 1));
+  const more = walls || Number(shut(-1, 0) && shut(1, 0)) - Number(shut(0, -1) && shut(0, 1));
+  return more ? { axis: more > 0 ? 0 : 1, by: walls ? 'walls' : 'land' } : null;
+}
+
+/** How a gate stands that was turned like this: in line with what is beside it, and otherwise as it was turned. */
+export const gateTurn = (line: GateLine | null, rot: Turn): Turn => (line ? (((rot & 2) | line.axis) as Turn) : rot);
 
 /**
  * Whether the player sees what happens at a place, be it to somebody or to something built. Whatever is tall hides its own middle, so any side of
