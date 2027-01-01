@@ -65,7 +65,7 @@ The first four and the last are counts, and true for any phone of that size. The
 
 The first run of the last fight was at medium quality for 27 of its 50 seconds. It did not happen again in the same scene with the same moves, so it was probably something else on the phone, but what is not known.
 
-**How much room is left,** from the same phone on the same evening, versions 8b4475c (and 2f3efc0 for the first raid). After its 50 seconds of play the page draws the scene with 2 and 3 times the pixels of the highest quality:
+**How much room is left,** from the same phone on the same evening, versions 8b4475c (and 2f3efc0 for the first raid). After its 50 seconds of play the page draws the scene with 2 and 3 times the pixels of the highest quality, for 5 seconds each. The number is the middle one of those seconds, so a short stop would not show in it:
 
 | | Raid, 1st run | 2nd | Pinewood | Last fight |
 |---|---:|---:|---:|---:|
@@ -76,7 +76,7 @@ The first run of the last fight was at medium quality for 27 of its 50 seconds. 
 | Main thread of 16.7 ms, mean and slowest 1% | 37%, 63% | 39%, 70% | 30%, 57% | 32%, 59% |
 | Frames a second with 2 and 3 times the pixels | not measured | 60, 60 | 60, 60 | 60, 60 |
 
-So the graphics chip of this phone has clear room in all three scenes, and the main thread is busy for about a third of the time. The one stop of 108 ms in the raid came once in two runs; its cause is not known.
+So the graphics chip of this phone has clear room in all three scenes, and the main thread is busy for about a third of the time. The stop of 108 ms came once in the three raids that were recorded; its cause is not known.
 Heat, battery, long play and a slower phone have not been measured.
 
 **The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
