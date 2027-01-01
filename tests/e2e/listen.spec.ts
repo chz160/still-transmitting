@@ -49,7 +49,7 @@ async function take(t: Take, rate = RATE): Promise<[Float32Array, Float32Array]>
   return [unpack(r.left), unpack(r.right)];
 }
 
-const LOOKS: readonly MarkLook[] = ['sign', 'alarm', 'call', 'threat', 'beacon'];
+const LOOKS: readonly MarkLook[] = ['sign', 'alarm', 'call', 'threat', 'beacon', 'voice'];
 const lookOf = (n: SoundName): MarkLook | null => ((c) => ('mark' in c ? c.mark : 'like' in c ? c.like : null))(SOUND_CUES[n]);
 /** What the player makes as well: these sounds are known by where they come from. */
 const COMMON: readonly SoundName[] = ['step', 'splash', 'swing', 'chop', 'mine', 'rustle', 'open', 'pickup', 'dodge', 'shoot'];
@@ -401,5 +401,5 @@ test('the sounds of the whole game take little memory', async () => {
   const mb = await page.evaluate(() => window.__audio.bank.bytes / 1024 / 1024);
   console.log(`all sounds: ${mb.toFixed(1)} MB`);
   expect(mb).toBeLessThan(16);
-  expect(Object.keys(MARKS).length).toBe(8);
+  expect(Object.keys(MARKS).length).toBe(9);
 });

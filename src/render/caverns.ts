@@ -111,17 +111,17 @@ export class CavernsView {
     return p.mesh;
   }
 
-  update(sim: Sim): void {
+  /** `mid` is what the picture is about, and `t` how far the root is in its breath. */
+  update(sim: Sim, mid: { x: number; y: number } = sim.state.player, t = breathAt(sim)): void {
+    const { x, y } = mid;
     const dead = isSilent(sim);
     if (sim.area !== this.area || dead !== this.dead) this.build(sim.area, dead);
     if (!this.patches.length) return;
-    const p = sim.state.player;
-    if (!(Math.abs(p.x - this.x) < STEP && Math.abs(p.y - this.z) < STEP)) {
-      [this.x, this.z] = [p.x, p.y];
-      for (const o of this.patches) o.near(p.x, p.y);
+    if (!(Math.abs(x - this.x) < STEP && Math.abs(y - this.z) < STEP)) {
+      [this.x, this.z] = [x, y];
+      for (const o of this.patches) o.near(x, y);
     }
     if (!this.clouds) return;
-    const t = breathAt(sim);
     for (const o of this.pores) this.raise(o, 0.8 + swollen(t) * 1.6);
     const blown = (t - BREATH.swell) / BREATH.blows;
     this.clouds.visible = blown >= 0 && blown < 1.3;

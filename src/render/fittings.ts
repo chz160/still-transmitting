@@ -39,6 +39,7 @@ export class FittingsView {
   private dead = false;
   private fixed: Mesh[] = [];
   private clues: Mesh[] = [];
+  private open = true;
 
   constructor(private material: Material) {}
 
@@ -53,7 +54,8 @@ export class FittingsView {
     return mesh;
   }
 
-  update(sim: Sim): void {
+  /** `clues` is false for a picture that gives nothing away of what there is to be found. */
+  update(sim: Sim, clues = true): void {
     const { area } = sim;
     const dead = isSilent(sim);
     if (area !== this.area || dead !== this.dead) {
@@ -62,7 +64,10 @@ export class FittingsView {
       for (const mesh of [...this.fixed, ...this.clues]) mesh.removeFromParent();
       this.fixed = (area.cave?.lamps ?? []).map((l) => this.stand(dead && l.kind === 'rootLight' && inLastRoom(area, l) ? deadKnot() : lampGeometry(l.kind), area, l.x, l.y - (l.kind === 'mouth' ? 0.38 : 0)));
       this.clues = (area.cave?.clues ?? []).map(({ id, x, y }) => this.stand(clueOf(id), area, x, y));
+      this.open = true;
     }
+    if (clues !== this.open) for (const mesh of this.clues) mesh.visible = clues;
+    this.open = clues;
   }
 
   /** Something to look at as it is drawn, by its place in the list of the area, to put a line around it. */

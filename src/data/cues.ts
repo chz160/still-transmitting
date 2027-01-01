@@ -26,16 +26,18 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Eight looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
+/** Nine looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
 export const MARKS = {
   /** Only a bird. Nobody has to look there. */
   bird: { ms: 900, size: 18 },
   /** An animal that does no harm. Smaller than any that may be a danger, so that nobody takes it for one of the Kept. */
   beast: { ms: 1000, size: 22 },
-  /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: a point with waves around it. */
+  /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: an arrow with waves behind it, because it is there to be followed. */
   beacon: { ms: 3000, size: 38 },
   /** The beacon again, while somebody takes power from it: only the waves, thin and broken. Nobody is to follow that, so there is no arrow. */
   thin: { ms: 3000, size: 38 },
+  /** The beacon says its warning, over there. Nobody is to follow that, so it is no arrow: a point with waves around it. */
+  voice: { ms: 3000, size: 38 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
   /** An animal that is a reason to take care: it has run from the Kept, or it is a boar. */
@@ -98,7 +100,7 @@ export const SOUND_CUES = {
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
   /** The beacon says what it warns of. The words are on the screen at the same time. */
-  warning: { mark: 'beacon', far: true },
+  warning: { mark: 'voice', far: true },
   ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },

@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { RADIO_SAID } from '../../src/data/music.ts';
-import { SIGNAL_WORDS } from '../../src/data/signal.ts';
+import { SIGNAL_TOLD, SIGNAL_WORDS } from '../../src/data/signal.ts';
 import { stored } from '../helpers/address.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
+import { TIME } from '../../src/data/light.ts';
+import type { Sim } from '../../src/sim/sim.ts';
+import type { GameState } from '../../src/sim/types.ts';
 import { settle, show, stage, WIDE, type Stage } from '../helpers/screens.ts';
 
 /** What tells the story after the opening: the notes and the pages that they are read on, the journal and the signal. That each clue is where it should be is in caves.spec.ts. */
@@ -61,7 +65,7 @@ test.describe('with the scenes', () => {
   test.use({ storageState: stored({}) });
   const scene = (page: Page) => page.evaluate(() => (window.__game as unknown as { scenes: { at: { scene: string } | null } }).scenes.at?.scene ?? null);
 
-  test('whoever skips the opening with one tap still hears whom to find and where to look, and the next survivor has neither again', async ({ page }) => {
+  test('whoever skips the opening with one tap still hears whom to find and what to follow, and the next survivor hears that again, but sees no opening', async ({ page }) => {
     await open(page);
     await button(page, 'Play').tap();
     await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
@@ -100,9 +104,151 @@ test.describe('with the scenes', () => {
       Object.assign(state, { kept: [], animals: [], visits: null });
       state.story.next = state.tick + 1;
       window.__frames(6);
-      return { marks: document.querySelectorAll('.cues [data-look=beacon]').length, said: [...document.querySelectorAll('.toast.once')].length };
+      return { marks: document.querySelectorAll('.cues [data-look=beacon]').length, said: [...document.querySelectorAll('.toast.once')].map((e) => e.textContent) };
     });
-    expect(heard).toEqual({ marks: 1, said: 0 });
+    expect(heard).toEqual({ marks: 1, said: [SIGNAL_WORDS] });
+  });
+
+  /** The next signal, once `radio` has been said about the talk of the Kept. What there is to read then, and how long the mark stays. */
+  const signal = (page: Page, radio = '') => page.evaluate((radio) => {
+    const g = window.__game as unknown as TestWindow['__game'] & { cards: { quiet: number; stopped: number }; hud: { toast(text: string, radio?: boolean): void } };
+    document.querySelectorAll('.toast').forEach((e) => e.remove());
+    g.hud.marks.clear();
+    // It is long since anything else was explained.
+    Object.assign(g.cards, { quiet: 99, stopped: 99 });
+    if (radio) g.hud.toast(radio, true);
+    Object.assign(g.sim.state, { kept: [], animals: [], visits: null });
+    Object.assign(g.sim.state.player.needs, { thirst: 100, warmth: 100, hunger: 100 });
+    g.sim.state.story.next = g.sim.state.tick + 1;
+    window.__frames(3);
+    const mark = document.querySelector('.cues [data-look=beacon]')!;
+    return { said: [...document.querySelectorAll('.toast')].map((e) => e.textContent), stays: Number.parseFloat(getComputedStyle(mark).animationDuration) };
+  }, radio);
+  /** A game that has begun, with all that is told to a new player. */
+  async function ashore(page: Page): Promise<void> {
+    await open(page);
+    await button(page, 'Play').tap();
+    await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
+    await button(page, 'Skip').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await holdMessages(page);
+    await frames(page, 5);
+  }
+  const EXPLAINED = { said: [SIGNAL_WORDS], stays: 5 };
+  const ALONE = { said: [], stays: 3 };
+
+  test('whoever does not follow the signal is told a few times that it can be followed, also after a reload, and never together with words about the talk of the Kept', async ({ page }) => {
+    await ashore(page);
+    expect(await signal(page, RADIO_SAID.scout)).toEqual({ said: [RADIO_SAID.scout], stays: 3 });
+    expect(await signal(page)).toEqual(EXPLAINED);
+    expect(await signal(page, RADIO_SAID.scout)).toEqual({ said: [RADIO_SAID.scout], stays: 3 });
+    await close(page);
+    await button(page, 'Continue').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await holdMessages(page);
+    for (let n = 1; n < SIGNAL_TOLD.together; n++) expect(await signal(page), `time ${n + 1}`).toEqual(EXPLAINED);
+    expect(await signal(page), 'the same day').toEqual(ALONE);
+    for (let n: number = SIGNAL_TOLD.together; n < SIGNAL_TOLD.times; n++) {
+      await dayLater(page);
+      expect(await signal(page), `time ${n + 1}`).toEqual(EXPLAINED);
+    }
+    await dayLater(page);
+    for (let n = 0; n < 2; n++) expect(await signal(page)).toEqual(ALONE);
+  });
+
+  /** They walk to where it leads, and back. */
+  const walk = (page: Page) => page.evaluate(() => {
+    const g = window.__game;
+    const { player: p } = g.sim.state;
+    const { x, y } = g.sim.area.places.find((o) => o.id === 'tidewell')!.mouth!;
+    const at = { x: x + 9, y: y + 9 };
+    Object.assign(p, at, { prevX: at.x, prevY: at.y });
+    window.__frames(3);
+    Object.assign(p, { x: 106.5, y: 176.5, prevX: 106.5, prevY: 176.5 });
+  });
+  const dayLater = (page: Page) => page.evaluate((ticks) => {
+    const g = window.__game;
+    g.sim.state.tick += ticks;
+    // Or rain that is due by then would be announced now.
+    g.setWeather('clear');
+  }, TIME.day * TICK_RATE);
+  const told = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('still-transmitting/told') ?? '{}') as { said?: string[] }).said ?? []);
+
+  test('whoever has followed it twice is not told again, but after once, which may be luck, they are', async ({ page }) => {
+    await ashore(page);
+    expect(await signal(page)).toEqual(EXPLAINED);
+    await walk(page);
+    expect(await signal(page)).toEqual(EXPLAINED);
+    await walk(page);
+    await dayLater(page);
+    expect(await signal(page)).toEqual(ALONE);
+  });
+
+  test('a save that is opened at the place where the last signal led is not taken for a walk there', async ({ page }) => {
+    await ashore(page);
+    expect(await signal(page)).toEqual(EXPLAINED);
+    await page.evaluate(() => {
+      const g = window.__game as unknown as { sim: Sim; show(sim: Sim): void; play(): void };
+      const state = structuredClone(g.sim.state);
+      const { x, y } = g.sim.area.places.find((o) => o.id === 'tidewell')!.mouth!;
+      Object.assign(state.player, { x: x + 9, y: y + 9, prevX: x + 9, prevY: y + 9 });
+      const Own = g.sim.constructor as new (s: GameState) => Sim;
+      g.show(new Own(state));
+      g.play();
+      window.__frames(5);
+    });
+    expect((await told(page)).filter((w) => w.startsWith('signal'))).toEqual(['signal 1 1 1']);
+  });
+
+  test('without the tips, what the Kept say has to wait as well while the signal is explained', async ({ page }) => {
+    await ashore(page);
+    await page.evaluate(() => (window as unknown as { __settings: { set(o: object): void } }).__settings.set({ tips: false }));
+    expect(await signal(page)).toEqual(EXPLAINED);
+    // They have calmed down, and the radio has a line about that.
+    const lines = await page.evaluate(() => {
+      const { radio } = window.__game as unknown as { radio: { was: string | null; said: string[] } };
+      Object.assign(radio, { was: 'scout', said: ['scout'] });
+      window.__game.sim.state.attention.stage = 'watch';
+      const look = () => [...document.querySelectorAll('.toast')].map((e) => e.textContent);
+      window.__frames(5);
+      const during = look();
+      document.querySelectorAll('.toast').forEach((e) => e.remove());
+      window.__frames(5);
+      return { during, after: look() };
+    });
+    expect(lines).toEqual({ during: [SIGNAL_WORDS], after: [RADIO_SAID.watch] });
+  });
+
+  test('the words wait for a later signal if there is no room for the arrow they speak of', async ({ page }) => {
+    await ashore(page);
+    await page.evaluate(() => {
+      const all = document.createElement('div');
+      all.className = 'readout wall';
+      all.style.cssText = 'position: fixed; inset: 0; transform: none; opacity: 0';
+      document.querySelector('.hud')!.append(all);
+    });
+    expect(await signal(page)).toEqual(ALONE);
+    expect((await told(page)).filter((w) => w.startsWith('signal'))).toEqual([]);
+    await page.evaluate(() => document.querySelector('.wall')!.remove());
+    expect(await signal(page)).toEqual(EXPLAINED);
+  });
+
+  test('the arrow waits behind the bag for as long as its words, and goes with them when the place is another', async ({ page }) => {
+    await open(page);
+    await button(page, 'Play').tap();
+    await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
+    await button(page, 'Skip').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await frames(page, 5);
+    expect(await signal(page)).toEqual(EXPLAINED);
+    const there = () => page.evaluate(() => [document.querySelectorAll('.toast.once').length, document.querySelectorAll('.cues [data-look=beacon]').length]);
+    await page.locator('[data-b=bag]').tap();
+    await page.waitForTimeout(6000);
+    await page.locator('.menu [data-do=close]').tap();
+    await frames(page, 2);
+    expect(await there()).toEqual([1, 1]);
+    await page.evaluate(() => (window.__game as unknown as { leaveMap(): void }).leaveMap());
+    expect(await there()).toEqual([0, 0]);
   });
 });
 
@@ -289,7 +435,7 @@ test('a dot in the bag leads to a new note, wherever the bag was left', async ({
   await expect(tab).not.toHaveClass(/news/);
 });
 
-test('the signal is seen as well as heard, points to where it leads, and is explained the first time and not again', async ({ page }) => {
+test('the signal is seen as well as heard, points to where it leads, and without the tips is explained the first time and not again', async ({ page }) => {
   await begin(page);
   await holdMessages(page);
   const next = (more: object = {}) => page.evaluate((more) => {
@@ -351,13 +497,111 @@ test('the beacon and the talk of the Kept come over one radio, and are never exp
   expect(said.later).toEqual([RADIO_SAID.what]);
 });
 
+for (const [width, height] of [[915, 412], [568, 260]] as const) test(`while the signal is explained there is always an arrow, beside whatever else is heard from there, at ${width}x${height} by either hand`, async ({ page }) => {
+  await stage(page, width, height);
+  await holdMessages(page);
+  const seen = await page.evaluate((words) => {
+    const LOOKS = ['sign', 'alarm', 'call', 'threat'] as const;
+    const out: { where: string; arrows: number; others: number; overlap: number; off: number; covered: string[] }[] = [];
+    for (const left of [false, true]) {
+      (window as unknown as { __settings: { set(o: object): void } }).__settings.set({ left });
+      for (const order of ['before', 'after', 'around'] as const) for (let way = 0; way < 16; way++) {
+        const s = window.__stage;
+        s.fresh();
+        const { hud } = s.g;
+        hud.marks.clear();
+        const at = (way / 16) * 2 * Math.PI;
+        const cue = (a: number, look: (typeof LOOKS)[number] | 'beacon', spoken = false) => hud.cue(Math.cos(a), Math.sin(a), look, 1e6, spoken);
+        // The same direction, or nearly so, and from all sides.
+        const danger = () => LOOKS.forEach((look, i) => cue(order === 'around' ? at + (i * Math.PI) / 2 : at + i * 0.02, look));
+        if (order !== 'after') danger();
+        const room = hud.hasRoomForArrow(Math.cos(at), Math.sin(at), 'Find Vale.');
+        hud.toast(words, false, 1e6);
+        cue(at, 'beacon', true);
+        if (order === 'after') danger();
+        window.__frames(2);
+        const all = [...document.querySelectorAll<HTMLElement>('.cues i')];
+        const arrows = all.filter((e) => e.dataset.look === 'beacon');
+        const where = `${left ? 'left' : 'right'}, ${order}, ${way}`;
+        if (!room) out.push({ where: `${where}: no room`, arrows: arrows.length, others: 0, overlap: 0, off: 0, covered: [] });
+        if (!room || !arrows[0]) continue;
+        // Without the turn and the growth of its first moments.
+        const mid = (e: HTMLElement) => ({ x: Number.parseFloat(e.style.left), y: Number.parseFloat(e.style.top), r: Number.parseFloat(e.style.getPropertyValue('--size')) / 2 });
+        const own = mid(arrows[0]);
+        const rest = all.filter((e) => e !== arrows[0]).map(mid);
+        const layer = document.querySelector('.cues')!.getBoundingClientRect();
+        const covered = [...document.querySelectorAll<HTMLElement>('.hud :is(.toast, .btn, .bar, .clock, .need)')].filter((e) => {
+          const b = e.getBoundingClientRect();
+          const [x, y] = [own.x + layer.left, own.y + layer.top];
+          return b.width && Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) < own.r * 0.8 && !e.classList.contains('toast');
+        }).map((e) => e.className);
+        const turn = Number.parseFloat(arrows[0].style.getPropertyValue('--turn'));
+        out.push({ where, arrows: arrows.length, others: rest.length, overlap: Math.max(0, ...rest.map((o) => o.r + own.r - Math.hypot(o.x - own.x, o.y - own.y))), off: Math.abs(Math.sin(turn - Math.atan2(-Math.sin(at) * 0.62, Math.cos(at)))), covered });
+      }
+    }
+    return out;
+  }, SIGNAL_WORDS);
+  expect(seen).toHaveLength(96);
+  const roomy = seen.filter((s) => !s.where.endsWith('no room'));
+  // Where there is none the words are held back. That has to be rare, or they would never come.
+  console.log(`${width}x${height}: room for the arrow in ${roomy.length} of ${seen.length}`);
+  expect(roomy.length).toBeGreaterThan(seen.length * 0.8);
+  for (const s of seen) expect(s.arrows, s.where).toBe(1);
+  for (const s of roomy) {
+    expect(s.others, s.where).toBeGreaterThan(0);
+    expect(s.off, s.where).toBeLessThan(0.01);
+    expect(s.covered, s.where).toEqual([]);
+    // What comes later may leave no room, and then it lies on top. Before the words are said there is a place of its own.
+    if (!s.where.includes('after')) expect(s.overlap, s.where).toBeLessThan(1);
+  }
+});
+
+test('the arrow of the signal is drawn with its tip to where it leads, and its waves behind it', async ({ page }) => {
+  await stage(page);
+  await page.evaluate(() => void window.__stage.fresh());
+  await page.addStyleTag({ content: 'body > *, .hud > * { visibility: hidden !important } html, body { background: #000 !important } .cues i { visibility: visible !important; animation: none !important; opacity: 1 !important; scale: 1 !important }' });
+  for (let way = 0; way < 8; way++) {
+    const at = await page.evaluate((way) => {
+      const a = (way / 8) * 2 * Math.PI;
+      const { hud } = window.__stage.g;
+      hud.marks.clear();
+      hud.cue(Math.cos(a), Math.sin(a), 'beacon', 1e7);
+      window.__frames(1);
+      const el = document.querySelector<HTMLElement>('.cues i')!;
+      const layer = document.querySelector('.cues')!.getBoundingClientRect();
+      return { x: layer.left + Number.parseFloat(el.style.left), y: layer.top + Number.parseFloat(el.style.top), turn: Math.atan2(-Math.sin(a) * 0.62, Math.cos(a)) };
+    }, way);
+    const shot = await page.screenshot({ clip: { x: at.x - 30, y: at.y - 30, width: 60, height: 60 } });
+    const ends = await page.evaluate(async ([png, turn]) => {
+      const map = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = new OffscreenCanvas(map.width, map.height).getContext('2d')!;
+      c.drawImage(map, 0, 0);
+      const { data } = c.getImageData(0, 0, map.width, map.height);
+      const ink: [along: number, aside: number][] = [];
+      for (let i = 0; i < data.length; i += 4) {
+        // Only its own pale green.
+        if (data[i + 1]! < 170) continue;
+        const [x, y] = [((i / 4) % map.width) - map.width / 2, Math.floor(i / 4 / map.width) - map.height / 2];
+        ink.push([x * Math.cos(turn) + y * Math.sin(turn), y * Math.cos(turn) - x * Math.sin(turn)]);
+      }
+      const [from, to] = [Math.min(...ink.map(([a]) => a)), Math.max(...ink.map(([a]) => a))];
+      const wide = (part: typeof ink) => Math.max(...part.map(([, b]) => b)) - Math.min(...part.map(([, b]) => b));
+      const length = to - from;
+      return { dots: ink.length, tip: wide(ink.filter(([a]) => a > to - length * 0.15)) / length, tail: wide(ink.filter(([a]) => a < from + length * 0.15)) / length };
+    }, [shot.toString('base64'), at.turn] as const);
+    expect(ends.dots, `way ${way}`).toBeGreaterThan(100);
+    // It comes to a point in front, and is broad behind.
+    expect(ends.tip, `way ${way}`).toBeLessThan(ends.tail * 0.8);
+  }
+});
+
 test('the mark of the signal looks like none of the warnings, and holds still with less shaking', async ({ page }) => {
   await stage(page);
   const look = (lessShake: boolean) => page.evaluate((lessShake) => {
     (window as unknown as { __settings: { set(o: object): void } }).__settings.set({ lessShake });
     const s = window.__stage;
     s.fresh();
-    return (['sign', 'alarm', 'call', 'threat', 'beast', 'bird', 'beacon'] as const).map((name, i) => {
+    return (['sign', 'alarm', 'call', 'threat', 'beast', 'bird', 'voice', 'beacon'] as const).map((name, i) => {
       s.g.hud.marks.clear();
       s.g.hud.cue(Math.cos(i), Math.sin(i), name, 1e6);
       window.__frames(1);
@@ -368,6 +612,8 @@ test('the mark of the signal looks like none of the warnings, and holds still wi
   const all = await look(false);
   const own = all.find((m) => m.name === 'beacon')!;
   for (const m of all) if (m !== own) expect(m.art, m.name).not.toBe(own.art);
+  // Nobody is to follow the warning at the mast, so it must not have an arrow.
+  expect(new Set(all.map((m) => m.art + m.colour)).size).toBe(all.length);
   const still = (await look(true)).find((m) => m.name === 'beacon')!;
   expect(still.art).toBe(own.art);
   expect(still.moves).not.toBe(own.moves);

@@ -76,7 +76,7 @@ No time has passed, all that they had is with them, and all that they have built
 | The mast | Dark and silent for good. No glow, no signal in the radio | Its lamps beat as before. Within 14 m of it is a **safe zone** |
 | The Kept | Nobody leads them. Whatever adds to their attention counts half. A raid is at most 3 strong, and a Caller calls nobody to it. The rest is as before | As before, but none of them goes into the safe zone. Whoever is after a player who goes in there gives up and goes away. If a raid comes for somebody who is in there, it is over for that night. What is built in there is left alone, also when nobody is there to see |
 | The last room | The root is dead: no light in it, nor in what grows on the walls of this room, no breath, no spores from its pores. In the rooms before it some of that still shines. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
-| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast |
+| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast that is no arrow |
 | The journal | Says what was decided, and that nobody will come after this light again | Says what was decided, and that the mast is safe |
 
 - **The spores before the mouth** of the last cave stay in both, and so does what grows in the others: that takes longer to go than anybody will be there.
@@ -110,6 +110,7 @@ What the sea left lies on the nearest level spot, stays there until the player h
 - **It is seen once.** Whoever closes the game in the middle finds the pause page, and "Continue" goes on with the shot in which they were. Once it is over or skipped it does not come back. The title has "See the opening" from then on.
 - **Less flashing:** no days run by in shot 3 and only the plants grow, the beacon shines steadily, and every picture comes out of the dark in two seconds. **Less shaking:** the blows against the rocks do not shake the picture.
 - It works without sound: everything that is heard is seen. Nobody speaks.
+- **The first time in each cave, and at the beacon** (#138), there is a short look at the place, without words: 4.4 s into the dark of the cave, and 6 s up along the mast, at the hour and in the weather of the game. Each comes once in a game (`DECISIONS.md`).
 
 ## 2. Time
 
@@ -814,7 +815,7 @@ Who has read one looks at it again in the journal. Those of the expedition write
 
 Not to be said by anything before the fight is over: that Vale would die with the root, and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
-**The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
+**The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her signal. Follow the arrow."
 
 **The goal** stands above the notes in the journal, in one sentence that is true at that moment and can be understood alone. Where the signal keeps quiet because it leads to somewhere close by, it says that they are close. It never names a cave that nobody has seen, nor gear that nobody has held.
 
@@ -822,11 +823,12 @@ Not to be said by anything before the fight is over: that Vale would die with th
 
 - **It leads** to the next cave that can be opened, and to the Choir in the end: from there backwards, whatever still shuts a cave asks for its key gear, and that for the cave it lies in. If the gear has been taken from there and is not in the bag, the signal leads to where it lies, be it a
   box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
-- **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
+- **It is heard** first 30 s after a survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
 - **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads (5 m in a cave). It comes when that is over. For somebody who was taken alive it is quiet in that cave until they have their pack back, because the radio is in it;
   the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
-- **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
-- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
+- **It is seen** as a mark of its own at the edge of the picture, an arrow to where it leads with two waves behind it, in the pale green of an instrument, for 3 s, and 5 s together with its words. As long as the words are there, so is the arrow: it moves aside for other marks, where any other would become one with them. The warning at the mast, which nobody is to follow, has a point with three waves instead. All other marks are drops.
+- **It is explained** to every survivor, with the first one that they hear, and with two more as long as nobody in this game follows it, the last of them on a later day than the one before. To follow it means: twice they got to where it led within 60 s, from at least 25 m away. Once that is so, or with the tips off, every survivor is told once. The words come only above ground, and never while something else is being explained or if there is no room for the arrow: then a later signal brings them. For whoever has met Vale, or looks for the modulator, they begin like the goal does.
+- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the signal is being explained, so that nobody has to read about both at once.
 - **After the choice** it is over: there is nowhere left to lead to. While somebody looks for the modulator (section 1, "The choice") it leads to that.
 - **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way, unless they are close already.
 

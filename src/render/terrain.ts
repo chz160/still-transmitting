@@ -8,6 +8,19 @@ import { block } from './prepare.ts';
 import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
 
 export const CHUNK = 16;
+
+/** A piece of a map, in metres. */
+export interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+/** The chunks around a point, from the first to the last in x, and then in y. With `also` those of that piece too, and all that lies between. */
+export const chunksOf = (x: number, y: number, radius: number, also: Box | null): [number, number, number, number] => [
+  Math.max(0, Math.floor(Math.min(x - radius, also?.x0 ?? Infinity) / CHUNK)), Math.floor(Math.max(x + radius, also?.x1 ?? 0) / CHUNK),
+  Math.max(0, Math.floor(Math.min(y - radius, also?.y0 ?? Infinity) / CHUNK)), Math.floor(Math.max(y + radius, also?.y1 ?? 0) / CHUNK),
+];
 /** Height of the water surface in metres. */
 export const WATER_Y = SEA / 2 - 0.14;
 
@@ -343,30 +356,28 @@ export class TerrainView {
   }
 
   /** The chunks around a point, from the first to the last in x, and then in y. */
-  private around(area: Area, x: number, y: number, radius: number): [number, number, number, number] {
-    return [
-      Math.max(0, Math.floor((x - radius) / CHUNK)), Math.min(Math.ceil(area.w / CHUNK) - 1, Math.floor((x + radius) / CHUNK)),
-      Math.max(0, Math.floor((y - radius) / CHUNK)), Math.min(Math.ceil(area.h / CHUNK) - 1, Math.floor((y + radius) / CHUNK)),
-    ];
+  private around(area: Area, x: number, y: number, radius: number, also: Box | null): [number, number, number, number] {
+    const [x0, x1, y0, y1] = chunksOf(x, y, radius, also);
+    return [x0, Math.min(Math.ceil(area.w / CHUNK) - 1, x1), y0, Math.min(Math.ceil(area.h / CHUNK) - 1, y1)];
   }
 
   /** What the first `update` in an area would have to make all at once, one piece at a time. */
-  pieces(area: Area, x: number, y: number, radius: number): (() => void)[] {
+  pieces(area: Area, x: number, y: number, radius: number, also: Box | null = null): (() => void)[] {
     this.enter(area);
-    const [x0, x1, y0, y1] = this.around(area, x, y, radius);
+    const [x0, x1, y0, y1] = this.around(area, x, y, radius, also);
     const out: (() => void)[] = [];
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) out.push(() => area === this.area && !this.chunks.has(cy * 1000 + cx) && this.build(area, cx, cy));
     return out;
   }
 
-  /** Returns true if the set of visible chunks changed. */
-  update(area: Area, x: number, y: number, radius: number, all = false): boolean {
+  /** Returns true if the set of visible chunks changed. `also` has to be there as well. */
+  update(area: Area, x: number, y: number, radius: number, all = false, also: Box | null = null): boolean {
     this.enter(area);
     let changed = this.fresh;
     all ||= this.fresh;
     this.fresh = false;
     this.fillCut(area, x, y);
-    const [x0, x1, y0, y1] = this.around(area, x, y, radius);
+    const [x0, x1, y0, y1] = this.around(area, x, y, radius, also);
     const r = this.range;
     if (!changed && !this.waiting && r[0] === x0 && r[1] === x1 && r[2] === y0 && r[3] === y1) return false;
     this.range = [x0, x1, y0, y1];
