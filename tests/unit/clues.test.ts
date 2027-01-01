@@ -9,13 +9,14 @@ import { ago, BOATS, GOALS, NOW, PEOPLE, type PersonId } from '../../src/data/st
 import { FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { notePage } from '../../src/ui/note.ts';
+import { behindName } from '../../src/ui/people.ts';
 
 /** What the opening says, line after line. */
 const FIRST_WORDS = OPENING.shots.flatMap((o) => o.words ?? []).map((w) => w.text);
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const textOf = (id: ClueId) => CLUES[id].note.join(' ');
 /** Everything that is written on it, with the signature. */
-const wholeOf = (id: ClueId) => [textOf(id), PEOPLE[CLUES[id].by].name, PEOPLE[CLUES[id].by].as, CLUES[id].date].join(' ');
+const wholeOf = (id: ClueId) => [textOf(id), PEOPLE[CLUES[id].by].name + behindName(CLUES[id].by).replace(/<\/?em>/g, ''), CLUES[id].date].join(' ');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const YEARS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh'];
 
@@ -71,7 +72,7 @@ describe('the notes', () => {
   });
 
   it('name nobody and no boat that is not on the list, and everybody by one name', () => {
-    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' '))]);
+    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...Object.values(BOATS).flatMap((b) => b.name.split(' '))]);
     const plain = new Set([...MONTHS, 'Tide', 'Tuesday', 'I']);
     for (const id of CLUE_IDS) {
       for (const p of CLUES[id].note) {

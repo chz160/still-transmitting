@@ -1162,3 +1162,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
   Trees and boulders do not count: a gate would turn when they are gone.
 - **Where walls or land decide, "Turn" is dimmed,** and a tap says "Walls decide how it stands" in place of the price for 3 s. Turned around, a gate in a wall looks nearly the same, so the button seemed to be broken. It is back as soon as the outline is at a corner or in the open.
 - **A gate of a ruin goes by the same rule.** One at a corner that has lost one of its two walls is in line with the other, also in the scene of the end.
+
+## Names of boats (#238)
+- **"Of the salvage boat *Constance*", and not "salvage boat Constance".** In the playtest nobody could tell what the last word was. The boat is a field of its own in `data/story.ts`, and only the page puts it into words and italics (`ui/people.ts`).
+- **The *Linnet* was a fishing boat.** Nothing had said what it was, and "of the Linnet" could be a place. It was small, and nothing in the notes speaks against it. The *Marigold* has no kind, because there is a passenger on it.
+- **What is scratched or pencilled on rock and wood has no italics in its text,** because nobody writes like that there. The line with the name below it is the game's, so it has them on stone as well.
+- **Three notes have lost one or two small words each** ("now", "that", "of them"), so that with the longer line below they still have under seventy.
+- **The list in the journal has only the names of people, as before.** Each opens the note with the whole line.
+- No font comes with the game. The ones for paper on iPhones and Android have italics of their own, and a browser slants any other by itself.

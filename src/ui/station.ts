@@ -3,6 +3,7 @@ import { ago, PEOPLE } from '../data/story.ts';
 import { TERMINALS, type TerminalId } from '../data/terminals.ts';
 import { lampDrawing, LID_DRAWING, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './make.ts';
+import { behindName } from './people.ts';
 import { onTap } from './tap.ts';
 
 /**
@@ -19,8 +20,7 @@ const BACK = '<button class="go quiet" data-act="back">Back</button>';
 /** Something to be read on a screen. `act` is what the larger button does, if there is one, and `first` a line that stands above it all. */
 export function screenPage(id: TerminalId, act?: { does: string; says: string }, first = ''): string {
   const { by, date, year, to, text } = TERMINALS[id];
-  const { name, as } = PEOPLE[by];
-  return frame('read', `<div class="scroll">${first && `<p class="first">${first}</p>`}<p class="from"><b>${name}, ${as}</b><br>${date}${to ? `. ${to}` : ''}</p>${text.map((p) => `<p>${p}</p>`).join('')}</div>`,
+  return frame('read', `<div class="scroll">${first && `<p class="first">${first}</p>`}<p class="from"><b>${PEOPLE[by].name}${behindName(by)}</b><br>${date}${to ? `. ${to}` : ''}</p>${text.map((p) => `<p>${p}</p>`).join('')}</div>`,
     `<p class="dim">Written ${ago(year)}</p>${act ? `<button class="go" data-act="${act.does}">${act.says}</button>` : ''}${BACK}`);
 }
 
