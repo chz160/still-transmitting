@@ -207,7 +207,7 @@ describe('without the modulator', () => {
   const fallen = (sim: Sim, pack = 0) => {
     const p = sim.state.player;
     const at = { area: 'island' as const, x: 60.5, y: 60.5 };
-    return { nth: 1, name: 'Tomas Farrow', look: p.look, ashore: p.ashore, until: 10, cause: 'kept' as const, ...at, bags: [{ pack, carried: bag(FITS) }], shore: 'coast' as Region, region: 'pinewood' as Region, home: null, left: null, dwellers: [], journal: { ...at, read: false }, deeds: p.deeds };
+    return { nth: 1, name: 'Tomas Farrow', look: p.look, ashore: p.ashore, until: 10, cause: 'kept' as const, ...at, bags: [{ pack, carried: bag(FITS) }], shore: 'coast' as Region, region: 'pinewood' as Region, home: null, left: null, dwellers: [], ring: [], journal: { ...at, read: false }, deeds: p.deeds };
   };
   function box(sim: Sim): void {
     const p = { ...sim.state.player };

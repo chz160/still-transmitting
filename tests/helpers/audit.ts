@@ -76,7 +76,7 @@ export const install = (page: Page): Promise<void> =>
       const was = lists.map((l) => l.scrollTop);
 
       const TARGETS = 'button, .tile, .pull, input';
-      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .sky, .need, .prompt, .toast, .tag, .banner, .unsaved, .wire, .stick`));
+      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .sky, .need, .prompt, .toast, .tag, .banner, .ring, .unsaved, .wire, .stick`));
       for (const e of parts) {
         const list = e.closest<HTMLElement>('.scroll');
         const target = e.matches(TARGETS);
@@ -123,7 +123,7 @@ export const install = (page: Page): Promise<void> =>
         const lines = [...range.getClientRects()];
         const list = e.closest('.scroll');
         // How many there are of the quick item stands on the rim of its button.
-        const box = e.matches('.quick b') ? null : e.closest('button, .panel, .hold, .caption, .map, .toast, .tag, .banner, .unsaved, .need, .note, .code');
+        const box = e.matches('.quick b') ? null : e.closest('button, .panel, .hold, .caption, .map, .toast, .tag, .banner, .part, .unsaved, .need, .note, .code');
         if (box && !(box.matches('.caption') && dots)) {
           const fits = list && !box.matches('button') ? wide : inside;
           const o = box.getBoundingClientRect();

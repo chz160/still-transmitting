@@ -10,6 +10,7 @@ import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import { shivering, type Comfort } from '../sim/systems/needs.ts';
+import { lifted } from '../sim/systems/puzzles.ts';
 import { strength } from '../sim/systems/weather.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
@@ -296,6 +297,9 @@ export class PlayerView extends ActorView {
 /** How far each of them bends, by what it is doing. */
 const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, sweep: 0.5, recover: 0.9, hunt: 0.9, call: 0, wreck: 0.4 };
 
+/** Seconds in which one of them lifts its head, and lets it sink again. */
+const LIFT = 0.35;
+
 /** How much of its fall a figure covers in a second. */
 const FALL = 2.4;
 
@@ -335,6 +339,7 @@ export class KeptView extends ActorView {
     const def = KEPT[k.type];
     const p = sim.state.player;
     o.heavy = this.type === 'breaker';
+    o.lift = Math.max(0, Math.min(1, o.lift + (k.mode !== 'down' && k.type !== 'warden' && lifted(sim) ? dt : -dt) / LIFT));
     const raised = k.mode === 'strike' || k.mode === 'sweep';
     if (raised) this.swept = k.mode === 'sweep';
     o.windup = raised ? k.t / (this.swept && def.sweep ? def.sweep : def).windup : -1;

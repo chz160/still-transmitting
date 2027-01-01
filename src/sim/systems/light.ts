@@ -9,6 +9,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
 import { heightAt } from '../world/area.ts';
 import { isOpen } from './caves.ts';
+import { withRound } from './puzzles.ts';
 import { isSilent } from './after.ts';
 import { darkness } from './time.ts';
 import { inTheRain } from './weather.ts';
@@ -73,7 +74,7 @@ export function caveLamps(sim: Sim): readonly Lamp[] {
   if (!cave) return NONE;
   // This is asked for every tile that the player looks at, so there is a list for each of the usual cases.
   if (isSilent(sim) && cave.relays.length) return cave.farOff;
-  if (!sim.state.finale.relays.length) return cave.relays.length ? cave.allOn : cave.lamps;
+  if (!sim.state.finale.relays.length) return cave.relays.length ? cave.allOn : withRound(sim, cave.id, cave.lamps);
   return [...cave.farOff, ...cave.relays.filter((_, i) => relayRuns(sim, i))];
 }
 

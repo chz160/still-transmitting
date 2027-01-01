@@ -111,7 +111,7 @@ export const SEWS: readonly ItemId[] = ['waterskin', 'paddedVest', 'satchel', 'h
 
 /** What it goes into each cave for. With all of that it leaves. Where there is nothing it wants to have seen everything. `visit` is how many seconds it stays at most. */
 export const CAVE_AIMS: Record<CaveId, { gear: readonly ItemId[]; visit: number }> = {
-  tidewell: { gear: ['machete', 'lantern'], visit: 150 },
+  tidewell: { gear: ['machete', 'lantern'], visit: 260 },
   rootcellar: { gear: ['steelPick'], visit: 200 },
   sump: { gear: ['filterMask', 'modulator'], visit: 270 },
   choir: { gear: [], visit: 270 },
@@ -211,6 +211,9 @@ export const BOT = {
   setsOut: 170,
   fit: 75,
   fed: 45,
+  /** What is left to do in a cave that it stands before it does until this time of the day. And it can tell from so near whether a lamp is broken. */
+  goesBack: 200,
+  reads: 6,
   /** It leaves below this much health. */
   hurt: 45,
   /** It steps onto the pores only between these seconds of a breath, when there is time to get across. */

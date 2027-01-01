@@ -117,7 +117,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.fallen = [{
     nth: 1, name: 'Tomas Farrow', look: { skin: 'tan', hair: 'dark', cut: 'short', build: 'middle', clothes: 'navy', orange: 'vest', own: 'none' }, ashore: { tick: 0, x: X + 1, y: Y + 1 }, until: 1200, cause: 'thirst',
     area, x: X + 2.5, y: Y + 1.5, bags: [{ pack: s.packs[1]!.id, carried: [{ item: 'rope', n: 3 }, { item: 'torch', n: 1, wear: 12.5 }] }], shore: 'coast', region: 'pinewood',
-    home: { area, x: X + 9, y: Y + 9, r: 2.5, region: 'pinewood', kinds: ['storage', 'wall', 'shelter'] }, left: 'ruin', dwellers: ['watcher', 'caller'], journal: { area, x: X + 6.5, y: Y + 7.5, read: true },
+    home: { area, x: X + 9, y: Y + 9, r: 2.5, region: 'pinewood', kinds: ['storage', 'wall', 'shelter'] }, left: 'ruin', dwellers: ['watcher', 'caller'], journal: { area, x: X + 6.5, y: Y + 7.5, read: true }, ring: ['coat'],
     deeds: { since: 600, beaten: 1, hunted: 0, built: 3, nights: 0, regions: ['coast'], caves: ['rootcellar'], read: ['seedJars'], opened: ['rootcellar 0-6'], taken: 900, out: true, first: { built: { kind: 'wall', tick: 700 }, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] },
   }];
 
@@ -135,6 +135,10 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
 
   // They have been as far as the dark in the last room, and Vale has said one thing after the other.
   s.finale = { stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick], seeks: true, end: { choice: 'silence', tick: s.tick - 5, by: { nth: 1, name: 'Tomas Farrow' }, at: 'back', told: 1 } };
+  // The first cave has its power back since a moment ago, and they have looked at one lamp. Two parts are about, one of them where it was wanted.
+  s.puzzles = { tidewell: { steps: { tideWipe1: 900, tideWipe2: 1000, tideWipe3: 1100, tideSun: 1100, tideLever: s.tick - 90, tideAsk: s.tick - 60, tideCount: s.tick - 30 }, seen: ['tidePanel2', 'tideBox', 'tideScreen'], idle: 12.5, day: 2, lamps: 5, open: false, by: 'Tomas Farrow' } };
+  s.parts = { handle: 'held', breaker: 'fitted' };
+  s.thin = { from: s.tick - 90, until: s.tick + 510, gone: false };
 
   const rest = { t: 0.1, dur: 0.6, done: false };
   const acts: Record<string, PlayerAct> = {
@@ -144,6 +148,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     work: { kind: 'work', ...rest, verb: 'build', piece: ghost.id },
     fill: { kind: 'fill', ...rest },
     start: { kind: 'start', ...rest, relay: 2 },
+    station: { kind: 'station', ...rest, station: 'tidePanel1' },
   };
   Object.assign(p, {
     hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3, captured: true, held: true,
@@ -153,4 +158,4 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
 }
 
 /** The fields that a single game cannot have all at once: the player does one thing at a time. */
-export const ACTS: PlayerAct['kind'][] = ['attack', 'chop', 'use', 'work', 'fill', 'start'];
+export const ACTS: PlayerAct['kind'][] = ['attack', 'chop', 'use', 'work', 'fill', 'start', 'station'];

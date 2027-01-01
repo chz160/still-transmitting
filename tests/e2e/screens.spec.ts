@@ -4,14 +4,14 @@ import { PROMPTS, type Points } from '../../src/data/teaching.ts';
 import { PAGE_NAMES } from '../../src/ui/pages.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND } from '../helpers/page.ts';
-import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, SCREENS, settle, show, stage, WIDE } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, SCREENS, settle, show, stage, WIDE } from '../helpers/screens.ts';
 
 /** Every page and every state of the controls, on the narrowest phone, for either hand and with the smallest and the largest buttons. The list is in helpers/screens.ts. */
 
 test.use(ON_ISLAND);
 test.describe.configure({ timeout: 240_000 });
 
-for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, menus: MENU_SCREENS, pages: PAGE_SCREENS })) {
+for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, menus: MENU_SCREENS, pages: PAGE_SCREENS, puzzles: PUZZLE_SCREENS })) {
   for (const inset of [NOTCH, NO_INSET]) {
     test(`${group}: everything can be hit and read at 740x360 with ${inset.left ? 'a notch and home bar' : 'no insets'}, whatever the layout`, async ({ page }) => {
       const errors: string[] = [];
@@ -36,7 +36,7 @@ const PHONES = [
   [915, 412, NOTCH, ''],
   [568, 260, NOTCH, ''], [568, 260, NO_INSET, ''], [568, 260, NOTCH, WIDE], [568, 260, NO_INSET, WIDE], [640, 300, NOTCH, WIDE], [568, 320, NOTCH, WIDE],
 ] as const;
-for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS })) {
+for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, puzzles: PUZZLE_SCREENS })) {
   for (const [width, height, inset, font] of PHONES) {
     test(`${group}: at ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}${font && ' and a wide font'} nothing lies on top of anything else`, async ({ page }) => {
       await stage(page, width, height, inset, font);

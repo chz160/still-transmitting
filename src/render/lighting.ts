@@ -128,7 +128,7 @@ export class LampMaps {
 }
 
 /**
- * Keeps the rooms of a cave black until somebody has been in them (GAME_DESIGN section 6). A small map with a texel for each square metre, that every material looks into
+ * Keeps the rooms of a cave black until somebody has been in them or there is light in them (GAME_DESIGN section 6). A small map with a texel for each square metre, that every material looks into
  * last of all, so that nothing in such a room can shine through: no lamp, no water, no line around a thing. The rock shows as soon as one of the rooms that it borders on does.
  */
 export class RoomMap {
@@ -137,7 +137,7 @@ export class RoomMap {
   private bits = new Uint16Array(0);
   private shown: number[] = [];
 
-  /** `open` are the rooms that somebody has been in. They come out of the black softly, but whoever comes to another map finds them as they are. */
+  /** `open` are the rooms that are not black (`shownRooms`). They come out of the black softly, but whoever comes to another map finds them as they are. */
   update(area: Area, open: number, dt: number): void {
     const now = (i: number) => ((open >> i) & 1);
     if (area !== this.area) {

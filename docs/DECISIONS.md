@@ -573,6 +573,8 @@ Small choices made without asking. Newest last.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The dark never gets lighter on its way to darker.** Whoever falls or lies down within the 0.8 or 2 s in which the dark of a cave or a night still goes stays in it until the new one is as dark. To begin again at the light was one flash, with the setting and without.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+- **It also waits for what comes onto the ring (#205), and both stand in the same place.** The ring first stood above the name. But one name in five takes two lines beside the largest buttons, and on the narrowest phones most do, so the two lay on
+  each other. The name has no hurry. Below 860 px of width only the part that is new is shown, because all of them together reached over the Dodge button; the rest are in the bag.
 
 ## Gear (#28)
 
@@ -1090,3 +1092,12 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **By address and not by a build flag.** The preview build is what players have, so the build cannot tell a player from a test. The address can, and a browser that is steered by a program says so.
 - **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
 - **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
+
+## Puzzles (#205)
+- **What the puzzles are stands only in `docs/PUZZLES.md`.** All other pages, commits and pull requests say how they are built and not how they go, because Noah wants to be surprised. What was changed while building is in section 15 there.
+- **A puzzle belongs to the world and not to the survivor.** Otherwise each death would ask for the same work again, and the second time it is no puzzle.
+- **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. So does whoever had been told that there is no room for it, and whoever had saved within reach of it. Whoever had only been in the cave finds it shut: nothing that they had is taken from them.
+- **The camera draws back once in the Tidewell,** because what happens there is larger than the picture. Not with "less shaking", and it comes back as soon as the thumb is on the stick.
+- **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
+- **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.
+- **Sounds that are heard a few times in a game are made when they are wanted** (`LIVE` in `data/sounds.ts`) and take no memory.

@@ -27,6 +27,7 @@ import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
 import { raise, settle, shelf, standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
+import { openCage } from '../helpers/puzzler.ts';
 
 /** How being taken alive meets attention, raids and the camp: GAME_DESIGN section 7. */
 
@@ -635,6 +636,7 @@ describe('a raid on a base whose player slips away into the cave and comes back'
     const { sim } = besieged();
     const p = sim.state.player;
     goThrough(sim, 'tidewell');
+    openCage(sim);
     sim.state.kept = [];
     p.pack = [{ item: 'wood', n: 9 }];
     const plan = cave.cave!;

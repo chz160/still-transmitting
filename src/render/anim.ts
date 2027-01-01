@@ -40,6 +40,8 @@ export interface Pose {
   choking: number;
   /** An arm over nose and mouth. */
   covers: boolean;
+  /** 0 to 1: stands still with its face up, as if it heard something above. */
+  lift: number;
   /** Something heavy is in its hands: it goes up slowly and with both arms. */
   heavy: boolean;
   /** Set by `applyPose`: how far the hand tips a held tool toward the line of the arm, in radians. */
@@ -47,7 +49,7 @@ export interface Pose {
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, heavy: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, lift: 0, heavy: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -147,6 +149,15 @@ export function applyPose(f: Figure, p: Pose): void {
       head!.rotation.z = Math.sin(p.time * 0.9) * 0.35;
       break;
     default:
+  }
+
+  if (p.lift > 0) {
+    // Out of whatever it was bent over, upright and with the throat bare. All of them at once: it has to be seen from across a room.
+    const k = ease(p.lift);
+    body!.rotation.x = lerp(body!.rotation.x, -0.1, k);
+    head!.rotation.set(lerp(head!.rotation.x, -0.75, k), lerp(head!.rotation.y, 0, k), lerp(head!.rotation.z, 0, k));
+    armL!.rotation.set(lerp(armL!.rotation.x, 0.12, k), 0, lerp(armL!.rotation.z, -0.2, k));
+    armR!.rotation.set(lerp(armR!.rotation.x, 0.12, k), 0, lerp(armR!.rotation.z, 0.2, k));
   }
 
   if (p.windup >= 0 && p.low) {
