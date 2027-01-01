@@ -42,6 +42,9 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
 
 export const STRUCTURE_IDS = Object.keys(STRUCTURES) as StructureKind[];
 
+/** What a gate stands in line with. */
+export const FENCES: ReadonlySet<StructureKind> = new Set<StructureKind>(['wall', 'stoneWall', 'gate']);
+
 export const BUILD = {
   /** How far the hands reach, from the player's middle to the edge of a piece, in metres. */
   reach: 1.15,

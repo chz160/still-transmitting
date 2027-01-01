@@ -3,7 +3,7 @@ import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { awayFor, hardPressed, isHit } from '../sim/systems/danger.ts';
 import { canLift, canMove, type MoveProblem, type StayProblem } from '../sim/systems/relocate.ts';
-import { canPlace, contents, footprint, gapTo, isRuin, pieceById } from '../sim/systems/structures.ts';
+import { canPlace, contents, footprint, gapTo, gateAxis, gateTurn, isRuin, pieceById } from '../sim/systems/structures.ts';
 import type { Command, SimEvent, Structure, Turn } from '../sim/types.ts';
 
 export { hardPressed };
@@ -113,7 +113,10 @@ export class Placing {
 
   turn(sim: Sim): void {
     if (!this.on || !this.turns) return;
-    this.rot = ((this.rot + 1) % 4) as Turn;
+    const { spot } = this;
+    // A gate between walls can only look one way or the other, and each tap has to do something.
+    const half = spot?.kind === 'gate' && gateAxis(sim, sim.area, spot.x, spot.y) !== null;
+    this.rot = ((this.rot + (half ? 2 : 1)) % 4) as Turn;
     this.aim(sim);
   }
 
@@ -160,7 +163,8 @@ export class Placing {
     if (tool === 'move') return this.aimMove(sim);
     const { x, y } = this.ahead(sim, tool);
     if (this.laid && (this.laid.x !== x || this.laid.y !== y)) this.laid = null;
-    this.spot = { kind: tool, x, y, rot: this.rot, problem: canPlace(sim, tool, x, y, this.rot), fresh: this.laid !== null };
+    const rot = tool === 'gate' ? gateTurn(sim, sim.area, x, y, this.rot) : this.rot;
+    this.spot = { kind: tool, x, y, rot, problem: canPlace(sim, tool, x, y, rot), fresh: this.laid !== null };
   }
 
   private aimMove(sim: Sim): void {

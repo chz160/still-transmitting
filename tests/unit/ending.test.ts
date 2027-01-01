@@ -114,12 +114,14 @@ function open(group: Group, before: Object3D[], turn: number, geometry: string |
   return seen / all;
 }
 
-/** What the game would show of its own pieces, found by model and place. */
+/** What the game would show of its own pieces, found by model, place and the way that it is turned. */
 function missing(sim: Sim, all: Map<string, Matrix4[]>, near: { x: number; y: number }, reach: number): string[] {
   return sim.state.structures.filter((s) => s.area === 'island' && Math.hypot(middleOf(s).x - near.x, middleOf(s).y - near.y) < reach).filter((s) => {
     const { look, lean } = dressOf(sim, s);
     const { x, y } = middleOf(s);
-    return !(all.get(structureGeometry(look).uuid) ?? []).some(({ elements: e }) => Math.abs(e[12]! - x) < 1e-3 && Math.abs(e[14]! - y) < 1e-3 && Math.abs(e[4]! - lean[0]) < 1e-3 && Math.abs(e[6]! - lean[1]) < 1e-3 && Math.abs(e[5]! - 1) < 1e-3);
+    const [cos, sin] = ([[1, 0], [0, -1], [-1, 0], [0, 1]] as const)[s.rot];
+    return !(all.get(structureGeometry(look).uuid) ?? []).some(({ elements: e }) => Math.abs(e[12]! - x) < 1e-3 && Math.abs(e[14]! - y) < 1e-3 && Math.abs(e[4]! - lean[0]) < 1e-3 && Math.abs(e[6]! - lean[1]) < 1e-3 && Math.abs(e[5]! - 1) < 1e-3
+      && Math.abs(e[0]! - cos) < 1e-3 && Math.abs(e[8]! - sin) < 1e-3);
   }).map((s) => `${s.kind} ${s.id}`);
 }
 
@@ -318,6 +320,12 @@ describe('what the ends above are there for', () => {
       grows(k);
       expect(missing(theirs, shown(group), { x: old[0]!.x, y: old[0]!.y }, 20), `at ${k}`).toEqual([]);
     }
+  });
+
+  it('is a gate at a corner that is in line with the one wall that is left to it', () => {
+    const { was, will } = after('in a camp with gates at corners');
+    const way = new Map(was.structures.map((s) => [s.id, s.rot]));
+    expect(will.structures.filter((s) => s.kind === 'gate' && s.rot !== way.get(s.id)).length).toBeGreaterThan(0);
   });
 
   it('is a camp whose owner lies somewhere else, so that only the pieces themselves say which trees are in the way', () => {

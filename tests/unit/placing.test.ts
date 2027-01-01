@@ -143,6 +143,48 @@ describe('the outline', () => {
     expect(seen).toEqual([0, 1, 2, 3]);
   });
 
+  it('of a gate stands in line with the walls beside it before it is placed, whichever way the player looks, and turning it turns it around', () => {
+    for (const [dx, dy, axis] of [[1, 0, 0], [0, 1, 1]] as const) {
+      const play = field();
+      const { sim, placing } = play;
+      for (const side of [-1, 1]) raise(sim, 'wall', X + dx * side, Y + dy * side);
+      // From all around, looking at the gap. Along the wall they stand where one of its pieces would be.
+      for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        standAt(sim, X + 0.5 - Math.cos(facing), Y + 0.5 - Math.sin(facing), facing);
+        placing.start(sim, 'gate');
+        const says = `walls along ${axis}, looking ${facing.toFixed(1)}`;
+        expect(placing.spot, says).toMatchObject({ x: X, y: Y, problem: null });
+        expect(placing.spot!.rot % 2, says).toBe(axis);
+        const was = placing.spot!.rot;
+        placing.turn(sim);
+        expect(placing.spot!.rot, says).toBe((was + 2) % 4);
+        placing.turn(sim);
+        expect(placing.spot!.rot, says).toBe(was);
+      }
+      play.run(PLACING.settle + 0.1);
+      const { rot } = placing.spot!;
+      play.tap();
+      expect(sim.state.structures.at(-1)).toMatchObject({ kind: 'gate', x: X, y: Y, rot });
+    }
+  });
+
+  it('of a gate turns by quarters at a corner, and again once it has left the walls', () => {
+    const { sim, placing } = field();
+    for (const [dx, dy] of [[1, 0], [0, 1]] as const) raise(sim, 'wall', X + dx, Y + dy);
+    const four = () => [0, 1, 2, 3].map(() => (placing.turn(sim), placing.spot!.rot));
+    placing.start(sim, 'gate');
+    expect(placing.spot).toMatchObject({ x: X, y: Y, rot: 1 });
+    expect(four()).toEqual([2, 3, 0, 1]);
+    // Beside the end of the row, and then in the open.
+    standAt(sim, X + 1.5, Y - 1.5, Math.PI / 2);
+    placing.aim(sim);
+    expect(placing.spot).toMatchObject({ x: X + 1, y: Y - 1, rot: 1 });
+    standAt(sim, X - 2.5, Y + 0.5, Math.PI);
+    placing.aim(sim);
+    expect(placing.spot!.rot).toBe(1);
+    expect(four()).toEqual([2, 3, 0, 1]);
+  });
+
   it('says why nothing can be placed there, and a press there places nothing', () => {
     const play = field();
     const { sim, placing } = play;

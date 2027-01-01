@@ -1135,3 +1135,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **The bot goes by the same answer**, so it takes nothing down when a person could not.
 - **An old save on a map that has changed** could put somebody into a hollow between cliffs. Now they are put where the rest of the island can be walked to.
 - **The bot takes down only what it has marked out itself.** Shut in by anything else it still stands there and counts as stuck, so that a mistake in the game shows.
+
+## Gates in line (#230)
+- **A gate takes the way that its walls say for its own** (`gateTurn` in `systems/structures.ts`), each time something is built or goes, and when a game is opened. So its `rot` is always what is seen, nothing that draws one has to look at its neighbours, no
+  frame costs more, and older games come right without a new save version. Once all of its walls are gone it stays as it stood.
+- **The axis with more walls and gates beside it decides,** also where a third wall meets a row. Ruined and marked out ones count. If both have as many, it is the one on which cliffs, rock, a landmark or deep water close the gap together with them.
+  Trees and boulders do not count: a gate would turn when they are gone.
+- **Between walls "Turn" turns it by half:** the latch is on the other side then. By quarters every other tap would do nothing.
+- **A gate of a ruin goes by the same rule.** One at a corner that has lost one of its two walls is in line with the other, also in the scene of the end.
