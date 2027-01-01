@@ -12,6 +12,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
 import { gateOpen, isDone, openStations, progress, puzzleLine, rightCount, roundSeen, stationJob, stationsSeen, wholeLamps } from '../../src/sim/systems/puzzles.ts';
+import { idleInput } from '../../src/sim/types.ts';
 import { canPlace } from '../../src/sim/systems/structures.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { Point } from '../../src/sim/path.ts';
@@ -140,8 +141,11 @@ describe('the panels', () => {
     expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tidePanel2' });
     expect(offers(sim)).toEqual(['Look', 'Look', 'Look']);
     // However long the thumb stays down, and however often it comes.
-    const all = [...hold(sim, 8), ...hold(sim, 8)];
-    expect(all.filter((e) => e.type === 'station').length).toBeGreaterThan(0);
+    const all = [hold(sim, 8), hold(sim, 8)].flatMap((one) => {
+      // One look for each press. In every tick the line on the screen would begin anew, and nobody would see it before they let go.
+      expect(one.filter((e) => e.type === 'station').length).toBe(1);
+      return one;
+    });
     expect(all.filter((e) => ['solved', 'rubs', 'hum'].includes(e.type))).toEqual([]);
     expect(progress(sim, 'tidewell')).toBeUndefined();
     expect(puzzleLine(sim)).toBeNull();
@@ -172,6 +176,26 @@ describe('the panels', () => {
     setClock(sim, 6.42);
     for (const id of PANELS) work(sim, id);
     expect(isDone(sim, 'tideSun')).toBe(true);
+  });
+
+  it('are not touched by a thumb that was down already when they came there, and under one that went down for them all three get clean', () => {
+    const sim = atMouth();
+    work(sim, 'tideBox');
+    goTo(sim, 'tidePanel2');
+    const { x, y } = sim.state.player;
+    // Here is nothing that the thumb could be for.
+    standAt(sim, x, y + 6);
+    const down = (seconds: number) => {
+      for (let i = 0; i < seconds * 30; i++) sim.step({ ...idleInput(), action: true });
+    };
+    down(0.2);
+    standAt(sim, x, y);
+    down(4);
+    expect(sim.state.player.act?.kind).not.toBe('station');
+    expect(progress(sim, 'tidewell')!.steps).toEqual({});
+    sim.step(idleInput());
+    hold(sim, 11);
+    expect(PANELS.every((id) => isDone(sim, STATIONS[id].step!))).toBe(true);
   });
 
   it('are no reason for somebody who has only been through the door', () => {
@@ -210,10 +234,10 @@ describe('the box in the cave', () => {
 /**
  * Games that were saved by the version in which the panels stood beside the mouth and the box behind it: after the breaker had been flipped in vain, with one, two and all panels clean (the last by night and by
  * day), with the lamps on, the question read, and all done. In `camp` somebody lives on the shore right where the panels are now, stands in the water there, and has lost things in it. In `passage`
- * they stand where the box is now.
+ * they stand where the box is now. In `early` one panel was cleaned on the way in, and nothing in the cave has been touched.
  */
 const DIR = 'tests/fixtures/before-panels';
-const GAMES = ['lever', 'one', 'two', 'night', 'hum', 'lit', 'asked', 'done', 'camp', 'passage'] as const;
+const GAMES = ['lever', 'one', 'two', 'night', 'hum', 'lit', 'asked', 'done', 'camp', 'passage', 'early'] as const;
 type Game = (typeof GAMES)[number];
 const stored = (name: Game) => JSON.parse(readFileSync(`${DIR}/${name}.json`, 'utf8')) as Saved;
 const old = (name: Game) => JSON.parse(stored(name).text) as Sim['state'];
@@ -266,6 +290,21 @@ describe('a game from before the panels were moved', () => {
     expect(gateOpen(sim, 'tidewell')).toBe(true);
     const { steps } = progress(sim, 'tidewell')!;
     for (const id of STEP_IDS) if (before[id] !== undefined) expect(steps[id], id).toBe(before[id]);
+  });
+
+  it('early: whoever has cleaned one of them already is not sent away from the rest, and the journal tells of no wire that nobody has seen', () => {
+    const sim = open('early');
+    expect(progress(sim, 'tidewell')).toMatchObject({ steps: { tideWipe1: expect.any(Number) }, seen: ['tidePanel2'] });
+    expect(puzzleLine(sim)).toBeNull();
+    goThrough(sim, 'tidewell');
+    goTo(sim, 'tidePanel2');
+    expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tidePanel2', once: false });
+    hold(sim, 3.2);
+    expect(isDone(sim, 'tideWipe2')).toBe(true);
+    // They have still not seen it. As soon as they have, it is there.
+    expect(puzzleLine(sim)).toBeNull();
+    work(sim, 'tideScreen');
+    expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideWire[0]);
   });
 
   it('asked: still has in the journal what somebody had looked at, and the answer is the same', () => {

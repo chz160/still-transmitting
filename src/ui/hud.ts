@@ -577,7 +577,11 @@ export class Hud {
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     // What is explained counts from the last time: whoever runs out of the last room and back in would read the same line twice, one above the other.
-    if (once) for (const old of [...this.toasts.children]) if (old.textContent === text) old.remove();
+    if (once) for (const old of [...this.toasts.children]) if (old.textContent === text) {
+      old.remove();
+      // It is there already, so it does not fade in once more: under a thumb that taps on nobody could read it. That takes the first tenth in style.css.
+      el.style.animationDelay = `${-ms / 10}ms`;
+    }
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
     this.toasts.append(el);
     this.trim();

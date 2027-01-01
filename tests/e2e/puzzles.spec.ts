@@ -87,13 +87,39 @@ async function goOut(page: Page): Promise<void> {
 }
 
 test('somebody who has not been in the cave can look at the panels outside, and no more', async ({ page }) => {
-  await holdFrames(page);
-  await toMouth(page, 'tidewell', []);
+  await begin(page);
   await beside(page, 'tidePanel2', 'Look');
+  // The line comes and goes by the clock and not by the frames that are made here. So what was to be seen of it is written down as it happens, however slow the machine is.
+  await page.evaluate((text) => {
+    const w = window as unknown as { __line: { most: number; came: number } };
+    w.__line = { most: 0, came: 0 };
+    const here = () => [...document.querySelectorAll('.toast')].find((e) => e.textContent === text);
+    new MutationObserver((all) => void (w.__line.came += all.flatMap((m) => [...m.addedNodes]).filter((n) => n.textContent === text).length)).observe(document.querySelector('.toasts')!, { childList: true });
+    setInterval(() => {
+      const e = here();
+      if (e) w.__line.most = Math.max(w.__line.most, Number(getComputedStyle(e).opacity));
+    }, 30);
+  }, SAID.panels);
+  const line = () => page.evaluate(() => (window as unknown as { __line: { most: number; came: number } }).__line);
+  // It can be read while the thumb is still down, and it comes once.
   await thumb(page, true);
-  await frames(page, 300);
+  await expect.poll(async () => (await frames(page, 2), (await line()).most), { timeout: 30_000 }).toBe(1);
+  await page.evaluate(() => {
+    window.__gl.skip = true;
+    window.__frames(300);
+    window.__gl.skip = false;
+  });
+  expect((await line()).came).toBe(1);
   await thumb(page, false);
-  await expect(toast(page)).toHaveText(SAID.panels);
+  await frames(page, 2);
+  expect((await line()).came).toBe(1);
+  // Whoever taps on sees it all the time, and not its beginning again and again. The first one is held, so that it is still there.
+  await press(page);
+  await toast(page).evaluate((e) => e.getAnimations().forEach((o) => o.pause()));
+  await press(page);
+  await expect(page.locator('.toast')).toHaveText([SAID.panels]);
+  expect((await line()).came).toBe(3);
+  expect(await toast(page).evaluate((e) => Number(e.getAnimations()[0]!.effect!.getComputedTiming().delay))).toBeLessThan(0);
   expect(await page.evaluate(() => window.__game.sim.state.puzzles)).toEqual({});
   await page.locator('[data-b=bag]').tap();
   await frames(page, 2);

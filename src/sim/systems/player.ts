@@ -322,10 +322,9 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
       break;
     case 'station': {
-      const { press } = STATIONS[t.station];
       const { seconds } = stationJob(sim, t.station)!;
-      // The lever is thrown once for each press. Only a cloth goes on from one thing to the next.
-      if (press) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
+      // The lever is thrown once for each press, and a look is one look. Said again in every tick, its line would begin anew each time and never come up. Only a cloth goes on from one thing to the next.
+      if (t.once) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
       if (seconds) p.act = { kind: 'station', t: 0, dur: seconds, done: false, station: t.station };
       else useStation(sim, t.station);
       break;

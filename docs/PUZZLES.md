@@ -518,7 +518,7 @@ Where this section and those above differ, this one is right.
 
 | Before | Now | Why |
 |---|---|---|
-| The panels beside the mouth | On a rock in the shallows north of it, 17 m away and 19 m on foot, 4.5 s at a walk. The cable leaves the mouth on the side away from the landing and runs there over the ground | From the landing by the signal and along the shore they came into view in 20 of 20 walks, now in none, whichever way the picture is turned. Who walks the western shore from the north sees them, and can look at them |
+| The panels beside the mouth | On a rock in the shallows north of it, 17 m away and 19 m on foot, 4.5 s at a walk. The cable leaves the mouth on the side away from the landing and runs there over the ground | From the landing by the signal and along the shore they came into view in 20 of 20 walks, now in none, whichever way the picture is turned. From the north it is otherwise: a later survivor who lands in the Pinewood or the Orchard passes them at 6.8 m on the shortest way to the cave, and so does whoever walks the western shore from there. If nobody has met the reason by then, they can only look |
 | | The rock lies in water, so nothing that somebody has built is there, and nothing that grows has moved. It belongs to the mesh of the landmark and costs no draw call | A game under way goes on, with one or two of them clean too |
 | They could be cleaned at any time | Only when somebody in this world has flipped the breaker in vain, looked at the dead lock, or stood in the room with the machete behind its wire, where the journal says that the lock is dead. In older games also if one of them is clean already | See "The need comes first" in section 2 |
 | The box in the room at the mouth | In the passage behind it, 8 m from the way in, in a niche that the cable runs past | It was the first thing that anybody touched in there |
@@ -553,7 +553,7 @@ Where this section and those above differ, this one is right.
 
 **Two more lines in the journal:** with the handle on the ring and nothing wound yet (`rootPin`), and with the new fuse in the box and the breaker still down (`rootNew`).
 
-**Parts that go back.** Whoever dies with the handle or the breaker on their ring leaves it where it was: on the hook, or in the box under the tower, which hangs up there again. A breaker that has been fitted stays. Once it is, nobody needs the hook any more.
+**Parts that go back.** Whoever dies with the handle or the fuse on their ring leaves it where it was: on the hook, or in the box under the tower, which hangs up there again. A fuse that has been fitted stays. Once it is, nobody needs the hook any more.
 
 **What happens to those who are called.** Whatever they were at is over, also a blow on its way: hunting, circling, hurt, carrying somebody. Only those who lie on the ground stay there. Each goes round those who sit already. Leaving the cave or dying ends the supper, and they stand at their posts again. Striking one of them ends it for all but him.
 
