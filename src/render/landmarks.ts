@@ -4,7 +4,7 @@ import { heightAt, type Area, type Place } from '../sim/world/area.ts';
 import { toPlace } from '../sim/world/island.ts';
 import type { Bulk } from './cover.ts';
 import { flashes } from './flashes.ts';
-import { outsideGeometry, type Outside } from './models/outside.ts';
+import { outsideGeometry, outsideModels, type Outside } from './models/outside.ts';
 import { LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
 import { castPart } from './voxel.ts';
 
@@ -89,7 +89,7 @@ export class LandmarksView {
 
   /** Makes each model that `update` will ask for there, one at a time. */
   models(area: Area, x: number, y: number, radius: number): (() => void)[] {
-    return area.places.filter((p) => toPlace(p, x, y) < radius).map((p) => () => void landmarkGeometry(p.id));
+    return area.places.filter((p) => toPlace(p, x, y) < radius).flatMap((p) => [() => void landmarkGeometry(p.id), ...(p.id === 'tidewell' ? outsideModels : [])]);
   }
 
   /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes, or null once it is silent. */

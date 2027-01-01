@@ -149,16 +149,24 @@ const panel = (clean: boolean, n: number): BufferGeometry => once(`panel ${clean
   if (clean) for (let k = 0; k < 5; k++) v.box(2 + k, 11 + k, 1, 1, 2, 1, 0xc6e6ff);
   return build(v, { size: SMALL / 2, origin: [w / 2, 0, 1] });
 });
+const meter = (needle: Needle): BufferGeometry => once(`meter ${needle}`, () => {
+  const v = new Vox(5, 6, 5);
+  v.box(0, 0, 0, 5, 5, 5, 0x707c7c);
+  dial(v, 0, 5, 0, needle);
+  return build(v);
+});
+/** What the racks are put together from, each on its own, because one takes as long as any other model. */
+export const rackModels: readonly (() => void)[] = [
+  ...[false, true].flatMap((clean) => [0, 1, 2].map((n) => () => void panel(clean, n))),
+  ...([0, 1, 2] as const).map((n) => () => void meter(n)),
+];
 /** Panels for the sun in one rack, leaning back. `clean` has one for each, `needle` is that of the meter beside them, if there is one. The middle of the model is that of the panels. */
 export function panelsGeometry(clean: readonly boolean[], needle: Needle | null): BufferGeometry {
   return once(`panels ${clean.map(Number).join('')} ${needle}`, () => {
     const at = { y: PANEL.foot, z: 0.2, quarters: 0, casts: true };
     const parts: Part[] = clean.map((is, n) => ({ geometry: panel(is, n), x: (n - (clean.length - 1) / 2) * PANEL.from, lean: [0, PANEL.lean] as const, ...at }));
     if (needle !== null) {
-      const v = new Vox(5, 6, 5);
-      v.box(0, 0, 0, 5, 5, 5, 0x707c7c);
-      dial(v, 0, 5, 0, needle);
-      parts.push({ geometry: build(v), x: (clean.length / 2) * PANEL.from + 0.28, ...at, y: 0, z: 0 });
+      parts.push({ geometry: meter(needle), x: (clean.length / 2) * PANEL.from + 0.28, ...at, y: 0, z: 0 });
     }
     return mergeUpright(parts);
   });
@@ -216,11 +224,10 @@ function flat(m: MeshData, corners: [number, number, number][], normal: [number,
   m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
-/** Everything that a queue can make ahead of time, one at a time. */
+/** Everything that stands under the ground, for a queue that makes it ahead of time, one at a time. */
 export const allPuzzleModels: readonly (() => void)[] = [
   ...(['dark', 'lit', 'broken'] as const).map((s) => () => void watchLamp(s)),
   ...([0, 1, 2] as const).map((n) => () => void boxGeometry(n)),
   () => void leverGeometry(),
   ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
-  () => void panelsGeometry([false, false, false], 0),
 ];

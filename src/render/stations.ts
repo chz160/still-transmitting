@@ -26,7 +26,15 @@ const at = new Vector3();
 const m = new Matrix4();
 
 /** Makes the models of this map, one at a time. */
-export const stationModels = ({ cave }: Area): (() => void)[] => (cave?.round.length ? allPuzzleModels.slice() : []);
+export const stationModels = (a: Area): (() => void)[] => (a.cave?.round.length ? [...allPuzzleModels, ...(a.cave.cable.length ? [() => void cableOf(a)] : [])] : []);
+
+/** It follows the floor of its map, and there is only one of each, so it is kept. */
+const cables = new WeakMap<Area, BufferGeometry>();
+function cableOf(a: Area): BufferGeometry {
+  let g = cables.get(a);
+  if (!g) cables.set(a, (g = cableGeometry(a.cave!.cable, (x, y) => groundY(a, x, y))));
+  return g;
+}
 
 /** The stations of the puzzles with all that belongs to them: under the ground as things of their own, and outside as a part of the landmark that they stand at. */
 export class StationsView {
@@ -71,7 +79,6 @@ export class StationsView {
     this.fell = 99;
     this.outlines.clear();
     for (const o of this.things.values()) o.removeFromParent();
-    this.things.get('cable')?.geometry.dispose();
     this.things.clear();
     for (const o of this.lamps.values()) {
       o.removeFromParent();
@@ -90,7 +97,7 @@ export class StationsView {
     }
     const guarded = cave.gear.find((g) => g.item === 'machete');
     if (guarded) this.stand('cage', cageGeometry(false), guarded.x, groundY(a, guarded.x, guarded.y), guarded.y);
-    if (cave.cable.length) this.stand('cable', cableGeometry(cave.cable, (x, y) => groundY(a, x, y)), 0, 0, 0, false);
+    if (cave.cable.length) this.stand('cable', cableOf(a), 0, 0, 0, false);
     for (const state of ['dark', 'lit', 'broken'] as const) {
       const mesh = new InstancedMesh(watchLamp(state), this.material, cave.round.length);
       mesh.frustumCulled = false;

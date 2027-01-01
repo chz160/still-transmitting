@@ -376,6 +376,8 @@ const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack',
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong'];
 /** This one comes from the beacon, wherever in the world it happens. */
 const AFAR: SimEvent['type'][] = ['thin'];
+/** These only ever happen where the player has a hand on something, or right after it in the same room, and are told by what is seen of it (`told` in SOUND_CUES). A mark would say that somebody is there. */
+const AT_HAND: SimEvent['type'][] = ['rubs', 'lever', 'gate', 'slides'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);
@@ -407,7 +409,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       const placed = played.filter((s) => s.pan !== undefined);
       expect(played.length > 0, `${where} is heard`).toBe(!SILENT.includes(e.type));
       expect(placed.length > 0, `${where} has a direction`).toBe(!SILENT.includes(e.type) && !TOLD.includes(e.type));
-      expect(marks.length, `${where}: marks`).toBe(placed.length ? 1 : 0);
+      expect(marks.length, `${where}: marks`).toBe(placed.length && !AT_HAND.includes(e.type) ? 1 : 0);
       if (!AFAR.includes(e.type)) for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
     }
   }
