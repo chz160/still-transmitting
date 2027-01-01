@@ -1065,6 +1065,8 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **By address and not by a build flag.** The preview build is what players have, so the build cannot tell a player from a test. The address can, and a browser that is steered by a program says so.
 - **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
 - **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
+
+## Puzzles (#205)
 - **What the puzzles are stands only in `docs/PUZZLES.md`.** All other pages, commits and pull requests say how they are built and not how they go, because Noah wants to be surprised. What was changed while building is in section 15 there.
 - **A puzzle belongs to the world and not to the survivor.** Otherwise each death would ask for the same work again, and the second time it is no puzzle.
 - **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. Whoever had only been in the cave, even right beside it, finds it shut: nothing that they had is taken from them.
