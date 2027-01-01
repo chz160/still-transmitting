@@ -64,6 +64,28 @@ describe('the settings of a phone', () => {
     expect(told).toHaveBeenCalledTimes(3);
   });
 
+  it('take nothing back that another tab has changed since, above all not that play statistics are off', () => {
+    const [a, b] = [new PhoneSettings(), new PhoneSettings()];
+    expect(a.tells).toBe(true);
+    b.set({ stats: false });
+    // Nobody has told this one.
+    expect(a.tells).toBe(false);
+    a.set({ vibration: false });
+    expect(JSON.parse(kept.get(KEY)!)).toEqual({ stats: false, vibration: false });
+    expect([a.tells, a.now.stats, new PhoneSettings().now.stats]).toEqual([false, false, false]);
+    a.set({ stats: true });
+    expect([a.tells, new PhoneSettings().tells]).toEqual([true, true]);
+  });
+
+  it('keep what was chosen here where the browser can still read but has no room to write', () => {
+    kept.set(KEY, '{"buttons":"large"}');
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: () => { throw new Error('QuotaExceededError'); } });
+    const s = new PhoneSettings();
+    s.set({ buttons: 'small' });
+    s.set({ left: true });
+    expect(s.now).toEqual({ ...FIRST, buttons: 'small', left: true });
+  });
+
   it('follow a phone that asks for less motion, until the player says otherwise', () => {
     calm.matches = true;
     const s = new PhoneSettings();

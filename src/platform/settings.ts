@@ -60,6 +60,8 @@ export class PhoneSettings {
   onChange = () => {};
   /** Only what the player has chosen. The rest goes by the phone, which may change its mind. */
   private chosen = read();
+  /** What was chosen here and could not be kept. */
+  private loose: Partial<Chosen> = {};
   private smooth = readSmooth();
   private volumes = readVolumes();
   /** Not there where a test only reads the words of a page. */
@@ -89,9 +91,12 @@ export class PhoneSettings {
     if (smooth !== undefined) keepSmooth((this.smooth = smooth));
     if (volumes) keepVolumes((this.volumes = volumes));
     if (Object.keys(rest).length) {
-      Object.assign(this.chosen, rest);
+      Object.assign(this.loose, rest);
+      // Another tab may have changed something since. Only what was chosen here takes the place of that.
+      this.chosen = { ...this.chosen, ...read(), ...this.loose };
       try {
         localStorage.setItem(KEY, JSON.stringify(this.chosen));
+        this.loose = {};
       } catch {
         // It lasts until the page is closed.
       }

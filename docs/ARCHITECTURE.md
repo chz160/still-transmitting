@@ -756,8 +756,8 @@ How far games get and how long that takes, for whoever builds the game (#202). `
 Nothing else fits: unknown fields and words are refused, and no field takes free text. There is no name, address, place, browser string, code of a backup or seed in it. The phone finds the game again by its seed, which stays on it. A game that goes on from
 a backup on another phone gets another `id` there, and `began` is false.
 
-**When:** ten seconds after something has happened, else every ten minutes of open game, and when the page goes away with something new to tell. Four hours of play are about 50 messages. What does not arrive waits in localStorage (`still-transmitting/plays`, eight games at most, one record each) and goes
-with the next message, the next start or when the phone is online again. The moments are found in the state of the game (`factsIn`), not in its events, so the simulation knows nothing about this and the save has not changed. Nothing in the game waits for an answer.
+**When:** ten seconds after something has happened, else every ten minutes of open game, and when the game is left or the page goes away with something new to tell. Four hours of play are about 50 messages. What does not arrive waits in localStorage (`still-transmitting/plays`, eight games at most, one record each) and goes
+with the next start, when the phone is online again, and with another try after two minutes. With no game open, or for another game than the open one, each try that fails doubles that, up to an hour. The moments are found in the state of the game (`factsIn`), not in its events, so the simulation knows nothing about this and the save has not changed. Nothing in the game waits for an answer.
 
 **Who sends:** only a page at one of the addresses in `LIVE`, not steered by a program (`navigator.webdriver`), on the island and without `?scene`. Everywhere else nothing is sent or written down. A test asks for it with `localStorage.stats = 'on'`, which production builds do not know. A new address for players has to be added to `LIVE`.
 
@@ -770,9 +770,11 @@ belongs to which game, within the hour that the row knows. The Worker itself wri
 
 **Limits:** 4 KB, POST with JSON from a page of the same address, 10 a minute from one line by a limiter of its own, 3000 messages and 100 new games a day, 1000 games (`MOST`). Anybody can send made-up games to an open address, also with a made-up `origin`. They can put wrong rows into the table and use up the day, so that real
 phones have to wait until after midnight UTC, which loses nothing unless more than eight games wait. A table that is full of made-up games takes no new ones until somebody deletes them. They cannot change or read a real game without its `id`, which is never shown to anybody but its phone and `npm run plays`, and cannot get at the backups: the account's daily limit of D1
-is shared, but all of this together may use less than a tenth of it.
+is shared, and on the worst day one Worker uses about 7% of what may be written and 5% of what may be read. The preview and production are two in one account, so 14% and 10%. The rest is for the backups.
+
+**After a flood of made-up games:** D1's Time Travel puts the whole database back to any moment of the last 7 days (30 on a paid plan): `npx wrangler d1 time-travel restore PLAYS --env preview --timestamp=2026-12-31T20:00:00Z`. `--delete all` would take the real games too. What phones have sent since is lost until they send something again, which then has the whole game in it.
 
 **Reading and deleting:** `npm run plays` with `CLOUDFLARE_API_TOKEN` prints a line for each game, its course, and all games together. It reads the preview, which is what players have; `-- --production` the other one, `-- --local` the one of `wrangler dev`. `-- --delete 1a2b3c4d` deletes one game, `-- --delete all` all of them. A phone that goes on with a
-deleted game sends it again. For good: the switch, or delete both databases and take the binding out.
+deleted game sends it again. Cloudflare can bring a deleted row back for those 7 days as well, and then it is gone. For good: the switch, or delete both databases and take the binding out.
 
 **Setting it up**, once, before the first deploy: `npx wrangler d1 create still-transmitting-plays-preview` and `npx wrangler d1 create still-transmitting-plays`, and their ids into `wrangler.jsonc` in place of the zeros under `PLAYS`. The deploy scripts make the tables. Locally: as for the backup above, with `PLAYS` in place of `DB`.

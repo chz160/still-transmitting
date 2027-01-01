@@ -15,7 +15,8 @@ export interface PlaysEnv {
 const HOUR = 3_600_000;
 /**
  * Anybody can send made-up games to an open address, and all databases of the account share what the free plan writes and reads in a day (100,000 and 5 million rows). So this is the most that is let in.
- * A message writes two rows, and only a new game looks at the whole table: together about 7% of the one and 5% of the other. Four hours of play are about 50 messages.
+ * A message writes two rows, and only a new game looks at the whole table: on the worst day about 7% of the one and 5% of the other. The preview and production have these limits each, so for the account it is
+ * twice that: 14% and 10%. Four hours of play are about 50 messages.
  */
 export const MOST = {
   /** In a day, by UTC. */

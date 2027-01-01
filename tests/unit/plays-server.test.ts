@@ -122,11 +122,12 @@ describe('somebody who sends made-up games', () => {
     expect(server.ran.filter((s) => s.includes('COUNT(*)'))).toHaveLength(MOST.fresh);
   });
 
-  it('stays far below what the free plan writes and reads in a day, which the backups need too', () => {
-    const [writes, reads] = [100_000, 5_000_000];
-    expect(MOST.messages * 2 + MOST.fresh * 2 + MOST.games).toBeLessThan(writes * 0.1);
-    // For a message three single rows at most, and for a new game the table twice, and once more all the days.
-    expect(MOST.messages * 3 + MOST.fresh * (2 * MOST.games + MOST.days)).toBeLessThan(reads * 0.1);
+  it('leaves most of what the free plan writes and reads in a day to the backups, also if it happens to the preview and to production', () => {
+    const [writes, reads, workers] = [100_000, 5_000_000, 2];
+    // Two rows for a message and one more for a new game, and all old games go on the same day.
+    expect(workers * (MOST.messages * 2 + MOST.fresh + MOST.games)).toBeLessThan(writes * 0.15);
+    // For a message four rows, and for a new game the table twice, and once more all the days.
+    expect(workers * (MOST.messages * 4 + MOST.fresh * (2 * MOST.games + MOST.days))).toBeLessThan(reads * 0.1);
   });
 });
 

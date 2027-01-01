@@ -35,6 +35,15 @@ it('has a line for each game, its course, and all of them together', () => {
   expect(lines).toContain(' | Deaths 2, taken alive 1, endings seen 1');
 });
 
+it('calls a game stopped only where the one who died was the last', () => {
+  const death = ['death', 'boar', 1, 3, 7000] as const;
+  const state = (o: Partial<Play>) => report([row(A, { moments: [[...death]], ...o })], 'preview').split('\n')[3]!;
+  expect(state({})).toContain('stopped dead');
+  const next = state({ nth: 2, moments: [[...death], ['next', '', 2, 3, 7010]] });
+  expect(next).toMatch(/ open /);
+  expect(next).not.toContain('stopped dead');
+});
+
 it('prints nothing that the Worker would not have let in', () => {
   const text = report([rows[0]!, { ...rows[1]!, body: '{"v":1,"build":"\u001b[2J"}' }, { ...rows[2]!, body: 'no' }], 'preview');
   expect(text).toContain('2 more cannot be read by this version.');

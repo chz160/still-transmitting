@@ -24,6 +24,8 @@ const RULES = {
   soon: 10,
   /** After a try that did not work. */
   again: 120,
+  /** Where no game is played, each try that fails doubles that, up to this. */
+  seldom: 3600,
   /** The least between two messages because the page goes away, if nothing has happened. */
   leaving: 60,
   /** Less than this is not worth a message. */
@@ -125,6 +127,10 @@ export class Plays {
   /** When the last message left, and whether it arrived. Both by the clock of the page, in seconds. */
   private sent = -Infinity;
   private failed = false;
+  /** Tries in a row that did not work. */
+  private tries = 0;
+  /** The next look at what other games have left. */
+  private next: ReturnType<typeof setTimeout> | undefined;
   private busy = false;
   /** What the message about this game had in it that is on its way. A page that goes away says so more than once. */
   private flying: Kept['got'] = [0, 0];
@@ -137,7 +143,12 @@ export class Plays {
     if (!may) return;
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => (this.touched = this.time), true);
     window.addEventListener('online', () => void this.catchUp());
-    setTimeout(() => void this.catchUp(), RULES.start * 1000);
+    this.catchUpIn(RULES.start);
+  }
+
+  private catchUpIn(seconds: number): void {
+    clearTimeout(this.next);
+    this.next = setTimeout(() => void this.catchUp(), seconds * 1000);
   }
 
   private get on(): boolean {
@@ -204,8 +215,7 @@ export class Plays {
     let fresh = false;
     if (this.now?.seed !== s.seed) {
       // The one before stays among those that are kept.
-      if (this.now) this.settle();
-      this.play = this.pages = 0;
+      this.drop();
       this.now = this.read().find((k) => k.seed === s.seed) ?? null;
       if (!this.now) {
         const began = s.tick === 0;
@@ -232,11 +242,6 @@ export class Plays {
       play[what] += whole;
       this[what] -= whole;
     }
-  }
-
-  private settle(): void {
-    this.count();
-    this.write(this.now!);
   }
 
   /** After each picture. `ms` since the last one, and whether the game goes on or stands behind a page. */
@@ -275,21 +280,30 @@ export class Plays {
     if (isDue(rest) && (isNew(rest) || this.time - this.sent >= RULES.leaving)) void this.send(now);
   }
 
-  /** The game goes on somewhere else, perhaps in another tab, which writes from now on. */
+  /** The game is left, or goes on in another tab, which writes from now on. Whoever never comes back is known to have stopped here only if this goes out now. */
   drop(): void {
+    const { now } = this;
+    if (now) this.count();
     this.now = null;
     this.play = this.pages = 0;
+    if (!now || !this.on) return;
+    this.write(now);
+    void this.catchUp();
   }
 
-  /** What is left of other games, and of this one from the last time. One after the other, and not again once one has failed. */
+  /** What other games have left. One after the other, and if one fails, all that are left later. The game that is played looks after itself (`pass`), but need not wait any longer if it has failed. */
   private async catchUp(): Promise<void> {
-    if (!this.on || this.busy) return;
+    clearTimeout(this.next);
+    if (!this.on) return;
+    if (this.busy) return this.catchUpIn(RULES.soon);
     // Another tab may have got further with this game, or have sent it.
-    if (this.now) this.settle();
+    if (this.now) this.write(this.now);
+    const now = this.failed ? undefined : this.now?.play.id;
     for (const { play: { id } } of this.read()) {
       const kept = this.now?.play.id === id ? this.now : this.read().find((k) => k.play.id === id);
-      if (kept && isDue(kept) && !(await this.send(kept))) return;
+      if (kept && id !== now && isDue(kept) && !(await this.send(kept))) break;
     }
+    if (this.on && this.read().some((k) => k.play.id !== this.now?.play.id && isDue(k))) this.catchUpIn(Math.min(RULES.seldom, RULES.again * 2 ** Math.max(0, this.tries - 1)));
   }
 
   /** Says whether it has arrived. The number is written down first, so that no two messages ever have the same. */
@@ -299,7 +313,8 @@ export class Plays {
       return false;
     }
     const { play } = kept;
-    play.n++;
+    // Another tab may have sent some as well.
+    play.n = Math.max(play.n, this.read().find((k) => k.play.id === play.id)?.play.n ?? 0) + 1;
     this.write(kept);
     const got: Kept['got'] = [secondsOf(play), play.moments.length];
     const call = new AbortController();
@@ -321,6 +336,7 @@ export class Plays {
     this.calls.delete(call);
     this.busy = this.calls.size > 0;
     this.failed = !done;
+    this.tries = done ? 0 : this.tries + 1;
     if (this.flying === got) this.flying = [0, 0];
     if (done && this.on) this.arrived(play.id, got);
     return done;

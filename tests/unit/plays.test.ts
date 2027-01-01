@@ -211,6 +211,21 @@ describe('the time', () => {
     expect(play.pages).toBeLessThanOrEqual(242);
   });
 
+  it('counts a long gap in the middle of play for no more than a second', async () => {
+    const { state } = game();
+    const p = open();
+    p.look(state);
+    await run(p, state, 20);
+    p.pass(3_600_000, true, state);
+    await run(p, state, 20);
+    p.look(state);
+    p.drop();
+    await settled();
+    const [play] = server.games() as [Play];
+    expect(play.play).toBeGreaterThanOrEqual(40);
+    expect(play.play).toBeLessThanOrEqual(41);
+  });
+
   it('and the number go on after a reload, and what was missed in between is found', async () => {
     const { state } = game();
     const p = open();
@@ -305,6 +320,66 @@ describe('without a connection', () => {
     fire('online');
     await settled();
     expect(sent).toHaveLength(2);
+  });
+
+  it('a death right after another message goes out when the player leaves for the title', async () => {
+    const sim = game();
+    const p = open();
+    p.look(sim.state);
+    await run(p, sim.state, 2);
+    expect(server.rows()).toHaveLength(1);
+    sim.state.player.captured = true;
+    defeat(sim, 'thirst');
+    p.look(sim.state);
+    p.drop();
+    await settled();
+    expect(names(server.games()[0]!)).toEqual(['begun', 'death thirst']);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a game that was left without one goes out from the title, in ever fewer tries, and also while another is played', async () => {
+    const { state } = game(1);
+    net = 'none';
+    const p = open();
+    p.look(state);
+    await run(p, state, 30);
+    p.drop();
+    await settled();
+    sent = [];
+    await vi.advanceTimersByTimeAsync(12 * 3_600_000);
+    expect(sent.length).toBeGreaterThan(8);
+    expect(sent.length).toBeLessThan(20);
+    net = 'fine';
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(server.games().map((g) => g.play)).toEqual([30]);
+
+    const [two, three] = [game(2).state, game(3).state];
+    net = 'none';
+    p.look(two);
+    await run(p, two, 30);
+    p.drop();
+    await settled();
+    p.look(three);
+    net = 'fine';
+    sent = [];
+    await run(p, three, 400);
+    expect(server.rows()).toHaveLength(3);
+    expect(sent.length).toBeLessThanOrEqual(3);
+  });
+
+  it('a game that was left while a message was on its way goes out after that', async () => {
+    const { state } = game();
+    net = 'hangs';
+    const p = open();
+    p.look(state);
+    await run(p, state, 2);
+    state.player.deeds.regions.push('fen');
+    p.look(state);
+    p.drop();
+    net = 'fine';
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(server.games().map(names)).toEqual([['begun', 'region fen']]);
   });
 
   it('an answer that got lost makes no second game and no second death', async () => {
