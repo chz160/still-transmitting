@@ -128,5 +128,5 @@ export class FakeContext {
 /** A bank that has everything already. */
 export const fullBank = () => {
   const buffer = { duration: 4 };
-  return { clips: { size: 1, has: () => true, get: () => ({ buffer, from: 0, seconds: 0.5 }) }, bed: () => buffer, fill: async () => {} };
+  return { clips: { size: 1, has: () => true, get: () => ({ buffer, from: 0, seconds: 0.5 }) }, bed: () => buffer, heard: new Set<string>(), rest: () => {}, fill: async () => {} };
 };
