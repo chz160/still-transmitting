@@ -43,6 +43,7 @@ import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
+import { stationModels, StationsView } from './stations.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { animalGeometry } from './models/animals.ts';
@@ -187,6 +188,7 @@ export class Engine {
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
   readonly fittings = new FittingsView(this.mat);
+  readonly stations = new StationsView(this.mat);
   readonly caverns = new CavernsView(this.mat);
   readonly chamber = new ChamberView(this.mat, this.plain);
   readonly traces = new TracesView(this.plain);
@@ -246,7 +248,7 @@ export class Engine {
     this.player = new PlayerView(this.plain, PLAYER_OUTFIT, body);
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -477,6 +479,7 @@ export class Engine {
       ...this.structures.models(sim),
       ...cavernModels(area),
       ...fittingModels(area),
+      ...stationModels(area),
       ...chamberModels(area),
       ...this.traces.models(sim),
       ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
@@ -546,6 +549,7 @@ export class Engine {
     for (const e of events) {
       if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
       this.chamber.onEvent(e, this.sim!);
+      this.stations.onEvent(e);
       switch (e.type) {
         case 'rummage':
           this.props.shake(e.node, e.dx, e.dy);
@@ -870,7 +874,7 @@ export class Engine {
     this.env.ambient *= bright;
     this.env.sunPower *= bright;
     this.weather.fall(fx, this.focus.y, fz, this.camera);
-    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds);
+    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds, this.stations.outside(sim, this.time));
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -879,6 +883,7 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim);
+    this.stations.update(sim, this.time, dt);
     this.chamber.update(sim, dt, shot?.shot.without, (this.camera.top - this.camera.bottom) / this.camera.zoom / window.innerHeight);
     this.caverns.update(sim);
     this.traces.update(sim, this.view);
@@ -1283,7 +1288,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : t.verb === 'station' ? this.fittings.stationAt(t.station) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : t.verb === 'station' ? this.stations.stationAt(t.station, this.sim!) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

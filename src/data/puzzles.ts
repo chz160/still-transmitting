@@ -68,9 +68,9 @@ export interface StationDef {
 export const STATIONS: Record<StationId, StationDef> = {
   tideScreen: { puzzle: 'tidewell', label: 'Look', seconds: 0, press: true, step: 'tideCount', mark: 'tideScreen' },
   tideBox: { puzzle: 'tidewell', label: 'Throw', seconds: 0.5, press: true, step: 'tideLever', mark: 'tideBox' },
-  tidePanel1: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe1', outside: { place: 'tidewell', dx: -3.15, dy: 1.72 }, mark: 'tidePanel2' },
-  tidePanel2: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe2', outside: { place: 'tidewell', dx: -2.5, dy: 1.72 }, mark: 'tidePanel2' },
-  tidePanel3: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe3', outside: { place: 'tidewell', dx: -1.85, dy: 1.72 }, mark: 'tidePanel2' },
+  tidePanel1: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe1', outside: { place: 'tidewell', dx: -3.25, dy: 1.7 }, mark: 'tidePanel2' },
+  tidePanel2: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe2', outside: { place: 'tidewell', dx: -2.7, dy: 1.7 }, mark: 'tidePanel2' },
+  tidePanel3: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe3', outside: { place: 'tidewell', dx: -2.15, dy: 1.7 }, mark: 'tidePanel2' },
   cellButton: { puzzle: 'tidewell', label: 'Press', seconds: 0, press: true, wall: true },
 };
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
