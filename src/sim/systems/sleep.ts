@@ -12,7 +12,7 @@ import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
 import { runDown } from './decoy.ts';
 import { circle } from './keptBrain.ts';
-import { isHeldOff } from './keptLeave.ts';
+import { isHeldOff, quietLeft } from './keptLeave.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
@@ -125,7 +125,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     turnStage(sim, true);
   }
   // Whoever comes by day has not been waiting at the door. What has grown back is there before the player looks.
-  if (s.visits) s.visits.lull = s.visits.lull < 0 && s.tick < dawn ? -untilDawn(sim) : 0;
+  if (s.visits) s.visits.lull = quietLeft(sim, s.visits.lull);
   sim.regrow();
   p.stamina = staminaCap(p);
   const after = household(sim);

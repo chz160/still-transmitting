@@ -694,7 +694,7 @@ export type SimEvent =
   | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean; sweep?: true }
   | { type: 'keptFlee'; id: number; x: number; y: number }
   /** One, and everybody with it, has had enough of somebody whom they cannot get at. They go away for the night. */
-  | { type: 'keptLeave'; id: number; x: number; y: number }
+  | { type: 'keptLeave'; id: number; x: number; y: number; told: boolean }
   /** Running in. Real or not: nothing here says which. */
   | { type: 'keptCharge'; id: number; x: number; y: number }
   | { type: 'keptCall'; id: number; x: number; y: number; seconds: number }

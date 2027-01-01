@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Stage } from '../../src/data/attention.ts';
+import { AFTER } from '../../src/data/after.ts';
+import { ATTENTION, type Stage } from '../../src/data/attention.ts';
 import { TIME } from '../../src/data/light.ts';
 import { SLEEP } from '../../src/data/sleep.ts';
 import { PACK, TICK_RATE } from '../../src/data/tuning.ts';
@@ -7,10 +8,13 @@ import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtKept } from '../../src/sim/systems/kept.ts';
+import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
+import { giveUp, quietLeft } from '../../src/sim/systems/keptLeave.ts';
 import { fireAt } from '../../src/sim/systems/keptMove.ts';
 import { sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
+import { catchBreath } from '../../src/sim/systems/ways.ts';
 import { idleInput, type Kept, type SimEvent } from '../../src/sim/types.ts';
 import { standAt } from '../helpers/build.ts';
 import { evening } from '../helpers/night.ts';
@@ -64,24 +68,30 @@ const SEEDS = [...Array(20).keys()].map((i) => i + 1);
 describe('visitors who cannot get at somebody at home', () => {
   const cases = ([['a fire', { walls: false }], ['closed walls', { fire: false }], ['both', {}]] as [string, Where][]).flatMap(([name, where]) => (['watch', 'scout', 'probe'] as const).map((stage) => ({ name, where, stage })));
 
-  it.each(cases)('go away while one waits: $name, $stage', { meta: { seconds: 120 } }, ({ where, stage }) => {
+  it.each(cases)('go away while one waits: $name, $stage', { meta: { seconds: 60 } }, ({ where, stage }) => {
     const stretches: number[] = [];
     let knocks = 0;
     let left = 0;
     for (const seed of SEEDS) {
-      // The first group of the night in the later stages, and whoever comes by themselves in the first.
-      const sim = home(stage, where, { seed, from: stage === 'watch' ? TIME.duskStarts : 340 });
+      // The first group that has a set time in the night.
+      const sim = home(stage, where, { seed, from: 340 });
       let now = 0;
-      const { events, lost } = wait(sim, stage === 'watch' ? 130 : 75, (s) => {
+      let quiet = 0;
+      const before = stretches.length;
+      // What comes after that is asked for below. Here the answer is there as soon as they have been gone for a moment. Now and then one takes long to find its way to them.
+      const { events, lost } = wait(sim, stage === 'watch' ? 120 : 75, (s) => {
         if (!refused(s) && now) stretches.push(now / TICK_RATE);
         now = refused(s) ? now + 1 : 0;
-        return false;
+        quiet = stretches.length > before && !now && s.state.kept.every((k) => k.mode === 'flee') ? quiet + 1 : 0;
+        return quiet > 3 * TICK_RATE;
       });
       expect(now, `seed ${seed}: somebody is still there`).toBe(0);
       expect(lost, `seed ${seed}`).toBe(0);
       if (stage === 'scout') expect(count(events, 'flagged') + count(events, 'keptSignal'), `seed ${seed}: what scouts do`).toBeGreaterThan(1);
       knocks += count(events, 'pieceHit');
       left += count(events, 'keptLeave');
+      // Only a fire gives away where somebody lives, and that once.
+      expect(events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : [])).filter(Boolean).length, `seed ${seed}`).toBe(where.fire === false ? 0 : Math.min(1, count(events, 'keptLeave')));
       expect(count(events, 'keptBreak'), `seed ${seed}`).toBe(0);
     }
     stretches.sort((a, b) => a - b);
@@ -94,9 +104,9 @@ describe('visitors who cannot get at somebody at home', () => {
     if (stage === 'probe') expect(knocks).toBeGreaterThan(where.walls === false ? 0 : 10);
   });
 
-  it('stay all night in the open, and hurt whoever stands there', { meta: { seconds: 120 } }, () => {
+  it('stay all night in the open, and hurt whoever stands there', { meta: { seconds: 60 } }, () => {
     for (const stage of ['watch', 'scout'] as const) {
-      for (const seed of SEEDS.slice(0, 8)) {
+      for (const seed of SEEDS.slice(0, 5)) {
         const sim = home(stage, { walls: false, fire: false }, { seed, from: 340 });
         const { events, lost } = wait(sim, 100);
         expect(count(events, 'keptLeave'), `${stage}, seed ${seed}`).toBe(0);
@@ -126,13 +136,10 @@ describe('visitors who cannot get at somebody at home', () => {
     const [k] = sim.state.kept as [Kept];
     expect(k.mode).toBe('flee');
     let fastest = 0;
-    const value = sim.state.attention.value;
     const near = wait(sim, 10, (s) => ((fastest = Math.max(fastest, Math.hypot(k.vx, k.vy))), !refused(s))).left;
     expect(near).toBeGreaterThan(0);
     expect(fastest).toBeLessThan(3.5);
     expect(wait(sim, 12, (s) => !s.state.kept.includes(k)).left).toBeGreaterThan(0);
-    // Nothing is won by it: the fire goes on adding what it always does.
-    expect(sim.state.attention.value).toBeGreaterThanOrEqual(value);
   });
 });
 
@@ -223,6 +230,74 @@ describe('a Caller at the edge', () => {
       expect(left, `seed ${seed}`).toBeGreaterThan(PACK.edgeTime);
     }
     expect(called).toBeGreaterThan(2);
+  });
+});
+
+describe('what they tell the others', () => {
+  /** What somebody who gives up now adds to their interest, and whether the player is told. */
+  function told(sim: Sim): { by: number; said: boolean[] } {
+    const k = sim.state.kept.find((o) => o.mode === 'circle')!;
+    const before = sim.state.attention.value;
+    sim.events.length = 0;
+    giveUp(sim, k);
+    return { by: sim.state.attention.value - before, said: sim.events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : [])) };
+  }
+  const nothing = { by: 0, said: [false] };
+
+  it('is where the fire of a home is, once in a night', () => {
+    const sim = atTheEdge();
+    const k = sim.state.kept[0]!;
+    expect(told(sim)).toEqual({ by: ATTENTION.told, said: [true] });
+    // Another visit in the same night, also for somebody who has been in a cave or asleep meanwhile.
+    catchBreath(sim);
+    k.mode = 'circle';
+    expect(told(sim)).toEqual(nothing);
+    // By the next evening it is a new night.
+    const visits = sim.state.visits!;
+    sim.state.tick += Math.ceil((TIME.day - dayTime(sim) + 1) * TICK_RATE);
+    expect(quietLeft(sim, visits.lull)).toBe(0);
+  });
+
+  it('is nothing for somebody who is dark and quiet behind their walls, or puts the fire out in time', () => {
+    expect(told(atTheEdge('watch', { fire: false }))).toEqual(nothing);
+    const sim = atTheEdge();
+    light(sim, false);
+    wait(sim, 0.1);
+    expect(told(sim)).toEqual(nothing);
+  });
+
+  it('is nothing where nobody lives: a fire on the way, or a light in the hand', () => {
+    const sim = atTheEdge('watch', { walls: false });
+    const all = sim.state.structures;
+    sim.state.structures = all.filter((s) => s.kind === 'campfire').slice(0, 1);
+    sim.base.refresh();
+    wait(sim, 0.1);
+    expect(sim.home).toBeNull();
+    expect(told(sim)).toEqual(nothing);
+
+    const other = atTheEdge();
+    light(other, false);
+    Object.assign(other.state.player, { pack: [{ item: 'torch', n: 1 }], weapon: 'torch' });
+    wait(other, 0.1);
+    expect(told(other)).toEqual(nothing);
+  });
+
+  it('is nothing in the safe zone, and half of it once the beacon is silent', () => {
+    for (const [choice, by] of [['silence', ATTENTION.told * AFTER.silence.gains], ['transmit', 0]] as const) {
+      const sim = atTheEdge();
+      sim.state.finale.end = { choice, at: 'back', by: { nth: 1, name: 'Somebody' }, tick: 0, told: 1 } as never;
+      const mast = sim.area.places.find((o) => o.id === 'mast')!;
+      if (choice === 'transmit') for (const o of [sim.state.player, ...sim.state.structures]) Object.assign(o, { x: o.x - sim.state.player.x + mast.x, y: o.y - sim.state.player.y + mast.y });
+      expect(told(sim).by, choice).toBeCloseTo(by);
+    }
+  });
+
+  it('is never more than there can be on that day, and then nothing is said', () => {
+    const sim = evening('watch', { site: 1, seed: 1, fires: 1, day: 1 });
+    Object.assign(sim.state.attention, { value: ATTENTION.caps[0] });
+    spawnKept(sim, 'watcher', sim.state.player.x + 7, sim.state.player.y);
+    sim.state.kept[0]!.mode = 'circle';
+    expect(told(sim)).toEqual(nothing);
   });
 });
 

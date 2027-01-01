@@ -1097,6 +1097,9 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Only what holds without a break counts.** One step out of the light and the 25 s begin anew, so a moment beside a fire gets rid of nobody.
 - **All who stand there for the same reason go together,** also strangers to each other. One after the other would be two waits for one visit. Those who are still scouting or trying the walls finish that first.
 - **Nobody else comes by themselves in that night,** or in the Pinewood the next one would be there 45 s later and look like the same. The second group of the night keeps its time.
+- **Those who give up at the fire of a home tell the others,** once a night, for 11. Without it a raid came in 1 of 12 newcomer stories instead of 5: the interest had come from the minutes that people were kept awake beside a burning fire. So it is given back by the thing that took it. Whoever is dark and quiet behind walls pays nothing, and putting the fire out before they go is a way to pay nothing too.
+- **The screen says it only when it is so:** "Others will hear of your fire" comes after "They give up and go away" if their interest has really gone up. It names the fire, because that is what one can do something about. No journal line and no card: this is said at the moment it happens, on every such night.
+- **A cave does not begin the night anew.** Going in and out used to forget that somebody had given up, and then the next ones would have told it a second time.
 - **Not by day.** Nobody wants to sleep then, and with an empty place the next ones would only come sooner.
 - **The button says "Stay here and they will go" only when that is true:** for all who are near, and no boar. The bot believes it and waits, as a person would.
 - **No new field in the save.** `bold` counted how long one had been watching, and was not used in a fight. From then on it counts how long it has been held off.

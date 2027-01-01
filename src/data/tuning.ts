@@ -340,6 +340,8 @@ export const PACK = {
   /** How long they walk away rather than run, and at which part of their speed. */
   walksOff: 30,
   walkPace: 0.6,
+  /** Milliseconds that it is said for that they have told the others. That is two things to read. */
+  toldFor: 4000,
   /** A light in the player's hand moves with them. They stand at the edge of it if that is not out of the picture, and wait longer. */
   torchRing: 6.8,
   torchWait: 1.5,

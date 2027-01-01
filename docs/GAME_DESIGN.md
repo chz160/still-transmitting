@@ -230,7 +230,8 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
 - **Light:** they hesitate at the edge of a fire's light and do not stand in it unless raiding.
 - **Giving up:** from dusk to dawn, visitors who cannot get at the player because of a fire's light or closed walls come to the edge of it sooner (after 7 to 13 s) and wait there for 25 s. Then they walk away, with a deeper
   call and the words "They give up and go away", and nobody else comes by themselves before morning. The groups with a set time in the night still do. Scouts go after 40 s of their round, or if they come upon the player late in it, after at least 10 s at the edge. Those who probe wait at the edge only if there was nothing to knock on.
-  So nobody who stays in has to wait much longer than 40 s for each visit. Stepping out of the light, an open gate or a fire that goes out starts the 25 s anew. Raiders, those who keep a ruin or a cave, and visitors by day do not give up. It changes nothing about attention.
+  So nobody who stays in has to wait much longer than 40 s for each visit. Stepping out of the light, an open gate or a fire that goes out starts the 25 s anew. Raiders, those who keep a ruin or a cave, and visitors by day do not give up.
+- **What they tell the others:** if it was a campfire at the player's home that kept them out, the first of a night to give up raise attention by 11, and the words are "They give up and go away. Others will hear of your fire". Not for walls without a fire, a light in the hand, a fire away from home, or in the safe zone. Nothing ever goes down by it.
 
 ### Attention
 
@@ -241,6 +242,7 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 | Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
 | Burning fire at night | 8 per minute | After a raid ends | set to 25 |
+| Visitors gave up at a campfire at home | 11, once a night | | |
 | Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 

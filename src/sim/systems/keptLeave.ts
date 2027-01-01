@@ -1,11 +1,15 @@
+import { ATTENTION, HOME } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
+import { TIME } from '../../data/light.ts';
 import { DT, KEPT_AI as AI, PACK } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
+import { interest, isHaven } from './after.ts';
+import { homeHere, stir } from './attention.ts';
 import { circle, enter, watchAgain } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
-import { fearsLight, fireAt } from './keptMove.ts';
-import { phase, untilDawn } from './time.ts';
+import { fearsLight, fireAt, shinesOn } from './keptMove.ts';
+import { dayTime, phase, untilDawn } from './time.ts';
 
 /**
  * Visitors who cannot get at the player have enough of it after a while and go away until morning. Otherwise whoever stays at home by a fire could not sleep
@@ -52,6 +56,26 @@ export function hasEnough(sim: Sim, k: Kept): boolean {
   return true;
 }
 
+/** What is left of the quiet that somebody has brought by giving up, for a player who has been asleep or in a cave meanwhile. 0 if nobody has, or the night is over. */
+export const quietLeft = (sim: Sim, lull: number): number => (lull < 0 && dayTime(sim) >= TIME.duskStarts ? -untilDawn(sim) : 0);
+
+/** Whether it is a campfire at home that keeps them from the player. Any other light says nothing about where somebody lives. */
+function atHomeFire(sim: Sim): boolean {
+  const p = sim.state.player;
+  const home = homeHere(sim);
+  if (!home || !fireAt(sim, p) || isHaven(sim, p)) return false;
+  return sim.lamps.some((l) => l.kind === 'campfire' && l.area === p.area && shinesOn(l, p.x, p.y) && Math.hypot(l.x - home.x, l.y - home.y) <= HOME.reach);
+}
+
+/** The first who give up in a night, and only because of a fire at home, tell the others of it. Returns whether that has made them any more interested. */
+function tell(sim: Sim): boolean {
+  const { attention, visits } = sim.state;
+  if (!visits || visits.lull < 0 || !atHomeFire(sim)) return false;
+  const before = attention.value;
+  stir(sim, ATTENTION.told * interest(sim));
+  return attention.value > before;
+}
+
 /** They walk away, its group and everybody else who only stands there for the same reason. This is no victory: nobody has lost their nerve. */
 export function giveUp(sim: Sim, k: Kept): void {
   const { groups, kept, player: p, visits } = sim.state;
@@ -65,7 +89,8 @@ export function giveUp(sim: Sim, k: Kept): void {
     enter(o, 'flee', PACK.walksOff);
     o.bold = 0;
   }
+  const told = tell(sim);
   // By themselves nobody else comes before morning. Those who have a set time in the night still do.
   if (visits && p.area === 'island') visits.lull = -untilDawn(sim);
-  sim.emit({ type: 'keptLeave', id: k.id, x: k.x, y: k.y });
+  sim.emit({ type: 'keptLeave', id: k.id, x: k.x, y: k.y, told });
 }
