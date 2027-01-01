@@ -38,6 +38,10 @@ export const LIGHTS = {
   standingTorch: { radius: 6, color: FLAME, power: 1.05, height: 1.9, flicker: 0.07 },
   /** A ship's lamp that the Kept have hung up in a cave. */
   cageLamp: { radius: 4.5, color: 0xffc27a, power: 1.05, height: 1.6, flicker: 0.03 },
+  /** A tin with embers in it. Where the lamps are counted the Kept have these, so that nobody takes theirs for one of them. */
+  embers: { radius: 4.5, color: 0xff7a3c, power: 1.05, height: 0.7, flicker: 0.06 },
+  /** A lamp of the expedition, on the rock above everybody's head. White, where all that the Kept have is yellow or red. */
+  watch: { radius: 5.5, color: 0xe4f2dc, power: 1.05, height: 2.1, flicker: 0 },
   /** The root under the mast, which has a light of its own. It swells with every breath (`BREATH`). */
   rootLight: { radius: 5, color: 0xffb648, power: 1, height: 1.2, flicker: 0 },
   /** A relay of the beacon, with its valves lit. The only cold light under the ground. */

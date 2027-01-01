@@ -1,6 +1,7 @@
-import { DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
+import { CAVE_LAMP, DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
+import { GATES, STATIONS } from '../../data/puzzles.ts';
 import { addNode, createArea, G, HAZARD_GROUND, inLastRoom, SEA, shutCracks, type Area, type Cave } from './area.ts';
 import type { Lamp } from '../systems/light.ts';
 import { hash2 } from './noise.ts';
@@ -11,12 +12,12 @@ export function buildCave(id: CaveId): Area {
 }
 
 /** The same for any plan. A mistake in one is an error here, and not something that a player finds. */
-export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
+export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable = [] }: CavePlan): Area {
   const m = CAVE_GROUND.margin;
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [] };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })) };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {
@@ -59,11 +60,23 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
         if (decor === 'relay') cave.relays.push({ kind: 'relay', area: id, ...at });
         const { half, high } = DECOR[decor];
         for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) a.solid[tile + dy * a.w + dx] = high ? 2 : 1;
-      } else if (gear[c]) cave.gear.push({ item: gear[c], ...at });
+      } else if (gear[c]) {
+        cave.gear.push({ item: gear[c], ...at });
+        // What a puzzle guards is in a cage, and that stays there when it is open.
+        if (GATES[id]?.gear === gear[c]) a.solid[tile] = 1;
+      } else if (stations[c]) {
+        a.stations.push({ id: stations[c], ...at });
+        if (!STATIONS[stations[c]].wall) a.solid[tile] = 1;
+      }
       else if (clues[c]) {
         cave.clues.push({ id: clues[c], ...at });
         // It stands on something, a chest or a table.
         a.solid[tile] = 1;
+      }
+      else if (c === CAVE_LAMP) {
+        const side = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([dx, dy]) => (rows[y + dy!]?.[x + dx!] ?? '#') === '#');
+        if (!side) throw new Error(`${id}: there is no rock for the lamp at ${x},${y}`);
+        cave.round.push({ ...at, dx: side[0]!, dy: side[1]! });
       }
       else if (c === '@') cave.wake = at;
       else if (c === 'P') cave.heap = at;
@@ -77,18 +90,29 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
       else if (!water && !CAVE_FLOOR.includes(c)) throw new Error(`${id}: nobody knows what ${c} is`);
     });
   });
-  for (const [what, all, there] of [['gear', gear, cave.gear], ['clue', clues, cave.clues]] as const) {
+  for (const [what, all, there] of [['gear', gear, cave.gear], ['clue', clues, cave.clues], ['station', stations, a.stations]] as const) {
     if (Object.keys(all).length !== there.length) throw new Error(`${id}: some ${what} of the list is not in the plan, or twice`);
   }
   shutCracks(a);
   a.doors = [a.spawn];
   nameRooms(a, cave, rows);
+  inTurn(a, cave);
   // It has no lamp to stand in: the light falls from the root itself on the floor in front of it.
   const hearts = cave.decor.filter((d) => d.kind === 'heart').map(({ x, y }): Lamp => ({ kind: 'heart', area: id, x, y: y + DECOR.heart.half + 1 }));
   cave.allOn = [...cave.lamps, ...cave.relays, ...hearts];
   cave.farOff = cave.lamps.filter((l) => !inLastRoom(a, l));
   for (const n of a.nodes) if (NODES[n.kind].barrier) n.name = [...Array(10).keys()].filter((d) => cave.rooms[n.tile]! & (1 << d)).join('-');
   return a;
+}
+
+/** Sorts the lamps by the way that somebody would walk to them from where the power comes in, so that the light runs away from there. */
+function inTurn(a: Area, cave: Cave): void {
+  const from = a.stations.find((s) => STATIONS[s.id].label === 'Throw');
+  if (!from) return;
+  const far = new Map([[Math.floor(from.y) * a.w + Math.floor(from.x), 0]]);
+  for (const [t, d] of far) for (const n of [t - 1, t + 1, t - a.w, t + a.w]) if (a.ground[n] !== G.wall && !far.has(n)) far.set(n, d + 1);
+  const way = (l: { x: number; y: number }) => far.get(Math.floor(l.y) * a.w + Math.floor(l.x)) ?? Infinity;
+  cave.round.sort((p, q) => way(p) - way(q));
 }
 
 /** Finds out what belongs together between the doorways. Each room goes by the digit on its floor, and a doorway belongs to all rooms that it touches. */

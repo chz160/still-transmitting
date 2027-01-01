@@ -10,6 +10,7 @@ import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, CaveId, PlaceId } from '../data/places.ts';
+import type { PartId, StationId, StepId } from '../data/puzzles.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { TalkId } from '../data/vale.ts';
@@ -46,6 +47,8 @@ export type Command =
   | { type: 'next' }
   /** The player has had the journal open. What they found before that is not new any more. */
   | { type: 'noted' }
+  /** What they tell the screen of the Tidewell: how many lamps burn, room by room, in the order of `ROUND.rooms`. */
+  | { type: 'report'; count: number[] }
   /** The choice at the root, which is made once in a game (`ending.ts`). */
   | { type: 'choose'; end: EndId }
   /** They want to be led to the modulator. */
@@ -154,12 +157,14 @@ export type PlayerAct =
   /** Drawing water. */
   | { kind: 'fill'; t: number; dur: number; done: boolean }
   /** Starting a relay of the beacon, by its place in the list of the room. */
-  | { kind: 'start'; t: number; dur: number; done: boolean; relay: number };
+  | { kind: 'start'; t: number; dur: number; done: boolean; relay: number }
+  /** Working at a station of a puzzle. */
+  | { kind: 'station'; t: number; dur: number; done: boolean; station: StationId };
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal' | 'relay' | 'vale' | 'root';
-  /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places, clues or relays. Water is all one, a cave has one way out, and there is one Vale, so these are always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal' | 'relay' | 'vale' | 'root' | 'station';
+  /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places, clues or relays, or that in `STATION_IDS`. Water is all one, a cave has one way out, and there is one Vale, so these are always 0. */
   id: number;
 }
 
@@ -502,6 +507,8 @@ export interface Fallen {
   dwellers: KeptType[];
   /** Where their journal lies: in the ruin, at the grave marker, or beside the remains of somebody who had no base. Once somebody has `read` it, the map shows the remains. */
   journal: { area: AreaId; x: number; y: number; read: boolean };
+  /** What they had on their ring. It went back to where it belongs. */
+  ring: PartId[];
   deeds: Deeds;
 }
 
@@ -585,6 +592,23 @@ export interface CaveState {
   laid: ItemId[];
 }
 
+/** How far somebody has got with the puzzle of a cave. It belongs to the world. What the seed decides is worked out from it and not kept here. */
+export interface PuzzleState {
+  /** The tick at which each step was done. */
+  steps: Partial<Record<StepId, number>>;
+  /** Stations that somebody has laid a hand on, for the marks on the map and for the journal. */
+  seen: StationId[];
+  /** Seconds of play since the last step, as `HINT_AFTER` counts them, and the day on which somebody was last at a station. */
+  idle: number;
+  day: number;
+  /** The lamps that somebody has looked at since they burn: one bit each, in the order in which they come on. */
+  lamps: number;
+  /** What it guards stands open, whatever the steps say: it did in a game from before there were puzzles. */
+  open: boolean;
+  /** Who gave the last answer, as the screen says it. */
+  by: string | null;
+}
+
 /** What has happened in the last room of the Choir. It belongs to the world, so whoever comes next goes on from there. */
 export interface Finale {
   /** The phase of the Warden that somebody has reached: 0 as long as nobody has woken him, 4 once he is beaten. */
@@ -655,6 +679,12 @@ export interface GameState {
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
   finale: Finale;
+  /** Those that somebody has begun. */
+  puzzles: Partial<Record<AreaId, PuzzleState>>;
+  /** What is on the ring, or fitted where it was wanted. What is in neither is where it belongs. */
+  parts: Partial<Record<PartId, 'held' | 'fitted'>>;
+  /** The beacon's note is thin from one tick until another, or null. `gone`: it is not there at all. */
+  thin: { from: number; until: number; gone: boolean } | null;
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -812,6 +842,28 @@ export type SimEvent =
   | { type: 'wardenStrike'; id: number; x: number; y: number; blow: Blow; hit: boolean; at?: { x: number; y: number } }
   /** He has run into this relay. */
   | { type: 'wardenCrash'; id: number; x: number; y: number; relay: number }
+  /** A step of a puzzle is done. For whoever wants to know how far somebody has got (`steps` in the state has the tick). */
+  | { type: 'solved'; puzzle: CaveId; step: StepId }
+  /** A hand has been laid on a station. */
+  | { type: 'station'; station: StationId; x: number; y: number }
+  /** One stroke of a cloth over a station that takes longer. */
+  | { type: 'rubs'; station: StationId; x: number; y: number }
+  /** The big lever: it stays up, or drops back. */
+  | { type: 'lever'; station: StationId; x: number; y: number; holds: boolean }
+  /** Something has power again, out there. `x`, `y` is the way to it from where the player is, or null if they are nowhere near. */
+  | { type: 'hum'; at: { x: number; y: number } | null }
+  /** The beacon's note gets thin for so many seconds. */
+  | { type: 'thin'; seconds: number }
+  /** A lamp of the expedition comes on. */
+  | { type: 'lampOn'; x: number; y: number }
+  /** What a puzzle guards stands open now. */
+  | { type: 'gate'; puzzle: CaveId; x: number; y: number }
+  /** What was told at the screen was not right. */
+  | { type: 'wrong' }
+  /** A door has gone open by itself. */
+  | { type: 'slides'; x: number; y: number }
+  /** A part has come onto the ring, or has been fitted. */
+  | { type: 'part'; part: PartId; to: 'held' | 'fitted' }
   /** A relay has failed, or the player has started it again. */
   | { type: 'relay'; index: number; x: number; y: number; on: boolean }
   /** The beacon is heard in the radio, from where it leads. `first`: nobody has heard it in this game. What goes to the HUD says there whether it is explained (`SignalWords`). */

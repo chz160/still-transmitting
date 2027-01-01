@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { contrasts } from '../helpers/contrast.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
 
 declare const window: Window & TestWindow;
 
@@ -17,7 +17,7 @@ const LEAST = 4.5;
 const halves = <T>(all: readonly T[]): [T[], T[]] => [all.slice(0, Math.ceil(all.length / 2)), all.slice(Math.ceil(all.length / 2))];
 const [play, more] = halves(HUD_SCREENS);
 const [first, other] = halves(PAGE_SCREENS);
-for (const [group, screens] of Object.entries({ play, 'more of play': more, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': first, 'other pages': other })) {
+for (const [group, screens] of Object.entries({ play, 'more of play': more, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': first, 'other pages': other, puzzles: PUZZLE_SCREENS })) {
   test(`${group}: all text stands out from what is behind it, whether that is white or black`, async ({ page }) => {
     await stage(page);
     let read = 0;

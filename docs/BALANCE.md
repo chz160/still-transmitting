@@ -144,6 +144,19 @@ Nobody is kept awake all night any more, so the fires of those who stay up burn 
 - **Raids come about two days sooner for the newcomer.** Probably because every evening beside the fire now counts the same, also a short one.
 - **Whoever never sleeps pays twice:** for the fire that burns all night, as before, and for what is told. So nearly all of them have a raid within ten days, the first on day 4 to 7. All of them lived, and lost 155 health to blows in ten days, less than the careless.
 
+### With the first puzzle (#205)
+
+The tables above are from before it. The same seeds with the puzzle of the Tidewell in the way. Days and minutes are to the end, and the middle of all games:
+
+| | Before | With it |
+|---|---|---|
+| Careful, seeds 1 to 20 | 20 of 20, day 9 (7 to 11), 39 (31 to 52) minutes | 20 of 20, day 9 (8 to 13), 43 (36 to 65) minutes |
+| Deaths, taken alive | 0, 1 | 0, 0 |
+| Health lost in a game: spores, the Warden, the Kept, cold | 67, 60, 60, 1 | 56, 48, 69, 4 |
+| Reckless, seeds 1 to 6 | 6 of 6 by the second one, day 13 to 21, mean of 97 minutes | 6 of 6 by the second one, day 14 to 20, mean of 103 minutes |
+
+A bot needs some four minutes for it and is caught a little more often in the store, because it goes there more than once. **It says nothing about how long a person looks around and thinks:** the bot knows how the steps hang together, as it knows recipes.
+
 ### Three and ten days
 
 The same seeds on main before this change (`2f3efc0`) and after it. "Lived" is without being taken alive or killed.

@@ -148,7 +148,7 @@ async function worstScene(page: Page, step = 2, region = -1) {
     // All who are remembered, as if every one of them had died at this camp: their remains, their journals, the markers of the oldest, and their bags.
     sim.state.fallen = Array.from({ length: bags }, (_, i) => {
       const at = (r: number, a: number) => ({ area: area.id, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r });
-      return { nth: i + 1, name: `N ${i}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept' as const, ...at(2.4 + (i % 3) * 0.7, i * 0.52), bags: [], shore: null, region: null, home: null, left: i < bags - 5 ? 'grave' as const : 'ruin' as const, dwellers: [], journal: { ...at(3.4 + (i % 2), i * 0.52 + 0.3), read: false }, deeds: p.deeds };
+      return { nth: i + 1, name: `N ${i}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept' as const, ...at(2.4 + (i % 3) * 0.7, i * 0.52), bags: [], shore: null, region: null, home: null, left: i < bags - 5 ? 'grave' as const : 'ruin' as const, dwellers: [], ring: [], journal: { ...at(3.4 + (i % 2), i * 0.52 + 0.3), read: false }, deeds: p.deeds };
     });
     sim.state.packs = Array.from({ length: bags }, (_, i) => ({ id: 1300 + i, area: area.id, x: p.x + Math.cos(i * 0.55) * (1.5 + (i % 3) * 0.8), y: p.y + Math.sin(i * 0.55) * (1.5 + (i % 3) * 0.8), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }));
     // Felled in the picture but still standing in the state, so that this frame has the trees twice.

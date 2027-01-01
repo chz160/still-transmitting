@@ -16,7 +16,7 @@ export const isAnimal = (f: Foe): f is Animal => 'kind' in f;
 /** Whether an animal would hurt the player if it is left alone now. */
 export const isAngry = (an: Animal): boolean => an.angry > 0 && an.mode !== 'down';
 
-const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sweep', 'recover', 'evade', 'stagger', 'hunt']);
+export const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sweep', 'recover', 'evade', 'stagger', 'hunt']);
 
 /** Whether somebody whom the player sees is after them. Goes by nothing that the player cannot know, because the button shows the answer. */
 export function inFight(sim: Sim): boolean {

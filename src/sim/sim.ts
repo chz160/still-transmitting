@@ -4,6 +4,7 @@ import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
 import { Rng } from './rng.ts';
+import type { CaveId } from '../data/places.ts';
 import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
@@ -29,6 +30,7 @@ import { stepNoise } from './systems/noise.ts';
 import { stepRuins } from './systems/ruins.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepSignal } from './systems/signal.ts';
+import { stepPuzzles } from './systems/puzzles.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { clearFor, stepWeather } from './systems/weather.ts';
 import { runCommands } from './systems/commands.ts';
@@ -67,6 +69,8 @@ export class Sim {
   choked = -Infinity;
   /** Seconds that they have been leaning into some. */
   leans = 0;
+  /** The lights of the cave with its power back, for as many lamps as have come on (`withRound`), and the rooms that those hang in. Rebuilt when that changes. */
+  round: { id: CaveId; n: number; lamps: readonly Lamp[]; rooms: number } | null = null;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
@@ -110,6 +114,7 @@ export class Sim {
     runCommands(this, input);
     stepPlayer(this, input);
     openRooms(this);
+    stepPuzzles(this);
     stepHazards(this);
     stepStructures(this);
     stepLight(this);

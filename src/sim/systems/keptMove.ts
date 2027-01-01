@@ -11,6 +11,7 @@ import { canWade, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { isWounded, type Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
+import { hurried } from './puzzles.ts';
 import { faceOf, gapTo } from './structures.ts';
 import { darkness } from './time.ts';
 
@@ -94,7 +95,7 @@ export function canWalk(sim: Sim, a: Area, k: Kept, to: Point, from: Point = k):
 
 /** Walks at an angle, or limps. Returns the distance covered, and notes when something is in the way. */
 export function go(sim: Sim, k: Kept, ang: number, healthy: number): number {
-  const speed = isWounded(k) ? healthy * AI.limp : healthy;
+  const speed = hurried(sim, k, isWounded(k) ? healthy * AI.limp : healthy);
   const s = Math.min(1, AI.accel * DT);
   k.vx += (Math.cos(ang) * speed - k.vx) * s;
   k.vy += (Math.sin(ang) * speed - k.vy) * s;

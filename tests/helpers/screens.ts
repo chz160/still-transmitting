@@ -20,6 +20,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import type { StepId } from '../../src/data/puzzles.ts';
 import { CARD_IDS, IN_FOG, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
@@ -124,6 +125,12 @@ export interface Stage {
   over(choice: EndId): void;
   /** So many seconds into a breath of the root in the Choir. */
   breath(seconds: number): void;
+  /** At the screen in the Tidewell, which has its power back, with these steps done as well. */
+  power(...more: StepId[]): void;
+  /** Tells the screen the right number. */
+  tell(): void;
+  /** On the island again. */
+  outside(): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
@@ -202,6 +209,9 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'moved', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.moved = 900)), sees: '.tag' },
   { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
+  { name: 'a part comes onto the ring, and another is fitted', open: (s) => ((s.g.sim.state.parts = { handle: 'held', coat: 'held', wheel: 'held', breaker: 'fitted' }), s.on({ type: 'part', part: 'breaker', to: 'fitted' })), sees: '.ring .gone' },
+  // The name of whoever plays stands there at the start of a game, and over the first of the parts that of the place they are in.
+  { name: 'the longest name of a place, and a part comes onto the ring', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.g.banner.clear(), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 }), (s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.on({ type: 'part', part: 'breaker', to: 'held' })), sees: '.ring .news' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
@@ -456,7 +466,26 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
-export const SCREENS = [...HUD_SCREENS, ...CAVE_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
+/** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
+export const PUZZLE_SCREENS: Screen[] = [
+  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a lever that is thrown', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
+  { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
+  { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
+  { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
+  { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
+  { name: 'the screen, read for the first time', open: (s) => (s.power(), s.on({ type: 'solved', puzzle: 'tidewell', step: 'tideAsk' }, { type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station.read [data-act=on]' },
+  { name: 'the question of the screen', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('.dial [data-turn="1"]')), sees: '.station.count [data-act=report]' },
+  { name: 'the screen has seen something else', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=report]')), sees: '.station .wrong' },
+  { name: 'the screen is content', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tell()), sees: '.station.read [data-act=on]' },
+  { name: 'the screen, when all is done', open: (s) => (s.power('tideAsk', 'tideCount'), (s.g.sim.state.puzzles.tidewell!.by = 'Konstantin'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.station .first' },
+  { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
+  { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.lamps = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
+  { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
+  { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
+];
+
+export const SCREENS = [...HUD_SCREENS, ...CAVE_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS, ...PUZZLE_SCREENS];
 
 /** Wider than that of most phones, and not that of every machine that runs the tests. */
 export const WIDE = 'DejaVu Sans';
@@ -510,6 +539,9 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.stick.classList.remove('hint');
         const { sim } = g;
         const { state } = sim;
+        // Every game has somebody else in it, and only some of their names need two lines. Here it is always the one that takes the most room.
+        state.player.name = consts.LONGEST.name;
+        g.banner.introduce(state.player);
         g.setWeather('clear');
         Object.assign(state, { kept: [], animals: [], visits: null });
         const wide = Math.ceil(sim.area.w / 4);
@@ -548,7 +580,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;
-        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], ring: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
       },
       fell(more = {}) {
         const { state } = g.sim;
@@ -559,7 +591,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (bag) state.packs.push({ id: 901, ...at, ...(bag !== true && bag), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null });
         const none = { since: 0, beaten: 0, hunted: 0, built: 0, nights: 0, regions: [], caves: [], read: [], opened: [], taken: null, out: false, first: { built: null, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] };
         state.fallen.push({
-          nth: 1, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: Math.round(21.4 * consts.DAY), cause: 'kept', ...at, shore: 'coast', region: cave ? null : 'pinewood', left: 'ruin', dwellers: [],
+          nth: 1, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: Math.round(21.4 * consts.DAY), cause: 'kept', ...at, shore: 'coast', region: cave ? null : 'pinewood', left: 'ruin', dwellers: [], ring: [],
           home: { area: 'island', x: at.x, y: at.y, r: 8, region: 'pinewood', kinds: ['shelter', 'campfire', 'wall', 'stoneWall'] }, bags: bag ? [{ pack: 901, carried: [] }] : [], ...rest,
           deeds: deeds === null ? none : consts.DEEDS, journal: { area: p.area, x: p.x + 1, y: p.y, read: false, ...journal },
         } as never);
@@ -671,12 +703,31 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       },
       over(choice) {
         const { player: p, fallen, finale, known } = g.sim.state;
-        for (let nth = 1; nth <= 6; nth++) fallen.push({ nth, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: 21 * consts.DAY, cause: 'kept', area: 'island', x: p.x, y: p.y, bags: [], shore: null, region: null, home: null, left: null, dwellers: [], journal: { area: 'island', x: p.x, y: p.y, read: true }, deeds: p.deeds });
+        for (let nth = 1; nth <= 6; nth++) fallen.push({ nth, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: 21 * consts.DAY, cause: 'kept', area: 'island', x: p.x, y: p.y, bags: [], shore: null, region: null, home: null, left: null, dwellers: [], ring: [], journal: { area: 'island', x: p.x, y: p.y, read: true }, deeds: p.deeds });
         Object.assign(p, { nth: 7, name: consts.LONGEST.name });
         known.clues = [...consts.NOTES];
         finale.end = { choice, tick: 123 * consts.DAY, by: { nth: 7, name: consts.LONGEST.name }, at: 'away', told: 7 };
       },
       breath: (seconds) => void (g.sim.state.tick = Math.ceil(g.sim.state.tick / consts.BREATH) * consts.BREATH + Math.round(seconds * 30)),
+      power(...more) {
+        s.cave('E');
+        s.hush();
+        const steps = Object.fromEntries(['tideWipe1', 'tideWipe2', 'tideWipe3', 'tideSun', 'tideLever', ...more].map((step) => [step, g.sim.state.tick - 3000]));
+        g.sim.state.puzzles.tidewell = { steps, seen: ['tideScreen', 'tideBox', 'tidePanel2'], idle: 0, day: 0, lamps: 0, open: false, by: null };
+      },
+      tell() {
+        // By trying them all, as nobody would on a phone. What is right is not to be known from in here.
+        const turn = (i: number, by: number, n: number) => { for (; n > 0; n--) tap(`[data-room="${i}"][data-turn="${by}"]`); };
+        for (let n = 0; n < 125; n++) {
+          [n % 5, Math.floor(n / 5) % 5, Math.floor(n / 25)].forEach((to, i) => (turn(i, -1, 4), turn(i, 1, to)));
+          tap('[data-act=report]');
+          if (!document.querySelector('.station.count')) return;
+        }
+      },
+      outside() {
+        g.sim.state.player.area = 'island';
+        s.mouth('tidewell');
+      },
       draw: (on) => void (renderer.render = on ? render : () => {}),
     };
     window.__stage = s;

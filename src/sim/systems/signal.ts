@@ -103,7 +103,7 @@ function drowned(sim: Sim): boolean {
  * Whether they are still where they were brought as a captive, and the radio lies there with what they carried. It would come out of a pack that they do not have, and lead them to gear instead of out.
  * Once they have opened it the radio is out, whatever had to stay there for want of room.
  */
-const withoutRadio = ({ state: { player: p, packs } }: Sim): boolean => p.held && packs.some((k) => k.id === p.lost?.pack && !k.opened);
+export const withoutRadio = ({ state: { player: p, packs } }: Sim): boolean => p.held && packs.some((k) => k.id === p.lost?.pack && !k.opened);
 
 /** Whether they are so close to where it leads that it keeps quiet. */
 const closeTo = (sim: Sim, at: { x: number; y: number }): boolean => Math.hypot(at.x - sim.state.player.x, at.y - sim.state.player.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land'];

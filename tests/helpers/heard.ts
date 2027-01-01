@@ -101,7 +101,7 @@ export async function openAndListen(page: Page, state?: GameState): Promise<void
       while (!f()) await new Promise((done) => setTimeout(done, 10));
     };
     // From memory only, or what is built on the spot could not be told apart.
-    await until(() => g.sound.ctx?.state === 'running' && g.sound.bank.clips.size === window.__audio.names.clips.length);
+    await until(() => g.sound.ctx?.state === 'running' && g.sound.bank.clips.size === window.__audio.names.kept.length);
     window.__input = {};
     const take = g.controls.take.bind(g.controls);
     g.controls.take = (yaw) => ({ ...take(yaw), ...window.__input });
