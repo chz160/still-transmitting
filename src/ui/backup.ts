@@ -30,7 +30,7 @@ const SETTLE = 500;
 const MOMENT = 3000;
 
 const SAFE = 'Your game is safe on this phone.';
-const FAILED: Record<Failure, string> = {
+export const FAILED: Record<Failure, string> = {
   away: 'The backup cannot be reached right now. Try again later.',
   busy: 'Too many tries. Wait a minute, then try again.',
   unknown: 'There is no copy for this code. Look at it again. A copy is also deleted if it was not renewed for half a year.',
@@ -42,7 +42,9 @@ const FAILED: Record<Failure, string> = {
   damaged: 'This copy cannot be opened.',
 };
 /** What a failed copy means for the player. */
-const notCopied = (f: Failure) => `${FAILED[f]} ${SAFE}`;
+export const notCopied = (f: Failure) => `${FAILED[f]} ${SAFE}`;
+export const NO_ROOM = 'There is no room to put your present game aside. If you press Load again, it is gone for good.';
+export const NOT_COPYING = 'Your browser does not allow copying. Hold a finger on the code to copy it, or write it down.';
 
 const mistyped = (m: Mistyped): string =>
   m.problem === 'length'
@@ -407,7 +409,7 @@ export class BackupPages {
         over: () => {
           if (game && !backup.setAside(game) && !anyway) {
             anyway = true;
-            return this.say('There is no room to put your present game aside. If you press Load again, it is gone for good.');
+            return this.say(NO_ROOM);
           }
           if (from) void this.load(state, from);
           else this.host.load(state);
@@ -446,7 +448,7 @@ export class BackupPages {
         // Then by hand.
       }
     }
-    this.say(done ? 'Copied. Keep it where you find it without this phone.' : 'Your browser does not allow copying. Hold a finger on the code to copy it, or write it down.');
+    this.say(done ? 'Copied. Keep it where you find it without this phone.' : NOT_COPYING);
   }
 }
 
