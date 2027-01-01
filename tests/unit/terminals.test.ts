@@ -34,7 +34,7 @@ describe('the pages on the screens', () => {
   });
 
   it('name nobody and no boat that is not on the list', () => {
-    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), ...MONTHS, 'I', 'Tidewell', 'Sump']);
+    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), ...MONTHS, 'I', 'Tidewell', 'Rootcellar', 'Sump']);
     // Who signs for something in a hurry is one of them as well.
     const signed = new Set(Object.values(PEOPLE).map((p) => p.name.replace(/^(\p{L})\p{L}*/u, '$1.')));
     for (const text of [...TERMINAL_IDS.flatMap((id) => TERMINALS[id].text), ...SHORT]) {
