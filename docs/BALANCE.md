@@ -420,15 +420,16 @@ Recommended is 1, with the playtest that is already open (#49), and 3 if people 
 
 ## Raids by day, now that the game is longer (#206)
 
-Two caves have a puzzle now, so a game takes longer. Measured with the newcomer, whole stories 1 to 12, with #216 merged in on trial, because that one changes raids as well and was not on main yet.
+Two caves have a puzzle now, so a game takes longer. Measured with the newcomer, whole stories 1 to 12. #216 changes raids as well and was not on main yet, so its last state (`80e89fa`) was merged in on trial.
 
-| | Before both puzzles | #216 alone | Both puzzles and #216 |
-|---|---|---|---|
-| Came to the end | 12 of 12 | 12 of 12 | 12 of 12 |
-| Games with a raid | 5 | 6 | 7, never more than one |
-| First raid | day 8 to 11 | day 5 to 7 | day 5 to 7 |
-| Evenings: watch, scout, probe, raid | 62, 86, 74, 5 | 63, 78, 57, 6 | 57, 90, 64, 7 |
+| | The first puzzle and #216 | Both puzzles and #216 |
+|---|---|---|
+| Came to the end | 12 of 12 | 12 of 12 |
+| Games with a raid | 7 | 7, never more than one |
+| First raid, middle | day 7 (6 to 19) | day 7 (6 to 11) |
+| Evenings: watch, scout, probe, raid | 70, 89, 51, 7 | 89, 85, 49, 7 |
+| Minutes, middle | 106 (81 to 137) | 113 (98 to 125) |
 
-The careful one has none in 20 games, as before. It is through by day 11.
+The careful one, measured without #216, has none in 20 games, as before. It is through by day 11.
 
-**No number was changed.** A longer game has brought no second raid to anybody, and one more or less of twelve is chance. After #216 is on main this has to be measured once more, and whether a raid in every second game is right is for the playtest.
+**No number was changed.** The second puzzle has brought nobody another raid. Whether one in every second game is right is for the playtest.
