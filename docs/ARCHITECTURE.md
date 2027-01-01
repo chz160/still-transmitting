@@ -10,7 +10,7 @@ src/audio     WebAudio synthesis driven by sim events, and the music.
 src/platform  full screen, storage, backup, page lifecycle.
 src/start.ts  the title, inside index.html, before anything else has arrived.
 src/main.ts   wires them together and runs the loop.
-worker        Cloudflare Worker: static files and /api/backup.
+worker        Cloudflare Worker: static files, /api/backup and /api/plays.
 ```
 
 ESLint enforces that `data`, `sim` and `bot` never import the client, use the DOM, `Math.random` or `Date.now`.
@@ -676,7 +676,7 @@ UI puts parts of the state into HTML. Text that a player can type, such as a nam
 the same game (`seed`) and one that this phone knows (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
 waits for a copy, and a request that fails is only told on the page for the backup. The service worker lets `/api/` through untouched.
 
-Nothing is ever asked of the API before the player has turned the backup on or loads a game by its code. `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
+No backup is ever asked for before the player has turned it on or loads a game by its code. What else goes to the API is under "Play statistics". `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
 
 **One code only:** `start()` never makes a second code while it knows of one, because the first may be written down already. A request cannot be called off: whoever leaves the
 page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
@@ -738,3 +738,45 @@ A copy from a newer version leads to a page with "Reload", which gets that versi
 **Checking a deployment:** `BASE_URL=https://… npm run check:backup` goes through all of it with a made-up game and deletes it again. The unit tests run the server's code on
 real SQLite (`tests/helpers/backupServer.ts`), and the browser tests answer the page with the same. To try the Worker itself without an account: `npm run build:preview && npm run embed`, then
 `npx wrangler d1 migrations apply DB --local --env preview` and `npx wrangler dev --local --env preview`.
+
+## Play statistics
+
+How far games get and how long that takes, for whoever builds the game (#202). `src/platform/plays.ts` is the phone's side, `worker/plays.ts` the server, `src/platform/playsBody.ts` the list of what may be said, which both use. The reasons are in `docs/DECISIONS.md`.
+
+**What is sent:** `POST /api/plays` with one JSON object, all that is known of one game on one phone. The next message has all of it again and takes the place of the last.
+
+| Field | |
+|---|---|
+| `v`, `id`, `n` | version of the list; 128 random bits made on the phone for this alone; number of the message |
+| `build` | the commit of the game |
+| `began` | whether it was counted from the first moment. If not, `moments` says of what had happened before only that it had (day and time `null`) |
+| `play`, `pages` | seconds in play, and on pages or in the bag. A page counts until nobody has touched the phone for three minutes, a hidden one not at all |
+| `day`, `area`, `region`, `nth` | where they are now: day, island or cave, region, which survivor |
+| `quality`, `level`, `fps` | the setting, the level that came of it, pictures per second (over about the last minute at this level, 0 if unknown) |
+| `moments` | at most 60 of `[what, which, survivor, day, seconds of play]`: `begun`; first time in each `region` and `cave`; key `gear` in the pack; first `raid` and `raidEnd` (held, fell); `taken` alive, `death` with its cause, `next` survivor; `choice`; `ending` |
+
+Nothing else fits: unknown fields and words are refused, and no field takes free text. There is no name, address, place, browser string, code of a backup or seed in it. The phone finds the game again by its seed, which stays on it. A game that goes on from
+a backup on another phone gets another `id` there, and `began` is false.
+
+**When:** ten seconds after something has happened, else every ten minutes of open game, and when the game is left or the page goes away with something new to tell. Four hours of play are about 50 messages. What does not arrive waits in localStorage (`still-transmitting/plays`, eight games at most, one record each) and goes
+with the next start, when the phone is online again, and with another try after two minutes. With no game open, or for another game than the open one, each try that fails doubles that, up to an hour. The moments are found in the state of the game (`factsIn`), not in its events, so the simulation knows nothing about this and the save has not changed. Nothing in the game waits for an answer.
+
+**Who sends:** only a page at one of the addresses in `LIVE`, not steered by a program (`navigator.webdriver`), on the island and without `?scene`. Everywhere else nothing is sent or written down. A test asks for it with `localStorage.stats = 'on'`, which production builds do not know. A new address for players has to be added to `LIVE`.
+
+**The switch:** Settings, More, "Send anonymous play statistics", on at first, kept on the phone (`stats` in its settings). Off stops a message on its way, deletes what waits with its ids, and holds at once in every open tab. What had arrived before stays. On again begins with another `id`.
+
+**Where it lies:** in a D1 database of its own (binding `PLAYS`, tables in `worker/plays-migrations`), one row for each game with the message and the hours of the first and the last one. `days` counts messages. A game goes 365 days after its last message, with the next new game that comes.
+
+**What Cloudflare's own logs add:** `observability` in `wrangler.jsonc` has a line written for every request to the Worker, these too, for up to 7 days: address, time, status and the headers, and with them the IP address and the browser string. Never the body, so no `id` and nothing of the game is there. But who can read both could guess from the time which line
+belongs to which game, within the hour that the row knows. The Worker itself writes no log about this, and stores neither.
+
+**Limits:** 4 KB, POST with JSON from a page of the same address, 10 a minute from one line by a limiter of its own, 3000 messages and 100 new games a day, 1000 games (`MOST`). Anybody can send made-up games to an open address, also with a made-up `origin`. They can put wrong rows into the table and use up the day, so that real
+phones have to wait until after midnight UTC, which loses nothing unless more than eight games wait. A table that is full of made-up games takes no new ones until somebody deletes them. They cannot change or read a real game without its `id`, which is never shown to anybody but its phone and `npm run plays`, and cannot get at the backups: the account's daily limit of D1
+is shared, and on the worst day one Worker uses about 7% of what may be written and 5% of what may be read. The preview and production are two in one account, so 14% and 10%. The rest is for the backups.
+
+**After a flood of made-up games:** D1's Time Travel puts the whole database back to any moment of the last 7 days (30 on a paid plan): `npx wrangler d1 time-travel restore PLAYS --env preview --timestamp=2026-12-31T20:00:00Z`. `--delete all` would take the real games too. What phones have sent since is lost until they send something again, which then has the whole game in it.
+
+**Reading and deleting:** `npm run plays` with `CLOUDFLARE_API_TOKEN` prints a line for each game, its course, and all games together. It reads the preview, which is what players have; `-- --production` the other one, `-- --local` the one of `wrangler dev`. `-- --delete 1a2b3c4d` deletes one game, `-- --delete all` all of them. A phone that goes on with a
+deleted game sends it again. Cloudflare can bring a deleted row back for those 7 days as well, and then it is gone. For good: the switch, or delete both databases and take the binding out.
+
+**Setting it up**, once, before the first deploy: `npx wrangler d1 create still-transmitting-plays-preview` and `npx wrangler d1 create still-transmitting-plays`, and their ids into `wrangler.jsonc` in place of the zeros under `PLAYS`. The deploy scripts make the tables. Locally: as for the backup above, with `PLAYS` in place of `DB`.
