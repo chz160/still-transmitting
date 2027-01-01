@@ -873,6 +873,7 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - *Beacon:* finding the mast in this version leaves a word, and the scene needs it. A mast that was found before there were scenes has none. It is marked as seen when it begins, so closing the game in the middle does not bring it back. On another phone it is lost if it had not come yet: better never than twice.
 
 **What they show.** One picture in each cave, 3.7 s, and 0.7 s back: the pool, the trunk, the basin, the pores of the nave. The rooms are lit better than in play, or a phone in daylight would show nothing, and the camera only drifts. The root swells but never blows. At the mast 5.2 s up and 0.8 s back, which are two beats of the lamps, so they go on in play as if nothing had been. A mast that was silenced is dark and still. At night it is a little lighter than in play.
+Every flash that begins in the scene has its ping, as in play: also the first, before the camera is at the mast, and one that begins as the picture goes dark (#217). It comes from the side on which the mast is.
 
 ## Who explains what, and when (#36)
 

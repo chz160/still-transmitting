@@ -14,7 +14,7 @@ import { G } from '../../sim/world/area.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import { unlit } from '../places.ts';
 import type { SeenKept } from '../view.ts';
-import { makeRoom } from '../work.ts';
+import { makeRoom, roomForKey } from '../work.ts';
 import { fitForHim } from './ending.ts';
 import type { Fight } from './fight.ts';
 import { treat } from './needs.ts';
@@ -92,7 +92,9 @@ export class Escape implements Layer {
     };
     if (v.target?.verb === 'force') return m.press(v.target, 'breaks the door');
     if (v.target?.verb === 'recover' && !v.target.obstacle) return m.press(v.target, 'takes its pack');
-    // What is left of one once the bag is full is no reason to turn back for it.
+    // What is left of one once the bag is full is no reason to turn back for it, unless it is what the next cave takes.
+    const room = roomForKey(m);
+    if (room) return room;
     const pack = v.packs.find((k) => !staysThere(p, k));
     if (pack) {
       const act = go('pack', pack, 1, 'goes for its pack');

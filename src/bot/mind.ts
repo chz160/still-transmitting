@@ -6,7 +6,6 @@ import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { count, packSize } from '../sim/pack.ts';
-import { staysThere } from '../sim/systems/capture.ts';
 import { lineClear, type Point } from '../sim/path.ts';
 import { Rng } from '../sim/rng.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -19,6 +18,7 @@ import type { RecipeId } from '../data/recipes.ts';
 import { Legs, straight } from './legs.ts';
 import { Memory, type KnownNode } from './memory.ts';
 import { Senses, type Ears, type View } from './view.ts';
+import { worthIt } from './work.ts';
 
 /** What the thumbs do in one tick, and what for. */
 export interface Act {
@@ -158,7 +158,7 @@ export class Mind {
     if (chamber) this.room = chamber.vale;
     if (away) this.decided = true;
     if (signal !== null) this.signals = [...this.signals, { x: me.x, y: me.y, way: signal }].slice(-BOT.bearings);
-    const theirs = packs.filter((k) => !staysThere(me, k));
+    const theirs = packs.filter((k) => worthIt(this, k));
     for (const b of this.bags) if (b.map === me.area) b.at ??= theirs[0] ?? null;
     // It has come to the place, and there is nothing there that it could take.
     this.bags = this.bags.filter((b) => b.map !== me.area || !b.at || Math.hypot(b.at.x - me.x, b.at.y - me.y) > BOT.fell || theirs.length > 0);
@@ -198,6 +198,10 @@ export class Mind {
   /** Whether it has this with it or in a box. */
   owns(item: ItemId): boolean {
     return this.have(item) > 0 || this.memory.boxes().some((s) => s.box!.some((o) => o.item === item));
+  }
+  /** Whether it is key gear that it still has a use for and that is neither with it nor in a box that it knows. The modulator is only for the one who means to transmit. */
+  misses(item: ItemId): boolean {
+    return ITEMS[item].required === true && !this.decided && !this.owns(item) && (item !== 'modulator' || this.end === 'transmit');
   }
   need(item: ItemId): void {
     this.needed.set(item, this.view.tick);

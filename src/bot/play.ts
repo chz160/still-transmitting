@@ -36,7 +36,7 @@ export interface PlayOptions {
   end?: EndId;
   /**
    * Play the story to its end, and go on for so many days after coming back from it. `days` is then the most that all of it may take, and a game that has not come to the end by then counts as broken.
-   * Everything that was put in is played a second time without the bot, and has to lead to the same end.
+   * Everything that was put in is played a second time without the bot, and has to take the same way to the same end.
    */
   after?: number;
   log?: (line: string) => void;
@@ -181,11 +181,22 @@ const LOADS = 2.5;
 /** So many inputs in a row for which no time goes by are no page that is being read any more. */
 const IDLE = 20;
 
-/** The same inputs from the beginning, without the bot and without loading anything in between. Whatever it did to the game by any other way than its inputs is missing from this one. */
-export function replay(seed: number, area: AreaId, inputs: readonly Input[]): Sim {
+/** Inputs between two looks at the way that a game has taken: 30 seconds. */
+const MARK_EVERY = 30 * TICK_RATE;
+
+/**
+ * The same inputs from the beginning, without the bot and without loading anything in between. Whatever it did to the game by any other way than its inputs is missing from this one. `marks` are the hashes of the
+ * first game after every `MARK_EVERY` inputs and `last` is that of its end: something that was done and undone again shows only on the way. Returns what is wrong, or null.
+ */
+function replay(seed: number, area: AreaId, inputs: readonly Input[], marks: readonly string[], last: string): string | null {
   const sim = newGame({ seed, area });
-  for (const input of inputs) sim.step(input);
-  return sim;
+  const wrong = (n: number) => `the same inputs lead somewhere else without the bot, seen after ${n} of ${inputs.length}`;
+  for (const [i, input] of inputs.entries()) {
+    sim.step(input);
+    const n = i + 1;
+    if (n % MARK_EVERY === 0 && hashState(sim.state) !== marks[n / MARK_EVERY - 1]) return wrong(n);
+  }
+  return hashState(sim.state) === last ? null : wrong(inputs.length);
 }
 
 export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], end, after, log, each }: PlayOptions): Result {
@@ -200,6 +211,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   let loads = (after === undefined ? days / 2 : LOADS) * TIME.day * TICK_RATE + (seed % (TIME.day / 4)) * TICK_RATE;
   const diary = new Diary(out, first, log);
   const inputs: Input[] = [];
+  const marks: string[] = [];
   let idle = 0;
   /** The second from which on it has played for long enough. */
   let enough = Infinity;
@@ -216,6 +228,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       const was = { hp: sim.state.player.hp, tick: sim.state.tick, held: sim.state.player.held };
       if (after !== undefined) inputs.push(input);
       sim.step(input);
+      if (after !== undefined && inputs.length % MARK_EVERY === 0) marks.push(hashState(sim.state));
       const { player: p, tick } = sim.state;
       idle = tick > was.tick ? 0 : idle + 1;
       if (idle > IDLE) throw new Stood(`no time goes by any more ${where(bot, sim)}`);
@@ -306,8 +319,8 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       }
     }
     if (after !== undefined) {
-      const again = replay(seed, area, inputs);
-      if (hashState(again.state) !== hashState(sim.state)) throw new Wrong('the same inputs lead somewhere else without the bot');
+      const bad = replay(seed, area, inputs, marks, hashState(sim.state));
+      if (bad) throw new Wrong(bad);
       if (enough === Infinity) throw new Stood(`did not finish the story in ${days} days, ${where(bot, sim)}`);
     }
   } catch (e) {

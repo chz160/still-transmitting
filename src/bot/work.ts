@@ -8,7 +8,8 @@ import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import { bestTool, type Target } from '../sim/systems/context.ts';
 import { drinksIn, fits, mostDrinks, secondsLeft } from '../sim/pack.ts';
-import type { Drop, Structure } from '../sim/types.ts';
+import { staysThere } from '../sim/systems/capture.ts';
+import type { Drop, LostPack, Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
 import { middle, standBeside, standClear } from './places.ts';
@@ -56,6 +57,22 @@ export function makeRoom(m: Mind): Act | null {
   if (from === null) return null;
   const { item, n } = m.view.me.pack[from]!;
   return { why: `drops ${item}`, commands: [{ type: 'drop', item, count: n }] };
+}
+
+/** Whether a heap has key gear that it needs. */
+export const holdsKey = (m: Mind, heap: Readonly<LostPack>): boolean => heap.pack.some(({ item }) => m.misses(item));
+
+/**
+ * Whether it can get anything out of a heap: what fits into the bag as it is, or key gear, for which it throws something else away. Without that the first thing of a heap went into the last place of a full bag,
+ * and the mask under it was left behind and forgotten, and with it the Choir and the whole story (#217).
+ */
+export const worthIt = (m: Mind, heap: Readonly<LostPack>): boolean => !staysThere(m.view.me, heap) || (holdsKey(m, heap) && spare(m) !== null);
+
+/** Throws something away for the key gear in a heap that it stands beside and that nothing of fits. Null if there is no such heap. */
+export function roomForKey(m: Mind): Act | null {
+  const { me, packs } = m.view;
+  const heap = packs.find((k) => staysThere(me, k) && holdsKey(m, k) && Math.hypot(k.x - me.x, k.y - me.y) < BOT.fell);
+  return heap ? makeRoom(m) : null;
 }
 
 /** Walks up to something and holds the button on it. After too long, or if nothing comes of it, the place is left alone for a while. */

@@ -366,7 +366,7 @@ What was measured, in minutes of play to the end (for the newcomer without a rin
 | Newcomer who builds the ring first, and stays up | 12 | 18 (15 to 20) | 125 (107 to 143) |
 | Reckless, dies once and goes on as somebody else | 6 | 16 (13 to 21) | 94 (85 to 117) |
 
-The sixth newcomer without a ring was killed on the way out of the last cave on day 15, and the one who came after them had not finished after 40 days. The modulator lay in the box at home, and there was a way to everything else as well (the bot checks that all the time), but it did not think of it. That is a fault of this bot after a death and not of the game.
+The sixth newcomer without a ring was killed on the way out of the last cave on day 15, and the one who came after them had not finished after 40 days. The modulator lay in the box at home, and there was a way to everything else as well (the bot checks that all the time). That was a fault of this bot and not of the game: it took the lantern out of the bag of the dead in the last cave, had no place left for the mask that lay under it, and forgot that bag. Without the mask it could not go back in, so it had no use for the modulator. Since #217 it throws something else away for key gear, and the same game ends on day 20, after 140 minutes. The table is as it was measured before that.
 
 Where the minutes of a game go, mean, with two days after the end:
 
