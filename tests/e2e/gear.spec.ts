@@ -383,7 +383,8 @@ test('the bow says how many arrows are left, on either side, and when the last o
       const font = parseFloat(getComputedStyle(badge).fontSize);
       const first = badge.textContent;
       const told = badge.parentElement!.getAttribute('aria-description');
-      s.play(12, true);
+      // The arrow leaves the bow 0.55 s after the press.
+      s.play(20, true);
       window.__frames(2);
       return { first, told, font, inside: b.left >= -1 && b.right <= innerWidth + 1 && b.top >= 0 && b.bottom <= innerHeight, side: m.x > innerWidth / 2, then: document.querySelector('.btn.main b')?.textContent ?? null, toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join() };
     }, left);
