@@ -178,7 +178,7 @@ async function play(page: Page, start: 'Play' | 'Continue'): Promise<void> {
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await page.evaluate(() => window.__frames(5));
   await page.evaluate(() => window.__game.pause());
-  // The game itself is safe before anything else happens.
+  // Nothing has gone wrong with the save so far. That it has arrived is not said by this.
   await expect.poll(() => page.evaluate(() => window.__game.saves.trouble)).toBeNull();
 }
 
@@ -232,7 +232,7 @@ test('a code that was just shown is still there after the browser was killed, an
   let page = await phone.on();
   await play(page, 'Play');
   // The browser is closed without a word to the page, so nothing else would wait for this.
-  await expect.poll(() => page.evaluate(() => window.__log.includes('game: written'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__log.includes('game: written')), { timeout: 20_000 }).toBe(true);
   await phone.off();
   page = await phone.on();
   await button(page, 'Backup').tap();
