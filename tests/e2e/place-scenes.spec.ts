@@ -3,9 +3,14 @@ import { expect as strict, test, type Page } from '@playwright/test';
 import { BEACON } from '../../src/data/beacon.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { AT_BEACON, IN_CAVES } from '../../src/data/placeScenes.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
+import { newGame } from '../../src/sim/newGame.ts';
 import { hashState } from '../../src/sim/save.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
+import { spawnKept } from '../../src/sim/systems/kept.ts';
 import type { GameState } from '../../src/sim/types.ts';
+import { sceneAtBeacon } from '../../src/ui/placeScenes.ts';
 import { stored } from '../helpers/address.ts';
 import { compare } from '../helpers/page.ts';
 import { atMouth, nearMast, NIGHT } from '../helpers/places.ts';
@@ -161,7 +166,8 @@ test('coming to the beacon shows the way up along the mast, in the beat of its l
   expect(seen.shots).toEqual(AT_BEACON.shots.map((s) => s.name));
   expect(long(AT_BEACON) % BEACON.every).toBeCloseTo(0);
   expect(seen.high, 'metres that the camera rises').toBeGreaterThan(7);
-  expect(seen.pings).toBeGreaterThan(0);
+  // One for each time that the lamps light up, and no other.
+  expect(seen.pings).toBe(long(AT_BEACON) / BEACON.every);
   expect(seen.beds).toEqual(expect.arrayContaining(['mast', 'breeze']));
   await same(page, before);
   expect(await walkUp(page, 20)).toBeNull();
@@ -169,6 +175,86 @@ test('coming to the beacon shows the way up along the mast, in the beat of its l
   await button(page, 'Continue').tap();
   await expect.poll(async () => (await frames(page, 1), mode(page))).toBe('playing');
   expect(await walkUp(page, 20)).toBeNull();
+});
+
+/** What is private in the renderer, and what of it is in the picture. */
+interface Drawn { kept: Map<number, unknown>; animals: Map<number, unknown>; fittings: { clues: { visible: boolean }[] }; landmarks: { haloMat: { color: { r: number } } } }
+
+test('every flash of the beacon that is seen is heard, and the reverse, wherever in its beat the scene begins and goes back into play', async ({ page }) => {
+  await start(page, nearMast(), true);
+  for (const beat of [0, 0.3, 0.81, 1.5, 2.8]) {
+    const game = nearMast((s) => {
+      // The tick is that of the moment in which it comes, so the walk there is left out.
+      s.state.tick = Math.ceil(s.state.tick / (BEACON.every * TICK_RATE)) * BEACON.every * TICK_RATE + Math.round(beat * TICK_RATE);
+    }, { off: 4, seed: 90 });
+    await load(page, game);
+    const { lit, pings, shots } = await page.evaluate(({ scene, begun }) => {
+      const g = window.__game;
+      const { haloMat } = (g.engine as unknown as Drawn).landmarks;
+      const on = () => haloMat.color.r > 0;
+      const out = { lit: [] as number[], pings: [] as number[], shots: 0 };
+      (g as unknown as { interlude(s: object): void }).interlude(scene);
+      let was = on();
+      g.sound.log.length = 0;
+      let t = 0;
+      // Steps that fall on no border, as on a phone that is not fast, and a second of play after it.
+      for (let after = 0; after < 1.2; ) {
+        const ms = 23 + ((t * 1000) % 37);
+        window.__frames(1, ms);
+        t += ms / 1000;
+        if ((g.mode as string) !== 'scene') after += ms / 1000;
+        else out.shots++;
+        const now = on();
+        // One that begins with the very tick in which the scene comes has had its ping in play.
+        if (now && !was && !(begun && t < 0.15)) out.lit.push(t);
+        for (const s of g.sound.log.splice(0)) if (s === 'ping') out.pings.push(t);
+        was = now;
+      }
+      return out;
+    }, { scene: sceneAtBeacon(new Sim(game)), begun: beat === 0 });
+    console.log(`beat ${beat}: lit ${lit.map((t) => t.toFixed(2)).join(' ')}, heard ${pings.map((t) => t.toFixed(2)).join(' ')}`);
+    expect(shots).toBeGreaterThan(100);
+    expect(lit.length).toBeGreaterThanOrEqual(2);
+    expect(pings.length, `beat ${beat}`).toBe(lit.length);
+    for (const [i, at] of lit.entries()) expect(Math.abs(pings[i]! - at), `beat ${beat}, flash ${i}`).toBeLessThan(0.15);
+  }
+});
+
+test('neither the Kept nor an animal nor anything to read is in the picture of a place, and all of it is there when the camera comes back to the player', async ({ page }) => {
+  const one = newGame({ seed: 5, area: 'island' });
+  const { x, y } = one.state.player;
+  const [kept, animal] = [spawnKept(one, 'watcher', x, y), spawnAnimal(one, 'hare', x, y)];
+  for (const [game, come] of [[atMouth('choir'), goIn], [nearMast(), walkUp]] as const) {
+    await start(page, game, true);
+    expect(await come(page as never)).toBeTruthy();
+    const seen = await page.evaluate(([kept, animal]) => {
+      const g = window.__game;
+      const { player: p, kept: all, animals } = g.sim.state;
+      // They come right beside the player once it has begun, because with them there it would not.
+      const here = { area: p.area, x: p.x + 1, y: p.y, prevX: p.x + 1, prevY: p.y };
+      all.push({ ...kept!, ...here, id: 9001 } as never);
+      animals.push({ ...animal!, ...here, id: 9002 } as never);
+      const engine = g.engine as unknown as Drawn;
+      const look = () => ({ kept: engine.kept.size, animals: engine.animals.size, notes: engine.fittings.clues.filter((c) => c.visible).length });
+      const most: Record<string, ReturnType<typeof look>> = {};
+      while ((g.mode as string) === 'scene') {
+        window.__frames(1, 50);
+        const { at } = g.scenes;
+        if (!at) break;
+        const now = look();
+        const was = (most[at.shot] ??= now);
+        for (const k of ['kept', 'animals', 'notes'] as const) was[k] = Math.max(was[k], now[k]);
+      }
+      window.__frames(1, 1);
+      return { most, play: look(), notes: engine.fittings.clues.length };
+    }, [kept, animal] as unknown as [object, object]);
+    console.log(JSON.stringify(seen));
+    // The second shot is the player where they stand, as in play.
+    const all = { kept: 1, animals: 1, notes: seen.notes };
+    expect(seen.most).toEqual({ [come === goIn ? 'dark' : 'rises']: { kept: 0, animals: 0, notes: 0 }, back: all });
+    expect(seen.play).toEqual(all);
+    if (come === goIn) expect(seen.notes).toBeGreaterThan(0);
+  }
 });
 
 test('in a game in which somebody had been there before there were scenes, none comes', async ({ page }) => {

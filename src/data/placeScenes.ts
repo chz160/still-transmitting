@@ -88,7 +88,9 @@ const AT_NIGHT = 2;
  */
 export function beaconScene(at: Flat, up: number, beat: number | null, dark = false): Scene {
   const [x, z] = [at[0] + BESIDE[0], at[1] + BESIDE[1]];
-  const flashes = beat === null ? [] : [1, 2].map((n) => n * BEACON.every - (beat % BEACON.every)).filter((t) => t >= THERE && t < RISE - 0.3);
+  // All of them, also one that begins before the camera is there or while the picture goes dark: its lamps swell for a second, and somewhere in that they are seen, if not in here then in the first moment of play.
+  const flashes = beat === null ? [] : [1, 2].map((n) => n * BEACON.every - (beat % BEACON.every));
+  const pings = (from: number, to: number): Shot['heard'] => flashes.filter((t) => t >= from && t < to).map((t) => ({ at: t - from, name: 'ping', by: 'mast', gain: 0.9 }));
   const hum = (gain: number): Shot['beds'] => ({ breeze: 0.5, ...(beat !== null && { mast: gain }) });
   const much: Track<number> = [[0, 0], [THERE + 0.3, 1, 'soft']];
   return { id: 'beacon', shots: [
@@ -100,7 +102,7 @@ export function beaconScene(at: Flat, up: number, beat: number | null, dark = fa
       ...(dark && { bright: [[0, 1], [THERE + 0.3, AT_NIGHT, 'soft']] }),
       player: { pose: [[0, 'free'], [0.4, 'stands', 'soft']] },
       beds: hum(0.8),
-      heard: flashes.map((t) => ({ at: t, name: 'ping', by: 'mast', gain: 0.9 })),
+      heard: pings(0, RISE),
     },
     {
       name: 'back', seconds: HOME, set: 'world', way: 0,
@@ -108,6 +110,8 @@ export function beaconScene(at: Flat, up: number, beat: number | null, dark = fa
       dark: [[0, 1], [HOME - 0.1, 0]],
       player: { pose: [[HOME - 0.4, 'stands'], [HOME, 'free', 'soft']] },
       beds: hum(0.6),
+      // One may begin in the very moment in which play goes on, where nobody would ping for it: the world has not moved.
+      heard: pings(RISE, Infinity),
     },
   ] };
 }

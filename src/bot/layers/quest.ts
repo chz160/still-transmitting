@@ -15,7 +15,7 @@ const PART: ItemId = 'modulator';
 const keyFor = (barrier: Barrier): ItemId | undefined => ITEM_IDS.find((id) => ITEMS[id].tool?.clears === barrier);
 
 /** What it had, still has a use for, and has neither with it nor in a box that it knows. */
-const missing = (m: Mind): ItemId[] => (m.decided ? [] : [...m.had].filter((id) => !m.owns(id) && (id !== PART || m.end === 'transmit')));
+const missing = (m: Mind): ItemId[] => [...m.had].filter((id) => m.misses(id));
 
 /** Whether there is time enough before dusk to go far, and it is fit for that. */
 export function setsOut(m: Mind): boolean {

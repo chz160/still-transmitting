@@ -1,9 +1,14 @@
+import { OrthographicCamera, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaveId } from '../../src/data/places.ts';
 import { CAPTURE } from '../../src/data/caves.ts';
 import { BEACON } from '../../src/data/beacon.ts';
+import { lampsOf } from '../../src/data/mast.ts';
 import { BEACON_SCENE as RULE, beaconScene, caveScene, IN_CAVES } from '../../src/data/placeScenes.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
+import { ELEVATION } from '../../src/render/direction.ts';
+import { beaconAt } from '../../src/render/landmarks.ts';
+import { numberAt, spotAt } from '../../src/render/scenes/track.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
@@ -177,6 +182,12 @@ describe('the first time at the beacon', () => {
     'the player works at something': (s) => (s.state.player.act = { kind: 'work', verb: 'pick', t: 0, dur: 5 } as never),
     'one of the Kept watches from afar': (s) => { const p = s.state.player; spawnKept(s, 'watcher', p.x + RULE.kept - 3, p.y).mode = 'watch'; },
     'a boar is near': (s) => { const p = s.state.player; spawnAnimal(s, 'boar', p.x + 10, p.y); },
+    'the player is held': (s) => (s.state.player.held = true),
+    'the player wakes up': (s) => (s.state.player.waking = 'thirst'),
+    'the player dodges': (s) => (s.state.player.dodge = { t: 0, dx: 1, dy: 0 }),
+    'the player strikes': (s) => (s.state.player.striking = true),
+    'the player means to use something': (s) => (s.state.player.wants = 'bandage'),
+    'a boar that is farther off is after the player': (s) => { const p = s.state.player; Object.assign(spawnAnimal(s, 'boar', p.x + RULE.boar + 6, p.y), { angry: 5 }); },
     'an arrow flies': (s) => { const p = s.state.player; s.state.arrows.push({ area: p.area, x: p.x + 9, y: p.y } as never); },
     'a raid is on its way': (s) => (s.state.attention.raid = { since: 0, at: s.state.tick + 60 * TICK_RATE, from: 0, group: 0, over: false }),
   };
@@ -220,6 +231,8 @@ describe('the first time at the beacon', () => {
 });
 
 describe('what they show', () => {
+  /** Seconds from the beginning of a scene to that of one of its shots. */
+  const startOf = (s: { shots: readonly { seconds: number }[] }, i: number) => s.shots.slice(0, i).reduce((n, o) => n + o.seconds, 0);
   const words = (s: { shots: readonly { words?: unknown; people?: unknown; alone?: unknown }[] }) => s.shots.filter((o) => o.words || o.people);
   it('is about four seconds in a cave, without words and without anybody, and each its own', () => {
     for (const s of Object.values(IN_CAVES)) {
@@ -236,13 +249,56 @@ describe('what they show', () => {
       expect(words(s)).toEqual([]);
       const long = s.shots.reduce((n, o) => n + o.seconds, 0);
       expect(long % BEACON.every).toBeCloseTo(0);
-      const heard = s.shots.flatMap((o) => o.heard ?? []);
+      const heard = s.shots.flatMap((o, i) => (o.heard ?? []).map((h) => ({ ...h, at: startOf(s, i) + h.at })));
       expect(heard.length).toBeGreaterThan(0);
       for (const h of heard) expect((beat + h.at) % BEACON.every % BEACON.every).toSatisfy((r: number) => Math.min(r, BEACON.every - r) < 1e-6);
     }
     for (const o of beaconScene([1, -5], 1, null).shots) {
       expect(o.heard ?? []).toEqual([]);
       expect(o.beds?.mast).toBeUndefined();
+    }
+  });
+
+  /** Whether a lamp of the mast can be made out at a moment of the scene, by somebody who looks from the side `yaw`. */
+  const shows = (s: ReturnType<typeof beaconScene>, t: number, beat: number, at: readonly [number, number], up: number, yaw: number, wide: number): boolean => {
+    let i = 0;
+    while (t >= s.shots[i]!.seconds) t -= s.shots[i++]!.seconds;
+    const shot = s.shots[i]!;
+    const clock = startOf(s, i) + t;
+    if (beaconAt(beat + clock) * (1 - numberAt(shot.dark!, t)) < 0.1) return false;
+    const high = 10.5 / numberAt(shot.camera.near, t);
+    const camera = new OrthographicCamera((-high * wide) / 2, (high * wide) / 2, high / 2, -high / 2, 1, 140);
+    const [x, y, z] = spotAt(shot.camera.at, t, []) as [number, number, number];
+    camera.position.set(x + Math.sin(yaw) * Math.cos(ELEVATION) * 60, y + 0.7 + Math.sin(ELEVATION) * 60, z + Math.cos(yaw) * Math.cos(ELEVATION) * 60);
+    camera.lookAt(x, y + 0.7, z);
+    camera.updateMatrixWorld();
+    return lampsOf(at[0], up, at[1]).some((lamp) => {
+      const v = new Vector3(...lamp).project(camera);
+      return Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+    });
+  };
+  it('pings at the beacon for every flash that begins in it, also right at the beginning and in the dark at the end, and each of those is seen', () => {
+    for (let k = 0; k < 45; k++) {
+      const beat = (k * BEACON.every) / 45;
+      for (const way of [0, 1.6, 3.1, 4.7]) {
+        // As far off as it ever comes.
+        const at = [Math.cos(way) * 12, Math.sin(way) * 12] as const;
+        const s = beaconScene(at, 1, beat);
+        const long = startOf(s, s.shots.length);
+        const heard = s.shots.flatMap((o, i) => (o.heard ?? []).map((h) => startOf(s, i) + h.at));
+        // Up to the very end: the world has stood still, so nobody pings for what play begins with.
+        const begin = [1, 2].map((n) => n * BEACON.every - beat);
+        expect(heard.length, `beat ${beat}`).toBe(begin.length);
+        heard.forEach((t, i) => expect(t).toBeCloseTo(begin[i]!));
+        for (const from of begin) {
+          // One that goes on into play is seen there, in the picture or as the glow at its edge.
+          if (from + BEACON.flash > long + 0.1 && beaconAt(beat + long + 0.05) > 0.1) continue;
+          for (const yaw of [1, 3, 5, 7]) for (const wide of [915 / 412, 568 / 320]) {
+            const moments = Array.from({ length: 33 }, (_, i) => from + (i * BEACON.flash) / 33);
+            expect(moments.some((t) => shows(s, t, beat, at, 1, (yaw * Math.PI) / 4, wide)), `at ${from.toFixed(2)} s, from ${way}, camera ${yaw}`).toBe(true);
+          }
+        }
+      }
     }
   });
 });

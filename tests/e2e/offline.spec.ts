@@ -1,4 +1,4 @@
-import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { expect as strict, test as base, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
 import { countGl, gameReady, gameThere, holdFrames, ON_ISLAND, withoutScenes, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
@@ -23,6 +23,16 @@ const test = base.extend<{ site: Site }>({
 test.use({ ...ON_ISLAND, serviceWorkers: 'allow' });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/**
+ * A tap on a button that sends its own page away. The browser tells Playwright that the touch has arrived only once the page has answered it, and a page that is gone by then never does: so a test could hang in the
+ * tap although the new page was there (#217). Here nobody waits for that answer. Whether the touch has done anything shows in the page that comes, which every caller waits for. What `tap` makes sure of before it touches
+ * anything, that the button is there, lies still and has nothing over it, is made sure of as always.
+ */
+async function tapAway(b: Locator): Promise<void> {
+  await b.tap({ trial: true });
+  const { x, y, width, height } = (await b.boundingBox())!;
+  void b.page().touchscreen.tap(x + width / 2, y + height / 2).catch(() => {});
+}
 const version = (page: Page) => page.evaluate(() => window.__version);
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
@@ -380,6 +390,8 @@ async function arrive(page: Page, site: Site, name: string): Promise<void> {
   await expect.poll(() => stored(page)).toContain(name);
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing)).toBeNull();
 }
+/** Until the page has heard of the version that the phone has. That is a little later, and longer on a busy machine: it asks the worker for the start page and the script first. A test that takes one of them away must not be faster. */
+const heardOf = (page: Page) => expect.poll(() => page.evaluate(() => (window.__game as unknown as { updates: { next: string | null } }).updates.next)).not.toBeNull();
 /** A finger on the picture. For as long as it is down, no new version loads by itself. */
 const finger = (page: Page, type: 'pointerdown' | 'pointerup') => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
 /** A quiet game that is paused. */
@@ -595,7 +607,7 @@ test.describe('a new version does not load by itself', () => {
       expect(await page.evaluate(() => [window.__same, window.__game.mode, window.__late ?? false])).toEqual([true, 'playing', when.includes('already')]);
       await walk(page);
       await page.evaluate(() => window.__game.pause());
-      await updateNow(page).tap();
+      await tapAway(updateNow(page));
       await becomes(page, 'B');
       await expect(button(page, 'Continue')).toBeVisible();
       expect(errors).toEqual([]);
@@ -635,7 +647,7 @@ test.describe('a new version does not load by itself', () => {
     await expect(updateNow(page)).toBeVisible();
     await page.waitForTimeout(LONG);
     expect([await version(page), loads()]).toEqual(['A', 0]);
-    await updateNow(page).tap();
+    await tapAway(updateNow(page));
     await becomes(page, 'B');
     await expect(button(page, 'Continue')).toBeVisible();
     expect(errors).toEqual([]);
@@ -668,6 +680,7 @@ test.describe('a new version does not load by itself', () => {
     await visit(page, site);
     await finger(page, 'pointerdown');
     await arrive(page, site, 'B');
+    await heardOf(page);
     await page.evaluate(async () => void (await Promise.all((await caches.keys()).map((k) => caches.delete(k)))));
     site.faults.set('*', 'hang');
     await finger(page, 'pointerup');
@@ -706,7 +719,7 @@ test.describe('"Update now"', () => {
       } as never);
     });
     const kept = await state(page);
-    await updateNow(page).tap();
+    await tapAway(updateNow(page));
     await becomes(page, 'B');
     await expect(button(page, 'Continue')).toBeVisible();
     expect(await state(page)).toBe(kept);
@@ -749,7 +762,7 @@ test.describe('"Update now"', () => {
       await frames(page, 5);
       await page.evaluate(() => window.__game.pause());
       await updateNow(page).tap();
-      await button(page, 'Update anyway').tap();
+      await tapAway(button(page, 'Update anyway'));
       await becomes(page, 'B');
     });
   }
@@ -763,7 +776,7 @@ test.describe('"Update now"', () => {
       window.__game.sim.state.player.hp = 41;
     });
     const kept = await state(page);
-    await updateNow(page).tap();
+    await tapAway(updateNow(page));
     await becomes(page, 'B');
     await expect(button(page, 'Continue')).toBeVisible();
     expect(await state(page)).toBe(kept);
@@ -807,6 +820,7 @@ test.describe('"Update now"', () => {
       const errors = await prepare(page);
       await pausedGame(page, site);
       await arrive(page, site, 'B');
+      await heardOf(page);
       await page.evaluate(async () => void (await Promise.all((await caches.keys()).map((k) => caches.delete(k)))));
       await lose(context, site);
       const loads = counted(page);
@@ -952,7 +966,7 @@ test('a first visit that is cut off in the middle does no harm, and the next one
   site.faults.clear();
   site.faults.set('/icon-512.png', 'cut');
   // Play opens the page again.
-  await button(page, 'Play').tap();
+  await tapAway(button(page, 'Play'));
   await expect(page.locator('.title .note')).toHaveCount(0);
   await gameThere(page);
   await button(page, 'Play').tap();
@@ -995,7 +1009,7 @@ for (const [what, take] of Object.entries(WITHOUT)) {
     // The page that asks for a newer version has to work without them too.
     await page.evaluate(() => window.__game.showNewer());
     site.publish('B');
-    await button(page, 'Reload').tap();
+    await tapAway(button(page, 'Reload'));
     await expect.poll(() => version(page).catch(() => '')).toBe('B');
     expect(errors).toEqual([]);
   });
@@ -1006,7 +1020,7 @@ test('an old version that finds a newer game gets the new version with one press
   await visit(page, site);
   site.publish('B');
   await page.evaluate(() => window.__game.showNewer());
-  await button(page, 'Reload').tap();
+  await tapAway(button(page, 'Reload'));
   await expect.poll(() => version(page).catch(() => '')).toBe('B');
 });
 
@@ -1180,7 +1194,7 @@ test.describe('the backup', () => {
     await expect(page.getByText('Your present game is not being saved.')).toHaveCount(0);
 
     site.publish('B');
-    await button(page, 'Reload').tap();
+    await tapAway(button(page, 'Reload'));
     await expect.poll(() => version(page).catch(() => '')).toBe('B');
     // The page opened itself again.
     await gameThere(page);
