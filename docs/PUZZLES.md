@@ -482,7 +482,7 @@ Where this section and those above differ, this one is right.
 **Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
 
 **How it is kept**
-- `steps` is a record from step to tick and not a list, because the wave, the wait for the sun and the statistics all ask *when*. Besides that a puzzle keeps which stations somebody has touched (`seen`, for the map), the seconds since the last step (`idle`), the day on which they were last there (`day`), the lamps that they have looked at (`lamps`), whether it stood open from before (`open`) and who told the right number (`by`).
+- `steps` is a record from step to tick and not a list, because the wave, the wait for the sun and the statistics all ask *when*. Besides that a puzzle keeps which stations somebody has touched (`seen`, for the map), the seconds since the last step (`idle`), the day on which they were last there (`day`), the lamps that they have looked at (`lamps`, and `noted` since #206, because each puzzle has something of its own to note down), whether it stood open from before (`open`) and who told the right number (`by`).
 - `tideAsk`, the question has been read, is a step of its own: the picture in the journal begins with it, and it shows whether people stop before the question or at it.
 - `thin` also has `from`, because the first 2 s are different. Everybody who has died keeps what was on their ring (`ring` in `fallen`), for the sentence in the journal.
 - Each finished step is one event, `solved`, with the cave and the name of the step.
@@ -494,3 +494,44 @@ Where this section and those above differ, this one is right.
 **What was left open and is decided:** the lever makes no noise that the Kept would come for. The lifted heads are a warning, and an attack right after it, in the first puzzle of the game, would teach people never to touch a lever again. Somebody without a radio sees and hears nothing of the thin note, only the Kept.
 
 **Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.
+
+### The Rootcellar (#206)
+
+**What the player finds**
+
+| Design | Built | Why |
+|---|---|---|
+| The box near the mouth | At the north wall of the room at the mouth, in the picture as soon as somebody is in | Behind the way in nobody saw it |
+| A table laid for thirty | Six metres of it, with twelve places at the sides, the head of it and the bell at the other end. Stools stand under it until somebody sits down | There is room for no more between the two Watchers. Eleven is more than this cave has Kept, and one place stays free |
+| Five coats on six hooks beside the table | A rail at the north wall of the same room, close to the table | On the other side their backs would have been in the picture |
+| A light over the table | A string of bulbs on two poles along the whole table | One bulb showed one plate. The supper has to be seen |
+| The power comes back | As in the Tidewell the picture draws back and the lamps come on one after another from the box to the table. All of them are whole, and nobody asks about them | Whoever took the shortest way sees now where the cable goes |
+| *Bang* | It makes no noise that the Kept come for | Nobody is to be punished for the first thing that everybody does |
+| Fit the new breaker | Only when the old one has burnt, also for somebody who went to the tower first | Otherwise they would pull out a good one |
+| The winch | One press is enough for the 4 s, as with the panels. It has its mark on the map under the pin of the tower | As in the Tidewell |
+| He taps and it is heard | Only while he is in the picture | From farther off it needs a mark at the edge, and a mark says that somebody is coming |
+| | What somebody has seen of his rhythm is a picture in the journal, with an empty place for each stroke that they missed | Nobody has to hold a phone with a pencil in the other hand, and it works without sound |
+| The bell has two wide buttons | Each ring is heard at once and takes the next of four places. The last one tells. With the right one the page closes by itself and the rhythm rings once more in the room | Behind a page nobody would have seen them come |
+| A wrong rhythm is a noise of 14 m | It is, and it counts as soon as the page is closed. The world stands still behind the page | |
+| Hugh comes last | He listens for 5 s and walks slowly | If he had walked like the others he would have been the first, because he is nearest |
+| They sit down | With a gap between any two as long as there is room, from the head of the table on | Six Hollows side by side were one green heap |
+| A blow goes through him | It does. The button is for him only when there is nothing else, only for a press of its own, and is not red | A red button says that he is a danger. Whoever wants to try can |
+| Hugh at the table afterwards | He sits there for good, and the supper after this one finds him there | |
+| The desk | The line above it is "Stores. Just read it. I have nothing to hide but the sugar." Two pages, the newer one first | |
+
+**Two more lines in the journal:** with the handle on the ring and nothing wound yet (`rootPin`), and with the new breaker in the box and the lever still down (`rootNew`).
+
+**Parts that go back.** Whoever dies with the handle or the breaker on their ring leaves it where it was: on the hook, or in the box under the tower, which hangs up there again. A breaker that has been fitted stays. Once it is, nobody needs the hook any more.
+
+**What happens to those who are called.** Whatever they were at is over, also a blow on its way: hunting, circling, hurt, carrying somebody. Only those who lie on the ground stay there. Each goes round those who sit already. Leaving the cave or dying ends the supper, and they stand at their posts again. Striking one of them ends it for all but him.
+
+**Games from before** (save version 19, from any version, also 18): the doorway is free in every game in which somebody has ever been in the north cellar, had the steel pick, or cleared the mouth of the Sump. That holds also for whoever was told there that the bag is too full, put the pick back, died with it, or was saved in there, since one room leads to it and that is noted down. For all others he stands there, and nobody can be shut in behind him.
+
+**Outside** nothing can be built within 4 m of the foot of the tower's winch, nor right at the panels of the Tidewell. What stood there before stays, and the button still finds the station.
+
+**Sounds.** All surroundings at once had stood at 15.5 of 16 MB. Now only those are kept that can be heard or were heard last (`BEDS_KEPT`), and the next one is asked for as soon as somebody comes near enough for it to begin, before it can be heard. Measured along a way through all places it is 14.7 MB at the worst. None was late.
+
+**Still not sure**
+- Whether people see that he taps the same thing over and over, or take him for a guard with a habit. The second line in the journal says it.
+- Whether the sixth hook is seen. The button finds it from 1.7 m, and it glints.
+- Whether anybody sits down. Nothing tells them that it is good for something, because it is not.

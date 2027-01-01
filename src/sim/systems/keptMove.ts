@@ -1,6 +1,7 @@
 import { LAYOUT, type Layout } from '../../data/controls.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { NodeKind } from '../../data/nodes.ts';
+import { SUPPER } from '../../data/puzzles.ts';
 import { LIGHTS, TIME } from '../../data/light.ts';
 import { CALLER, COVERED, DT, KEPT_AI as AI, OPEN, PACK, PLAYER, STEP_LIFTS } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
@@ -633,7 +634,11 @@ export function separate(sim: Sim): void {
     const py = k.y - p.y;
     const pd = Math.hypot(px, py);
     const fast = isPlanted(k);
-    if (pd < min && fast) moveBody(sim, a, p, (-px / (pd || 1)) * (min - pd), (-py / (pd || 1)) * (min - pd), PLAYER.radius);
+    if (pd < min && fast) {
+      // Whoever is shut in between those who sit and the rock gets out behind their backs.
+      const push = (min - pd) * (k.mode === 'sits' ? SUPPER.gives : 1);
+      moveBody(sim, a, p, (-px / (pd || 1)) * push, (-py / (pd || 1)) * push, PLAYER.radius);
+    }
     else if (pd < min && !p.dodge && !(k.type === 'warden' && k.mode === 'rush')) {
       const push = (min - pd) * 0.6;
       // Nobody shoves the Warden about: whoever walks into him is held up. Unless there is a wall behind them, or they could not get out.

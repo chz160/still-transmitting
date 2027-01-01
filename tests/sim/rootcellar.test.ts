@@ -388,6 +388,26 @@ describe('the supper', () => {
     expect(keeperOf(sim)).toMatchObject({ x: head.x, y: head.y, mode: 'sits' });
   });
 
+  it('shuts nobody in between the table and the rock', () => {
+    const { sides } = seatsOf(area);
+    const sim = table((s) => {
+      for (let i = 0; i < sides.length; i++) spawnKept(s, 'watcher', 46.5 + (i % 6), 37.5 + (i % 2));
+    });
+    fine(sim);
+    ring(sim);
+    // Two steps behind the table, with somebody on either side of them by then.
+    const { y } = sides.find((s) => s.y < cave.table[0]!.y)!;
+    standAt(sim, cave.table[2]!.x + 0.5, y - 0.2);
+    go(sim, 40);
+    const p = sim.state.player;
+    expect(sim.state.kept.filter((k) => k.mode === 'sits' && k.y < cave.table[0]!.y).length).toBeGreaterThan(3);
+    const all: SimEvent[] = [];
+    for (let t = 0; t < 6 * 30 && p.x > cave.table[0]!.x - 1; t++) all.push(...go(sim, 1 / 30, () => ({ move: { x: -1, y: 0 } })));
+    expect(p.x).toBeLessThan(cave.table[0]!.x - 0.9);
+    expect(types(all)).not.toContain('playerHurt');
+    expect(supperOn(sim)).toBe(true);
+  });
+
   it('has a chair for the player, and somebody who passes the salt', () => {
     const sim = table(() => undefined);
     ring(sim);

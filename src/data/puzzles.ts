@@ -182,6 +182,8 @@ export const SUPPER = {
   behind: 0.8,
   /** So many metres they would rather go round than over somebody who sits. */
   round: 40,
+  /** The player squeezes past those who sit: so much is left of how hard two bodies push each other apart. Between the table and the rock there is no room behind a back, and somebody could be shut in there for a minute. */
+  gives: 0.12,
   /** Somebody who stands this near to a place keeps it. */
   crowds: 0.75,
   /** Seconds after the player has sat down until the salt comes, and how long it is on its way. */
