@@ -212,7 +212,7 @@ export const BOT = {
   fit: 75,
   fed: 45,
   /** What is left to do in a cave that it stands before it does until this time of the day. And it can tell from so near whether a lamp is broken. */
-  goesBack: 200,
+  goesBack: 220,
   reads: 6,
   /** And from so near what somebody does with his hands. */
   watches: 6,
