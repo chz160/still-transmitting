@@ -241,7 +241,7 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
-Meant to come out of it: it is the fire at night that draws them. Whoever sleeps at night is mostly only watched, also if they work and fight by day. Somebody who sits up by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
+Meant to come out of it: it is the fire at night that draws them. Whoever sleeps at night beside one fire and is away by day is mostly only watched. More fires that burn through the night bring raids to sleepers too. Somebody who sits up by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
 
 | Stage | Attention | What they do | How the player can tell |
 |---|---|---|---|

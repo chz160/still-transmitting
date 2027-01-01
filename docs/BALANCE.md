@@ -179,7 +179,7 @@ An earlier version of this table is not to be compared with it. The game had not
 
 - **The quiet way through is intended** (section 5: noise and fire draw them, quiet and distance lose them), and it is still there. The careful bot has no raid in 20 stories, and scouts on every fourth evening, so it learns that there is something to be quiet for.
 - **Somebody who plays normally and stays up** has scouts within the first week, probes in the second, and in 5 of 12 stories one raid. Of the others most stay just below it, between 66 and 72, so one evening with more noise is enough.
-- **Whoever goes to bed at dark has no raid at all,** and scouts on every sixth evening. That is the price of leaving the careless in peace: by day the two do much the same. Whether people go to bed or sit up is not known, and it decides whether they ever see a raid.
+- **Whoever goes to bed at dark with one fire, and is away by day, has no raid at all,** and scouts on every sixth evening. That is the price of leaving the careless in peace. What counts is how many fires burn through the night, not who is awake beside them: a night slept from dark on beside one fed fire takes interest from 20 to 27, beside two to 46, beside three to 66. In the review a player who stayed at home with two fires had raids on days 6, 10 and 14 although they went to bed at dark each time. How many fires people keep is not known, and it decides whether they see a raid.
 - **Somebody who fells seven trees every day and never sleeps** has the first on day 4 or 5 with one fire, and from then on one every second night. After each there is a night without. Two fires bring them a day sooner, and once two nights in a row. **The loudest,** with sixteen trees and three fires, have one on most nights from the third or fourth on.
 - **What a raid does** has the same rules as before, but often one more of them comes. How many is decided when they arrive, by the interest at that time: one more for every 9 points above 75. Between dusk and then a base with a fire used to lose three points and now gains a little, and one with three fires gains about seven.
   Somebody with 85 at dusk on day 4 met a Breaker and two Watchers, and now a Caller as well; on day 12 seven instead of six. Of the bots above nobody died in a raid. The forced raids under "Bases" are the measure of what one costs.
@@ -341,7 +341,7 @@ That they wear out is no reason: a raid uses four or five of the 95 steps that t
 
 ## How long a first playthrough takes
 
-**The brief asks for 3 to 5 hours. The estimate is about 2.6 hours in the middle, and between one and a half and nearly 5.** So the target is not shown to be met, and it may well be missed. Nobody's playing time has been recorded yet, and nothing here can stand in for that. **What to do about it is a question for chz160: #198,** which was written with the estimate before this one, 2.7 hours. That makes no difference to it.
+**The brief asks for 3 to 5 hours. The estimate is about 2.6 hours in the middle, and between one and a half and nearly 5.** So the target is not shown to be met, and it may well be missed. Nobody's playing time has been recorded yet, and nothing here can stand in for that. **What to do about it was a question for chz160 (#198), answered with new content (#203).** The question was written with the estimate before this one, 2.7 hours. That makes no difference to it.
 
 What was measured, in minutes of play to the end (for the newcomer without a ring take `settles` out of the newcomer in `src/data/bot.ts`, and for the one who goes to bed at dark set `sitsUp` to 0):
 
@@ -403,4 +403,4 @@ The first half fits. **The second half is what is too quick:** the Sump comes tw
 2. **Let 2 to 3 hours be right** for a first playthrough, and change the brief and section 13.
 3. **Give the Sump and the Choir something to prepare for on the island,** with an issue of its own.
 
-Recommended is 1, with the playtest that is already open (#49), and 3 if people finish in clearly less than three hours. **It is asked in #198,** which stays open until chz160 has answered.
+Recommended is 1, with the playtest that is already open (#49), and 3 if people finish in clearly less than three hours. **It was asked in #198,** and chz160 decided for new content before the release: puzzles in every cave (#203). The length is estimated anew with them.

@@ -613,7 +613,7 @@ describe('each layer on its own', () => {
       const bench = raise(sim, 'workbench', FIELD.x + 6, FIELD.y);
       const { player: p } = sim.state;
       // More herbs than the poultice takes, so that it frees no place.
-const spears: Stack[] = Array.from({ length: PACK_STACKS }, () => ({ item: 'spear', n: 1 }));
+      const spears: Stack[] = Array.from({ length: PACK_STACKS }, () => ({ item: 'spear', n: 1 }));
       p.pack = [{ item: 'herbs', n: 7 } as Stack, { item: 'resin', n: 3 } as Stack, { item: 'leaves', n: 5 } as Stack, ...spears].slice(0, PACK_STACKS - (room ? 1 : 0));
       const m = new Mind({ seed: 1 });
       m.perceive(sim);

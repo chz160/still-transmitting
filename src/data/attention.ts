@@ -13,7 +13,7 @@ export const ATTENTION = {
   /** What each of these adds. `fight` is a blow that lands, whoever strikes it and whoever is hit, animals too. `kill` is for one of the Kept only. */
   gains: { chop: 0.25, treeFall: 1.5, mine: 0.3, kill: 4, fight: 0.3 },
   /**
-   * Per minute, for each campfire that burns at night. This and `sleep` tell those who sit up in the light from those who only work and fight by day. With less from the fire and
+   * Per minute, for each campfire that burns at night. This and `sleep` tell those with several fires, or who sit up beside one, from those who only work and fight by day. With less from the fire and
    * less that fades, the clumsy pay for the raids of others (`docs/BALANCE.md`, "Raids").
    */
   fire: 8,
