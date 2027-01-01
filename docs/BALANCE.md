@@ -122,6 +122,19 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 
 It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
 
+### With the first puzzle (#205)
+
+The tables above are from before it. The same seeds with the puzzle of the Tidewell in the way. Days and minutes are to the end, and the middle of all games:
+
+| | Before | With it |
+|---|---|---|
+| Careful, seeds 1 to 20 | 20 of 20, day 9 (7 to 11), 39 (31 to 52) minutes | 20 of 20, day 9 (8 to 13), 43 (36 to 65) minutes |
+| Deaths, taken alive | 0, 1 | 0, 0 |
+| Health lost in a game: spores, the Warden, the Kept, cold | 67, 60, 60, 1 | 56, 48, 69, 4 |
+| Reckless, seeds 1 to 6 | 6 of 6 by the second one, day 13 to 21, mean of 97 minutes | 6 of 6 by the second one, day 14 to 20, mean of 103 minutes |
+
+A bot needs some four minutes for it and is caught a little more often in the store, because it goes there more than once. **It says nothing about how long a person looks around and thinks:** the bot knows how the steps hang together, as it knows recipes.
+
 ### Three and ten days
 
 The same seeds on main before this change (`2f3efc0`) and after it. "Lived" is without being taken alive or killed.

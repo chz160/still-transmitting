@@ -260,7 +260,7 @@ Measured on a computer without a graphics chip, main before it against the branc
 
 | | Before | After |
 |---|---|---|
-| First load, compressed | 616.6 KB | 631.9 KB, of 1,536 |
+| First load, compressed | 623.6 KB | 638.2 KB, of 1,536 |
 | Heaviest view of the Wreck Coast, where something new stands | 196,000 triangles, 173 calls | 196,456 triangles, 173 calls |
 | In the Tidewell | 20 to 28 calls | 21 to 31 calls |
 | While the picture is drawn back in there | - | 33 calls, 20,224 triangles |
