@@ -4,7 +4,6 @@ import { Signs } from '../../src/audio/signs.ts';
 import { gearWrong } from '../../src/bot/keygear.ts';
 import { play } from '../../src/bot/play.ts';
 import { STEP_IDS, STEPS, type StepId } from '../../src/data/puzzles.ts';
-import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { rightCount } from '../../src/sim/systems/puzzles.ts';
 import { rhythmOf, strokesSeen } from '../../src/sim/systems/supper.ts';
@@ -76,9 +75,6 @@ describe('the bot solves the second puzzle', () => {
     const answers = new Set<string>();
     for (let seed = 31; seed < 41; seed++) {
       const sim = before('rootcellar', seed);
-      // So that none of them turns back half way because of the cold. It would go on the next day, as it does in whole games.
-      sim.state.weather = { now: 'clear', since: 0, until: sim.state.tick + TIME.day * TICK_RATE, next: 'clear', turn: 0 };
-      sim.state.tick -= 30 * TICK_RATE;
       const all: SimEvent[] = [];
       const { step } = sim;
       const pressed: string[] = [];
@@ -91,7 +87,7 @@ describe('the bot solves the second puzzle', () => {
         step.call(sim, input);
         all.push(...sim.events);
       };
-      const o = outing(sim, 'rootcellar', { seed, ears: ears(), past: ['tower'] });
+      const o = outing(sim, 'rootcellar', { seed, ears: ears() });
       expect(o, `seed ${seed}: ${JSON.stringify(o)}`).toMatchObject({ back: true, taken: false, wrong: null });
       expect(o.gear).toContain('steelPick');
       expect(pressed, `seed ${seed}`).toEqual([rhythmOf(sim).join()]);

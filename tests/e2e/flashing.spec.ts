@@ -252,13 +252,11 @@ for (const id of CAVE_IDS) {
       return page.evaluate(([id, gear]) => {
         const { sim, engine } = window.__game;
         const inside = engine as unknown as {
-          glints: { group: { children: { visible: boolean; scale: { x: number } }[] } };
+          glints: { group: { children: { visible: boolean; scale: { x: number }; position: { x: number; z: number } }[] } };
           own: { color: { r: number } };
           terrain: { mat: object };
           renderer: { properties: { get(m: object): { uniforms: { uLampPower: { value: { x: number; y: number } } } } } };
         };
-        // A station glints as well until somebody has laid a hand on it. Here it is about the gear.
-        if (id === 'tidewell') sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox'], idle: 0, day: 0, noted: 0, open: false, by: null };
         window.__stage.draw(true);
         window.__frames(1, 50);
         window.__stage.draw(false);
@@ -275,7 +273,8 @@ for (const id of CAVE_IDS) {
           p.weapon = item === 'torch' ? item : null;
           return swings(() => inside.own.color.r);
         };
-        const glints = () => inside.glints.group.children.filter((c) => c.visible);
+        // A station glints as well while there is something to do. Here it is about the gear.
+        const glints = () => inside.glints.group.children.filter((c) => c.visible && Math.hypot(c.position.x - p.x - 0.9, c.position.z - p.y) < 0.6);
         const out = { torch: own('torch'), lantern: own('lantern'), lit: lamps.x > 0, lamps: lamps.y, glint: [] as number[], there: [] as number[] };
         for (const item of gear) {
           sim.state.drops = [{ id: 950, area: id, x: p.x + 0.9, y: p.y, item, n: 1, delay: 0 }];

@@ -14,19 +14,30 @@ import { getArea } from '../../src/sim/world/world.ts';
 
 /** What somebody carries who gets to a cave when GAME_DESIGN section 13 expects them there, besides the key gear of the caves before. */
 const BAG: readonly [ItemId, number][] = [['bandage', 4], ['poultice', 2], ['cookedMeat', 6], ['cleanWater', 8], ['wood', 12]];
-export const READY: Record<CaveId, { day: number; gear: readonly ItemId[] }> = {
+/**
+ * `long`: what there is to do leads out of the cave and back. They set out early and in clear weather then, and know the places that they have come past, or some would turn back half way for the
+ * night or because of the cold. In whole games they go on the next day.
+ */
+export const READY: Record<CaveId, { day: number; gear: readonly ItemId[]; long?: readonly PlaceId[] }> = {
   tidewell: { day: 3, gear: ['stoneAxe', 'stonePick', 'spear', 'torch'] },
-  rootcellar: { day: 9, gear: ['stoneAxe', 'stonePick', 'machete', 'lantern'] },
+  rootcellar: { day: 9, gear: ['stoneAxe', 'stonePick', 'machete', 'lantern'], long: ['tower'] },
   sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'] },
   choir: { day: 25, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick', 'filterMask', 'modulator'] },
 };
+
+/** Sets the clock to the morning on which somebody sets out for a cave. */
+export function setOut({ state: s }: Sim, id: CaveId): void {
+  const { day, long } = READY[id];
+  s.tick = Math.round(((day - 1) * TIME.day + (long ? 10 : 40)) * TICK_RATE);
+  if (long) s.weather = { now: 'clear', since: 0, until: s.tick + TIME.day * TICK_RATE, next: 'clear', turn: 0 };
+}
 
 /** A new game that stands on a morning before the mouth of a cave, with what a real one could have by then. */
 export function before(id: CaveId, seed: number): Sim {
   const sim = newGame({ seed, area: 'island' });
   const { state: s } = sim;
-  const { day, gear } = READY[id];
-  s.tick = Math.round(((day - 1) * TIME.day + 40) * TICK_RATE);
+  const { gear } = READY[id];
+  setOut(sim, id);
   const { mouth } = getArea('island').places.find((o) => o.id === id)!;
   const p = s.player;
   Object.assign(p, { x: mouth!.x, y: mouth!.y + 3, prevX: mouth!.x, prevY: mouth!.y + 3 });
@@ -58,7 +69,7 @@ export interface Outing {
 }
 
 /** Lets the bot go into one cave and out again, with nothing but its inputs. `past`: what it has come past on the days before, so that it knows where that is. */
-export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, past = [] as readonly PlaceId[], log = undefined as ((line: string) => void) | undefined } = {}): Outing {
+export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, past = READY[id].long ?? [], log = undefined as ((line: string) => void) | undefined } = {}): Outing {
   const bot = new Bot({ seed, style, ears, ...(log && { log }) });
   // It is on its way already, and does not begin a camp first.
   const { step } = GOALS.find((g) => g.name === id)!;

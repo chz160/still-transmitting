@@ -3,9 +3,7 @@ import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { CAVE_AIMS, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { CAVES } from '../../src/data/caves.ts';
-import { TIME } from '../../src/data/light.ts';
-import { TICK_RATE } from '../../src/data/tuning.ts';
-import { before, outing, READY } from '../helpers/caver.ts';
+import { before, outing, READY, setOut } from '../helpers/caver.ts';
 import { CAVE_IDS } from '../helpers/reach.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 
@@ -44,7 +42,7 @@ describe('the bot goes to the end of a cave with nothing but its Input', () => {
         const own = p.pack.filter((s) => CAVE_IDS.some((c) => CAVE_AIMS[c].gear.includes(s.item)));
         const got = READY[id].gear.filter((item) => CAVE_IDS.some((c) => CAVE_AIMS[c].gear.includes(item)));
         expect(own.map((s) => s.item).sort()).toEqual([...got].sort());
-        sim.state.tick = Math.round(((READY[id].day - 1) * TIME.day + 40) * TICK_RATE);
+        setOut(sim, id);
         Object.assign(p, { x: next.player.x, y: next.player.y, prevX: next.player.x, prevY: next.player.y, hp: 100, needs: { ...next.player.needs } });
         p.pack = [...own, ...next.player.pack.filter((s) => !own.some((o) => o.item === s.item))];
         Object.assign(sim.state, { animals: next.animals, kept: sim.state.kept.filter((k) => k.post) });
