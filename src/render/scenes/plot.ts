@@ -37,7 +37,8 @@ export function fatesOf(before: Sim, after: Sim, area: Area): Fate[] {
   const here = before.state.structures.filter((s) => s.area === area.id);
   const stays = (s: Structure) => {
     const then = later.get(s.id);
-    return then !== undefined && dressOf(after, then).code === dressOf(before, s).code;
+    // A gate may have turned to what is left beside it.
+    return then !== undefined && then.rot === s.rot && dressOf(after, then).code === dressOf(before, s).code;
   };
   const order = (s: Structure) => Math.imul(s.id ^ 0x5bd1, 0x9e3779b1) >>> 0;
   const go = here.filter((s) => !stays(s)).sort((a, b) => order(a) - order(b));
@@ -255,8 +256,9 @@ export class Plot {
         });
         continue;
       }
-      const then = dressOf(after, later.get(s.id)!);
-      const ruin = standing(area, s, then.lean);
+      const left = later.get(s.id)!;
+      const then = dressOf(after, left);
+      const ruin = standing(area, left, then.lean);
       // The green climbs up in it from the ground, while it bends to where it will stay. What it does not reach breaks off at the end.
       put(structureGeometry(now.look), {
         matrix,

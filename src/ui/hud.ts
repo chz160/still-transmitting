@@ -33,7 +33,7 @@ import { Marks } from './marks.ts';
 import { ringOf } from './ring.ts';
 import type { Placing } from './placing.ts';
 import { firstOf, packLabel, things } from './packs.ts';
-import { clearLabel, moveLabel, shedLabel, type Tag } from './tag.ts';
+import { clearLabel, moveLabel, shedLabel, STANDS, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
@@ -164,6 +164,7 @@ export class Hud {
   private foe = this.q('.foe');
   private pad = this.q('.pad');
   private placer = this.button('place');
+  private turner = this.button('turn');
   private tag = this.q('.tag');
   private vitals = this.q('.vitals');
   private corner = this.q('.corner');
@@ -405,6 +406,9 @@ export class Hud {
     this.placer.style.setProperty('--held', progress.toFixed(3));
     const label = clear ? clearLabel(sim, piece) : choose ? moveLabel(piece, placing.fixed) : spot?.problem ? 'Cannot be placed here' : 'Place here';
     if (this.placer.getAttribute('aria-label') !== label) this.placer.setAttribute('aria-label', label);
+    this.turner.classList.toggle('off', !!spot?.by);
+    const turns = spot?.by ? STANDS[spot.by] : 'Turn the piece';
+    if (this.turner.getAttribute('aria-label') !== turns) this.turner.setAttribute('aria-label', turns);
   }
 
   /** Shows a few words next to something in the world. `at` is in CSS px, and they stand above it, or below. */

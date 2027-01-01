@@ -146,6 +146,14 @@ export const ENDS = {
     loose(sim, 'modulator', x + 6.5, y - 2.5);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) plant(sim, 'stoneWall', x + 6 + dx, y - 3 + dy);
   }),
+  // When only one of the two walls is left, the gate between them goes by that.
+  'in a camp with gates at corners': () => camped(200, 'fen', (sim, x, y) => {
+    for (const [dx, dy] of [[6, 3], [6, -4], [-6, 3], [-6, -4], [0, 7], [0, -7]] as const) {
+      plant(sim, 'gate', x + dx, y + dy);
+      plant(sim, 'wall', x + dx - 1, y + dy);
+      plant(sim, 'wall', x + dx, y + dy - 1);
+    }
+  }),
   'in the cell': () => under(day(200), 'tidewell'),
 } as const satisfies Record<string, () => Sim>;
 export type End = keyof typeof ENDS;

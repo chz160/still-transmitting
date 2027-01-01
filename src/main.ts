@@ -383,9 +383,7 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick', () => this.placing.settled);
     this.controls.bind(this.hud.button('place'), 'place');
     this.controls.onTurn = () => {
-      if (!this.placing.on || !this.placing.turns) return;
-      this.placing.turn(this.sim);
-      this.sound.play('tap');
+      if (this.placing.turn(this.sim)) this.sound.play('tap');
     };
     this.controls.onCancel = () => {
       if (!this.placing.on) return;

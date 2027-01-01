@@ -468,6 +468,8 @@ on a landmark, or where something grows or lies: that has to be gathered first, 
 within 4 m of a cave mouth or a landing point, so whoever comes out there always has room. Any other way may be walled up, but never for good: all that is
 built can be taken down by hand, by whoever stands beside it, on either side. Each of the four sites on the island takes a closed base with two gates and a full camp inside.
 
+**Gates** stand in line with the walls and gates beside them, whichever came first, and "Turn" then only says so; at a corner, or without walls, they stand as the player turns them, except where cliffs, a landmark or deep water close the gap: there they stand across it.
+
 | Blueprint | Size | Cost | Health | Effect |
 |---|---|---|---|---|
 | Campfire | 1 | 4 wood, 3 stone | 40 | Light, warmth, cooking, boiling. Burns fuel, 90 s per wood, up to 5 |

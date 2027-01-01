@@ -42,6 +42,9 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
 
 export const STRUCTURE_IDS = Object.keys(STRUCTURES) as StructureKind[];
 
+/** What a gate stands in line with. */
+export const FENCES: ReadonlySet<StructureKind> = new Set<StructureKind>(['wall', 'stoneWall', 'gate']);
+
 export const BUILD = {
   /** How far the hands reach, from the player's middle to the edge of a piece, in metres. */
   reach: 1.15,
@@ -74,6 +77,8 @@ export const PLACING = {
   /** How long to hold the button for taking down something that has materials in it, and something finished. */
   hold: 0.5,
   holdDone: 1,
+  /** How long it says why a gate cannot be turned, unless the outline moves on before. */
+  says: 3,
 };
 
 /** Seconds that a piece of wood burns in a campfire, how many it holds, and how many are in it when it is finished. It is offered more below `low`. */

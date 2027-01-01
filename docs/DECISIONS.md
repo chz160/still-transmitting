@@ -1150,3 +1150,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **"10/10" on a place in the bag may use its rim and stands a little closer where the place is under 55 px,** because in a wide font it was 2 px too wide.
 - **All of it has to fit in a wide font as well (DejaVu Sans),** because phones have such fonts, and because the machines that run the checks have no other. No state is left out.
 - **All pages are looked at on 568x260 now,** and not only those of the settings, and whatever the backup can say on four sizes beside a notch. The check also finds words that run out of their own paragraph and under a button, which had gone unseen.
+
+## Gates in line (#230)
+- **A gate takes the way that its walls say for its own** (`gateTurn` in `systems/structures.ts`), each time something is built or goes, and when a game is opened. So its `rot` is always what is seen, nothing that draws one has to look at its neighbours, no
+  frame costs more, and older games come right without a new save version. Once all of its walls are gone it stays as it stood.
+- **The axis with more walls and gates beside it decides,** also where a third wall meets a row. Ruined and marked out ones count. If both have as many, it is the one on which cliffs, rock, a landmark or deep water close the gap together with them.
+  Trees and boulders do not count: a gate would turn when they are gone.
+- **Where walls or land decide, "Turn" is dimmed,** and a tap says "Walls decide how it stands" in place of the price for 3 s. Turned around, a gate in a wall looks nearly the same, so the button seemed to be broken. It is back as soon as the outline is at a corner or in the open.
+- **A gate of a ruin goes by the same rule.** One at a corner that has lost one of its two walls is in line with the other, also in the scene of the end.
