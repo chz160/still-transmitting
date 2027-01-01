@@ -456,4 +456,6 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - For about a minute after a deploy, Cloudflare still answers some requests with the version before. Wait for that before any check of the live address.
 - After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
   and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.
+- Play statistics (#202): `npm run plays` shows how the games of all players went (`docs/ARCHITECTURE.md`, "Play statistics"). Its two databases have to exist, with their ids in `wrangler.jsonc`, before the next deploy.
+  Playwright on the live address sends none, because the browser says that a program steers it. A visit there by hand does, unless the switch is off.
 - `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.

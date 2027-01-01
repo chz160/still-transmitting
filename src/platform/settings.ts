@@ -22,6 +22,8 @@ interface Chosen {
   /** The first steps, and the cards that explain a warning (`data/teaching.ts`). */
   tips: boolean;
   quality: Quality;
+  /** Play statistics (`plays.ts`). */
+  stats: boolean;
 }
 export interface Settings extends Chosen {
   smooth: boolean;
@@ -37,6 +39,7 @@ const VALID: { [K in keyof Chosen]: (v: unknown) => boolean } = {
   lessFlash: isSwitch,
   tips: isSwitch,
   quality: (v) => QUALITIES.includes(v as Quality),
+  stats: isSwitch,
 };
 
 /** Whatever lies there may be damaged or from another version. Each part of it counts by itself. */
@@ -57,6 +60,8 @@ export class PhoneSettings {
   onChange = () => {};
   /** Only what the player has chosen. The rest goes by the phone, which may change its mind. */
   private chosen = read();
+  /** What was chosen here and could not be kept. */
+  private loose: Partial<Chosen> = {};
   private smooth = readSmooth();
   private volumes = readVolumes();
   /** Not there where a test only reads the words of a page. */
@@ -74,16 +79,24 @@ export class PhoneSettings {
 
   private count(): Settings {
     const calm = this.still?.matches ?? false;
-    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, tips: true, quality: 'auto', ...this.chosen, smooth: this.smooth, volumes: this.volumes };
+    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, tips: true, quality: 'auto', stats: true, ...this.chosen, smooth: this.smooth, volumes: this.volumes };
+  }
+
+  /** Whether anything may be sent. Off counts at once in every tab, also in one that was open before. */
+  get tells(): boolean {
+    return this.now.stats && read().stats !== false;
   }
 
   set({ smooth, volumes, ...rest }: Partial<Settings>): void {
     if (smooth !== undefined) keepSmooth((this.smooth = smooth));
     if (volumes) keepVolumes((this.volumes = volumes));
     if (Object.keys(rest).length) {
-      Object.assign(this.chosen, rest);
+      Object.assign(this.loose, rest);
+      // Another tab may have changed something since. Only what was chosen here takes the place of that.
+      this.chosen = { ...this.chosen, ...read(), ...this.loose };
       try {
         localStorage.setItem(KEY, JSON.stringify(this.chosen));
+        this.loose = {};
       } catch {
         // It lasts until the page is closed.
       }
@@ -99,6 +112,16 @@ export const tipsOff = (): boolean => {
   if (!__PREVIEW__) return false;
   try {
     return localStorage.getItem('tips') === 'off';
+  } catch {
+    return false;
+  }
+};
+
+/** The same for play statistics, the other way round: on this machine only the test that is about them has anything sent. */
+export const statsAsked = (): boolean => {
+  if (!__PREVIEW__) return false;
+  try {
+    return localStorage.getItem('stats') === 'on';
   } catch {
     return false;
   }
