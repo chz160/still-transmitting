@@ -1871,6 +1871,10 @@ class Game {
         case 'keptFlee':
           at('call', e.x, e.y);
           break;
+        case 'keptLeave':
+          // Deeper than the call with which they come.
+          at('call', e.x, e.y, 0.8, 0.7);
+          break;
         case 'keptWindup': {
           const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
           at(e.sweep ? 'sweep' : type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);

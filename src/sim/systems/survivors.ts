@@ -165,7 +165,7 @@ export function nextSurvivor(sim: Sim): void {
   // Also one that was still on its way: it was for somebody who is not there any more.
   attention.raid = null;
   s.quiet = s.tick + QUIET_OUT * TICK_RATE;
-  if (s.visits) s.visits.lull = 0;
+  if (s.visits) s.visits = { lull: 0, gaveUp: null };
   s.woken = 0;
   // Nobody has told them where they are.
   s.known.region = null;

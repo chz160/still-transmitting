@@ -17,6 +17,11 @@ export const ATTENTION = {
    * less that fades, the clumsy pay for the raids of others (`docs/BALANCE.md`, "Raids").
    */
   fire: 8,
+  /**
+   * Once in a night, if visitors have given up because of a campfire at the player's home: they tell the others. It is about what the fire added while they stood there all night, before they went home
+   * (`keptLeave.ts`). Nothing for those whom walls in the dark have kept out.
+   */
+  told: 10,
   /** Per minute, always, and what comes on top of it for a player who is this far from both the base and the last loud noise. */
   fades: 2,
   fadesAway: 2,
@@ -77,8 +82,11 @@ export const SCOUT = {
   pause: [0.8, 2] as const,
   /** Part of their speed. */
   pace: 0.5,
-  /** Seconds until they have seen enough and turn to the player. */
+  /** Seconds until they have seen enough and turn to the player. Whom they cannot get at, because of a fire or closed walls, they have seen enough of so much sooner, and go. */
   time: 50,
+  sooner: 10,
+  /** If they come upon such a player late in their round, they still wait this long at the edge of the light or at the walls. */
+  stares: 10,
   /** A player who comes this near has found them, and the round is over. */
   shy: 6.5,
   /** Survey flags that a pair puts up on one round, and the chance at each stop. */

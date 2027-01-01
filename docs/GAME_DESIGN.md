@@ -120,7 +120,7 @@ What the sea left lies on the nearest level spot, stays there until the player h
 | Daylight | 330 s, including 30 s dawn and 45 s dusk |
 | Night | 150 s |
 | New game starts | 40 s into the day (early morning) |
-| Sleep | Allowed in a shelter from dusk on, not while enemies or a boar that is after the player are within 14 m, nor while raiders are at the base or on their way back (section 5). Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
+| Sleep | Allowed in a shelter from dusk on, not while enemies or a boar that is after the player are within 14 m, nor while raiders are at the base or on their way back (section 5). If those who are near cannot get in and will go, the button says so. Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
 | Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed: nobody can walk up to it, because of walls, gates and cliffs. An attack wakes the player partway through the night, with the first attacker 18 to 26 m away and the others beside it. One a night at most, and getting up in between does not change the chance. |
 
 ## 3. Survival needs
@@ -228,6 +228,12 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
   for 10 s; an ally tries to drag it away. Being dragged off costs the player no attention; finishing one does.
 - **Flee:** the group's nerve breaks when half are down or the leader (Caller, Breaker) is down.
 - **Light:** they hesitate at the edge of a fire's light and do not stand in it unless raiding.
+- **Giving up:** from dusk to dawn, visitors who cannot get at the player because of a fire's light or closed walls come to the edge of it sooner (after 7 to 13 s) and wait there for 25 s. Then they walk away, with a deeper
+  call and the words "They give up and go away", and nobody else comes by themselves before morning. The groups with a set time in the night still do. That quiet is for those who stay in: whoever goes out into the dark, more than 20 m from where they were, out of any fire's light and not behind closed walls, is visited at once, and from then on like on any other night. Scouts go after 40 s of their round, or if they come upon the player late in it, after at least 10 s at the edge. Those who probe wait at the edge only if there was nothing to knock on.
+  So nobody who stays in has to wait much longer than 40 s for each visit. Stepping out of the light, an open gate or a fire that goes out starts the 25 s anew. Raiders, those who keep a ruin or a cave, and visitors by day do not give up.
+  Those who have been there since the day wait no longer than others, but a fire holds nobody off in the first 22 s of dusk, when the sky is still as bright. So at a fire without walls a bed can be refused for up to about 55 s from dusk on.
+  The bed says "Not yet. Stay here and they will go" only if everybody near will. If the fire would go out before that, and no walls hold them off, it says "Not yet. Add wood and they will go", or for a standing torch alone, which takes no wood, "Not with one of them this close".
+- **What they tell the others:** if it was a campfire at the player's home that kept them out, they raise attention by 10, once in a night, and the words are "They give up and go away. Others will hear of your fire". Not for walls without a fire, a light in the hand, a fire away from home, in the safe zone, or on the evening of a raid, which comes as large as it was going to. Nothing ever goes down by it.
 
 ### Attention
 
@@ -238,6 +244,7 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 | Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
 | Burning fire at night | 8 per minute | After a raid ends | set to 25 |
+| Visitors gave up at a campfire at home | 10, once a night | | |
 | Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 

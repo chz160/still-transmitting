@@ -24,7 +24,7 @@ import { darkness } from './time.ts';
 const COVER: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'deadTree', 'paleTree']);
 
 /** Whether a light reaches a point, wherever that is. */
-function shinesOn(l: Lamp, x: number, y: number, more = 0): boolean {
+export function shinesOn(l: Lamp, x: number, y: number, more = 0): boolean {
   const r = LIGHTS[l.kind].radius + more;
   const dx = Math.abs(l.x - x);
   const dy = Math.abs(l.y - y);

@@ -82,7 +82,7 @@ async function round(page: Page, n: number): Promise<void> {
     const { state } = g.sim;
     g.setWeather('rain');
     // `rest` lets nobody come.
-    state.visits = { lull: 0 };
+    state.visits = { lull: 0, gaveUp: null };
     // The scene that this begins with is in the night before the first one.
     Object.assign(state.attention, { value: 100, stage: 'raid', turned: window.__first.attention.turned + 2 + 4 * n, raid: { since: state.tick - 1350, at: state.tick + 2, from: 0.6, group: 0, over: false }, came: false });
   }, n);

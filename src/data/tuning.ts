@@ -242,6 +242,8 @@ export const KEPT_AI = {
    * longer must not keep a player safe from those who have come for more. In the dark it is always 1.
    */
   boldByDay: { watch: 0.5, scout: 1, probe: 1, raid: 1 } satisfies Record<Stage, number>,
+  /** How fast they pass for one that cannot get at the player at night, because of a fire or closed walls, whether it is stared at or not. */
+  boldHeld: 2,
 
   /* Fighting */
   circleMin: 4,
@@ -333,8 +335,15 @@ export const PACK = {
   /* Light */
   /** How far outside a fire's light they pace, nearest and farthest. */
   edge: [0.4, 2] as const,
-  /** Seconds before they lose interest in someone at a fire. */
+  /** Seconds before they lose interest in someone at a fire or behind closed walls. Visitors go away for the night then (`keptLeave.ts`). Less would be no danger, and much more keeps people from their beds. */
   edgeTime: 25,
+  /** How long they walk away rather than run, and at which part of their speed. */
+  walksOff: 30,
+  walkPace: 0.6,
+  /** Nobody else comes to somebody who stays this near to where they were when the visitors gave up, or in the light or behind walls. */
+  quietWithin: 20,
+  /** Milliseconds that it is said for that they have told the others. That is two things to read. */
+  toldFor: 4000,
   /** A light in the player's hand moves with them. They stand at the edge of it if that is not out of the picture, and wait longer. */
   torchRing: 6.8,
   torchWait: 1.5,

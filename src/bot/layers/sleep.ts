@@ -41,16 +41,23 @@ export const sleeping: Layer = {
     if (!late) return { why: 'waits for dusk', rest: true };
     if (!style.sleeps) return { why: 'stays up', rest: true };
     if (style.sitsUp && v.time < TIME.nightStarts + style.sitsUp) return { why: 'sits by the fire', rest: true };
-    return bed(m, shelter);
+    return bed(m, shelter, fire);
   },
 };
 
-function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
+function bed(m: Mind, shelter: Readonly<Structure>, fire: Readonly<Structure> | undefined): Act | null {
   const { view: v } = m;
   const t = v.target;
   if (t?.verb === 'sleep' && t.obstacle === 'onTheirWay') {
     m.errand = null;
     return { why: 'cannot sleep: they are coming back' };
+  }
+  if (t?.verb === 'sleep' && (t.obstacle === 'enemyWaits' || t.obstacle === 'fireLow')) {
+    // The button says that they will go, and what it takes.
+    const wood = t.obstacle === 'fireLow' && fire && m.have('wood') ? feed(m, fire, 'night') : null;
+    if (wood) return wood;
+    m.errand = null;
+    return { why: 'cannot sleep yet: waits until they go' };
   }
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
     // That is not the fault of the bed. If the time counted, it would give the bed up and stand beside it for the rest of the night.

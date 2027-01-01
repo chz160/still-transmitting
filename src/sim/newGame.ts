@@ -34,7 +34,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     blowAt: 0,
     noises: [],
     weather: firstSky(seed, area === 'island' && !peaceful),
-    visits: peaceful ? null : { lull: 0 },
+    visits: peaceful ? null : { lull: 0, gaveUp: null },
     quiet: 0,
     attention: { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false },
     traces: [],

@@ -120,7 +120,30 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 | Minutes, middle (from to) | 125 (107 to 143) | 77 (62 to 95) |
 | Awake in the dark outside, minutes a game | 36 | 1 |
 
-It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
+(All of this was measured before #216. What is different since then stands below.) It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
+
+### Since visitors give up at a fire or closed walls (#216)
+
+Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. What that took from the interest of the Kept, those who give up at a campfire at home give back: 10, once in a night (`ATTENTION.told`). "Before" is main with the first puzzle (`144b992`), on which the newcomer needs somewhat longer than in the tables above.
+
+| Who | Before | Now |
+|---|---|---|
+| Newcomer stories, seeds 1 to 12, to the end | 12 of 12, two by a second survivor | 12 of 12, one by a second survivor |
+| their evenings: watch, scout, probe, raid | 90, 76, 73, 6 | 70, 89, 51, 7 |
+| games with a raid | 6 of 12 | 7 of 12 |
+| the first raid, day, middle (from to) | 10 (8 to 20) | 7 (6 to 19) |
+| minutes, middle (from to) | 122 (106 to 199) | 106 (81 to 137) |
+| awake in the dark outside, minutes a game | 37 | 20 |
+| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight and three |
+| their evenings: watch, scout, probe, raid | 476, 41, 2, 0 | 442, 65, 8, 0 |
+| Awake all night, 10 days, seeds 21 to 36 | 16 of 16 lived, a raid in 8 | 16 of 16, a raid in all 16, the first on day 4 to 7 |
+
+The careless and those who are awake all night were not played again on main with the puzzle: the careless never go into a cave. The careful were played only with the version before the last changes, with 11: 15 of 16 lived ten days, and 5 of 5 stories came to the end, as before.
+
+- **How the 10 was found.** Only going away, with nothing told: a raid in 1 of 12 newcomer stories. With 11 it was 6 of 12 before the puzzle and 9 of 12 with it. Many of them stand close to the 75 that a raid takes, so one point more or less, or a few more evenings, moves some of them over it.
+- **Raids come about three days sooner for the newcomer.** Probably because every evening beside the fire now counts the same, also a short one.
+- **The careless are scouted a little more often.** One that was lost to the Kept and was looked at (seed 36) was taken by day in the open, where none of this counts.
+- **Whoever never sleeps pays twice:** for the fire that burns all night, as before, and for what is told.
 
 ### With the first puzzle (#205)
 
