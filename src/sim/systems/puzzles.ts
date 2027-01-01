@@ -7,7 +7,7 @@ import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
 import type { Drop, Kept, PuzzleState } from '../types.ts';
 import type { Area } from '../world/area.ts';
-import { getArea, mouthOf } from '../world/world.ts';
+import { getArea } from '../world/world.ts';
 import { FIGHTS } from './foes.ts';
 import type { Lamp } from './light.ts';
 import { callSupper, hasRung, seatFree, supperOn } from './supper.ts';
@@ -131,8 +131,8 @@ export function rightCount(seed: number, id: CaveId): number[] {
   return ROUND.rooms.map((digit) => a.cave!.round.filter((l, k) => whole[k] && bitOf(a, l) === 1 << digit).length);
 }
 
-/** The tick at which a lamp comes on, or would if it were whole. */
-const dueAt = (since: number, k: number): number => since + Math.round((ROUND.first + ROUND.every * k) * TICK_RATE);
+/** The tick at which the lamp comes on whose turn this is, or would if it were whole. */
+const dueAt = (since: number, turn: number): number => since + Math.round((ROUND.first + ROUND.every * turn) * TICK_RATE);
 
 /** How many lamps of the round have had their turn. */
 export function turnsGone(sim: Sim, id: CaveId): number {
@@ -154,7 +154,7 @@ function roundOf(sim: Sim, id: CaveId, n: number, always: readonly Lamp[] = getA
   const known = sim.round;
   if (known?.id === id && known.n === n) return known;
   const whole = wholeLamps(sim.state.seed, id);
-  const burn = getArea(id).cave!.round.slice(0, n).filter((_, k) => whole[k]);
+  const burn = getArea(id).cave!.round.filter((l, k) => l.turn < n && whole[k]);
   return (sim.round = { id, n, lamps: [...always, ...burn.map(({ x, y }): Lamp => ({ kind: 'watch', area: id, x, y }))], rooms: burn.reduce((bits, l) => bits | bitOf(getArea(id), l), 0) });
 }
 /** The rooms of a cave in which a lamp of the expedition burns by now, as bits. What their light falls on can be seen from elsewhere, also by somebody who has never been in them. */
@@ -182,6 +182,22 @@ export interface Job {
   label: StationLabel;
   seconds: number;
 }
+/** Whether somebody has stood in the room with what a cave keeps behind wire, from where it can be seen. */
+function sawCage(sim: Sim, id: CaveId): boolean {
+  const a = getArea(id);
+  const gear = a.cave!.gear.find((g) => g.item === GATES[id]!.gear);
+  return gear !== undefined && ((sim.state.caves[id]?.rooms ?? 0) & bitOf(a, gear)) !== 0;
+}
+/**
+ * Whether anybody in this world has met the reason to touch the panels: they have flipped the breaker in vain, or have seen the lock without power. Not whoever plays now but the puzzle remembers it, so the next one
+ * knows it too. In older games some of the panels were cleaned before, and nobody is sent back from there.
+ * The lock hangs in that room, so whoever is in there is past it already: the journal says from then on that it is dead, and where the cable goes.
+ */
+export function knowsWhy(sim: Sim): boolean {
+  const at = progress(sim, 'tidewell');
+  return at !== undefined && (at.seen.includes('tideBox') || at.seen.includes('tideScreen') || Object.keys(at.steps).length > 0 || sawCage(sim, 'tidewell'));
+}
+
 /** What there is to do at a station now, or null. */
 export function stationJob(sim: Sim, id: StationId): Job | null {
   const { puzzle, step, label, seconds } = STATIONS[id];
@@ -210,6 +226,11 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
     case 'towerWinch': return isDone(sim, 'rootWind') ? null : canDo(sim, 'rootWind') ? job() : look(seen);
     case 'rootDesk': return look(seen);
     case 'rootSeat': return seatFree(sim) ? job() : null;
+    case 'tidePanel1':
+    case 'tidePanel2':
+    case 'tidePanel3':
+      if (!canDo(sim, step!)) return null;
+      return knowsWhy(sim) ? job() : look(true);
     default: return step && canDo(sim, step) ? job() : null;
   }
 }
@@ -229,6 +250,8 @@ export function useStation(sim: Sim, id: StationId): void {
   if (!job) return;
   // One that has no mark on the map is still known to have been looked at.
   const { puzzle, step, mark = id } = STATIONS[id];
+  // Nothing begins with a look at what means nothing yet, neither in the journal nor on the map.
+  if (STATIONS[id].label === 'Wipe' && job.label === 'Look') return sim.emit({ type: 'station', station: id, job: job.label, x: at.x, y: at.y });
   const p = begin(sim, puzzle);
   if (!p.seen.includes(mark)) p.seen.push(mark);
   p.day = dayNumber(sim);
@@ -311,11 +334,11 @@ export function hurried(sim: Sim, k: Pick<Kept, 'type'>, speed: number): number 
 /** Whether the sun shines on the island, whatever the weather. */
 const isDay = (sim: Sim): boolean => darkAt(dayTime(sim)) < TIME.litUntil;
 
-/** The way from where the player is to what stands outside at the mouth of a cave. */
-function wayOutTo(sim: Sim, id: CaveId): { x: number; y: number } | null {
-  if (sim.area.cave) return sim.area.cave.id === id ? { ...sim.area.spawn } : null;
-  const mouth = mouthOf(id);
-  return mouth.area === sim.area.id ? { x: mouth.x, y: mouth.y } : null;
+/** The way from where the player is to what has just got its daylight: to the thing itself, or from inside of the cave to the way out. */
+function wayToSun(sim: Sim, { puzzle, needs }: { puzzle: CaveId; needs: readonly StepId[] }): { x: number; y: number } | null {
+  if (sim.area.cave) return sim.area.cave.id === puzzle ? { ...sim.area.spawn } : null;
+  const lit = sim.area.stations.filter((s) => needs.includes(STATIONS[s.id].step!));
+  return lit.length ? { x: lit.reduce((n, s) => n + s.x, 0) / lit.length, y: lit.reduce((n, s) => n + s.y, 0) / lit.length } : null;
 }
 
 export function stepPuzzles(sim: Sim): void {
@@ -323,15 +346,14 @@ export function stepPuzzles(sim: Sim): void {
   if (sim.state.thin && tick >= sim.state.thin.until) sim.state.thin = null;
   const { cave } = sim.area;
   // Whoever has seen what they want and cannot have has begun, whether or not they have touched anything.
-  const gear = cave && GATES[cave.id]?.caged && cave.gear.find((g) => g.item === GATES[cave.id]!.gear);
-  if (gear && !puzzles[cave.id] && (sim.state.caves[cave.id]?.rooms ?? 0) & bitOf(sim.area, gear)) begin(sim, cave.id);
+  if (cave && GATES[cave.id]?.caged && !puzzles[cave.id] && sawCage(sim, cave.id)) begin(sim, cave.id);
   for (const step of STEP_IDS) {
     if (STEPS[step].by !== 'daylight' || !canDo(sim, step)) continue;
     const { puzzle, needs } = STEPS[step];
     const since = Math.max(...needs.map((s) => puzzles[puzzle]!.steps[s]!));
     if (!isDay(sim) && tick - since < TIME.day * TICK_RATE) continue;
     finish(sim, step);
-    sim.emit({ type: 'hum', at: wayOutTo(sim, puzzle) });
+    sim.emit({ type: 'hum', at: wayToSun(sim, STEPS[step]) });
   }
   const today = dayNumber(sim);
   for (const [id, at] of Object.entries(puzzles) as [CaveId, PuzzleState][]) if ((p.area === id || at.day === today) && at.idle < HINT_AFTER) at.idle += DT;
@@ -348,7 +370,7 @@ function stepRound(sim: Sim, id: CaveId): void {
   const whole = wholeLamps(seed, id);
   const here = bitOf(sim.area, p);
   round.forEach((l, k) => {
-    const due = dueAt(since, k);
+    const due = dueAt(since, l.turn);
     if (tick === due && whole[k]) sim.emit({ type: 'lampOn', x: l.x, y: l.y });
     if (id === 'tidewell' && tick >= due && !(at.noted & (1 << k)) && here & bitOf(sim.area, l) && Math.hypot(l.x - p.x, l.y - p.y) < ROUND.noted) at.noted |= 1 << k;
   });
@@ -371,7 +393,8 @@ function tideLine(sim: Sim, at: PuzzleState): PuzzleLine | null {
   if (isDone(sim, 'tideSun')) return 'tideHum';
   if (canDo(sim, 'tideSun')) return 'tideNight';
   if (at.seen.includes('tideBox')) return 'tideDrops';
-  return gateOpen(sim, 'tidewell') ? null : 'tideWire';
+  // Somebody may have cleaned some of the panels before they ever went in. They know of no wire.
+  return gateOpen(sim, 'tidewell') || !(at.seen.includes('tideScreen') || sawCage(sim, 'tidewell')) ? null : 'tideWire';
 }
 /** The same for the Rootcellar. Its parts are found in any order, so what somebody has in their hands or has seen last in the chain goes first. */
 function rootLine(sim: Sim, at: PuzzleState): PuzzleLine | null {

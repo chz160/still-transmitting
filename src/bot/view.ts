@@ -50,6 +50,8 @@ export interface View {
   caged: boolean;
   /** The stations of the puzzles that are in sight. */
   stations: SeenStation[];
+  /** What can be seen of a cable that leads away from the mouth of a cave. `far`: how many of its pieces lie between there and here. */
+  cable: (Point & { puzzle: CaveId; far: number })[];
   /** The lamps of the expedition in sight. `room`: which of the drawings on the screen shows the room that it is in, or -1. `sure`: there is light, and it stands close enough in the same room to tell. */
   lamps: (Point & { room: number; sure: boolean })[];
   /** What has just come of a hand on a station: which one it was laid on and what the button said, a lever that dropped back or burnt what was behind it, and the cave in which a way has opened. */
@@ -170,14 +172,16 @@ const stationsNow = (sim: Sim): SeenStation[] =>
     const wants = id === 'tideScreen' || id === 'cellButton' ? on : id === 'tideBox' ? !on && isDone(sim, 'tideSun') : step !== undefined && !isDone(sim, step);
     return { id, x, y, wants, on: on && (id === 'tideBox' || id === 'rootBox'), burnt: id === 'rootBox' && isDone(sim, 'rootBurnt') && !isDone(sim, 'rootFit') };
   });
+const cableNow = (sim: Sim): View['cable'] =>
+  sim.area.outworks.flatMap(({ puzzle, cable }) => cable.flatMap(({ x, y }, far) => (visible(sim, x, y) ? [{ puzzle, far, x, y }] : [])));
 const lampsNow = (sim: Sim): View['lamps'] => {
   const { area: { cave, w }, state: { player: p } } = sim;
   if (!cave?.round.length) return [];
   const turns = turnsGone(sim, cave.id);
   const roomAt = (at: Point) => cave.rooms[Math.floor(at.y) * w + Math.floor(at.x)]!;
-  return cave.round.flatMap(({ x, y }, k) => {
+  return cave.round.flatMap(({ x, y, turn }) => {
     const room = roomAt({ x, y });
-    return visible(sim, x, y) ? [{ x, y, room: ROUND.rooms.findIndex((digit) => room === 1 << digit), sure: k < turns && (room & roomAt(p)) !== 0 && Math.hypot(x - p.x, y - p.y) < BOT.reads }] : [];
+    return visible(sim, x, y) ? [{ x, y, room: ROUND.rooms.findIndex((digit) => room === 1 << digit), sure: turn < turns && (room & roomAt(p)) !== 0 && Math.hypot(x - p.x, y - p.y) < BOT.reads }] : [];
   });
 };
 
@@ -220,7 +224,7 @@ export class Senses {
       heard: this.heard,
       drops: state.drops.filter((d) => d.area === p.area && !isCaged(sim, d) && visible(sim, d.x, d.y)),
       caged: state.drops.some((d) => d.area === p.area && isCaged(sim, d) && visible(sim, d.x, d.y)),
-      stations: stationsNow(sim), lamps: lampsNow(sim), round: () => (sim.area.cave ? roundSeen(sim, sim.area.cave.id) : null), hum: sim.events.some((e) => e.type === 'hum'),
+      stations: stationsNow(sim), cable: cableNow(sim), lamps: lampsNow(sim), round: () => (sim.area.cave ? roundSeen(sim, sim.area.cave.id) : null), hum: sim.events.some((e) => e.type === 'hum'),
       hands: {
         laid: laid?.station ?? null, label: laid?.job ?? null, lever: lever ? (lever.holds ? 'holds' : lever.burns ? 'burns' : 'drops') : null,
         opened: just('gate')?.puzzle ?? null,

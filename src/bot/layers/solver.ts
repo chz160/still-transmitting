@@ -50,6 +50,12 @@ export abstract class Solver {
   /** What to do in the cave, or null if it has to look around first, or if what is left to do is outside. */
   abstract within(m: Mind, go: Go, fight: Fights): Act | null;
 
+  /** On to the last that it has seen of something that leads somewhere. */
+  protected follow(m: Mind, to: Point, why: string): Act | null {
+    const move = m.legs.toward(`follow ${to.x},${to.y}`, to, 1);
+    return move ? { why, move } : explore(m, 'looks for the way there', (x, y) => 2 * Math.hypot(x - to.x, y - to.y));
+  }
+
   protected workOn(m: Mind, s: SeenStation, why: string): Act | null {
     // It knows where that is, and may not have been on all of the ground in between.
     if (!m.memory.route(m.view.me, s, 1)) return explore(m, 'looks for the way there', (x, y) => 2 * Math.hypot(x - s.x, y - s.y));

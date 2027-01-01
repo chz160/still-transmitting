@@ -41,7 +41,7 @@ export class Puzzles implements Layer {
       }
       const at = (outside && s.where()) || mouth;
       // Right before it nobody turns back because of a little rain.
-      const near = Math.hypot(at.x - me.x, at.y - me.y) < BOT.onTheWay;
+      const near = Math.hypot(at.x - me.x, at.y - me.y) < BOT.atWork;
       const fit = me.hp >= BOT.fit && Math.min(me.needs.thirst, me.needs.hunger, me.needs.warmth) >= (near ? BOT.weary : BOT.fed) && time <= (near ? BOT.goesBack : BOT.setsOut);
       if (!fit) continue;
       const act = outside ? s.work(m) : memory.avoided(s.cave) ? null : goInto(m, s.cave);

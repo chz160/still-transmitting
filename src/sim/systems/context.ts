@@ -42,7 +42,8 @@ export type Target = Common &
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
     | { verb: 'read'; of: Fallen }
     | { verb: 'talk' } | { verb: 'start'; index: number } | { verb: 'decide' }
-    | { verb: 'station'; station: StationId; index: number }
+    /** `once`: it takes a press of its own, and a thumb that stays down does it once. */
+    | { verb: 'station'; station: StationId; index: number; once: boolean }
   );
 
 /**
@@ -74,7 +75,7 @@ const isShed = (t: Target): boolean => t.verb === 'pickup' && t.drop.shed === tr
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, finish off a Kept, or take back what was just put down. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'station' && STATIONS[t.station].press === true) || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && (lies(t.foe) || isPeaceful(t.foe)));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || t.verb === 'station' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && (lies(t.foe) || isPeaceful(t.foe)));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
@@ -156,7 +157,9 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     // Nor on a relay: whoever holds on after a blow means the next one.
     if (p.striking && (rank > RANK.hunt || target.verb === 'start')) return;
-    if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
+    // A cloth goes on to the next thing, but only under a thumb that went down for the first.
+    const goesOn = target.verb === 'station' && !target.once && p.pressed?.verb === 'station';
+    if (p.pressed && !goesOn && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     if (rank === RANK.hunt && busyThumb(p)) return;
     const first = target.obstacle && !opensPack(target) ? (isShed(target) ? RANK.spurned : RANK.obstacle) : now.on === 'node' && now.id === job ? RANK.job : rank;
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
@@ -486,9 +489,9 @@ function root(sim: Sim, offer: Offer): void {
 /** The stations of the puzzles. Where there is nothing new, everything else in reach comes first. */
 function stations(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
-  for (const { id, index, x, y, idle } of openStations(sim)) {
+  for (const { id, index, x, y, idle, label } of openStations(sim)) {
     const d = Math.hypot(x - p.x, y - p.y);
-    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index });
+    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index, once: STATIONS[id].press === true || label === 'Look' });
   }
 }
 

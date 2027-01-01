@@ -54,8 +54,8 @@ export class Rootcellar extends Solver {
     const { view: v } = m;
     const use = (...[id, why]: [Parameters<Solver['use']>[3], string]) => this.use(m, go, fight, id, why);
     if (!this.lit) {
-      if (v.ring.breaker) return use('rootBox', v.ring.breaker === 'held' ? 'fits the new one' : 'throws the lever');
-      if (!this.burnt) return use('rootBox', 'throws the lever');
+      if (v.ring.breaker) return use('rootBox', v.ring.breaker === 'held' ? 'fits the new one' : 'flips the breaker');
+      if (!this.burnt) return use('rootBox', 'flips the breaker');
       if (!this.lid) return use('rootBox', 'looks at the lid');
       // What has a hook of its own is seen from a few steps away. If it has not been seen yet, it looks around.
       return v.ring.handle ? null : use('rootHook', 'takes what hangs there');

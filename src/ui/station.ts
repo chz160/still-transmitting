@@ -67,7 +67,7 @@ export function sayWrong(page: HTMLElement): void {
 }
 
 /** What is drawn inside the lid of the box: the one thing on the island that looks like that, and what is up there. */
-export const lidPage = (): string => frame('lid', `<p class="asks">${SAID.burnt}</p><div class="inside" role="img" aria-label="A drawing of something with four legs and a ladder, and beside it three small breakers">${LID_DRAWING}</div><p>${SAID.lid}</p>`, BACK);
+export const lidPage = (): string => frame('lid', `<p class="asks">${SAID.burnt}</p><div class="inside" role="img" aria-label="A drawing of something with four legs and a ladder, and beside it three small fuses">${LID_DRAWING}</div><p>${SAID.lid}</p>`, BACK);
 
 /**
  * The page of the supper bell. Each ring is done at once and takes the next place, and the last one tells. `rung` is called with each of them, `told` with all. What tells the two buttons apart is their shape, as it was

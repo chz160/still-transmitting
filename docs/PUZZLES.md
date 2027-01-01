@@ -35,17 +35,17 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 - What is wanted is seen before the first step: the machete behind wire, a man in a doorway, a light under black water, a root across a door. Somebody who understands nothing is stuck *in front of something*.
 - Every step has something that tells of it, in the same cave or at the place itself. A clue says what is, never what to do.
 - Nothing is hidden in the picture. All that can be used has the glint of loose things and gets the context button within its usual reach.
-- Steps may be done in any order that makes sense in the world. Who finds the spare parts before the burnt breaker simply has them.
+- Steps may be done in any order that makes sense in the world. Who finds the spare parts before the burnt fuse simply has them.
 - No wrong answer costs more than a few seconds or a short walk. No state exists from which the end cannot be reached. A test walks through *all* of them (section 9).
 
-**Parts have a ring of their own.** Handle, spare breaker, sluice wheel, coat and crystal take none of the bag's 14 places. They cannot be dropped, put in a box, sold short or used up by mistake. They show as small pictures along the top of the bag, and for 3 s on the main screen when one is taken or fits. A bag that is full must never be the reason why a puzzle does not go on.
+**Parts have a ring of their own.** Handle, spare fuse, sluice wheel, coat and crystal take none of the bag's 14 places. They cannot be dropped, put in a box, sold short or used up by mistake. They show as small pictures along the top of the bag, and for 3 s on the main screen when one is taken or fits. A bag that is full must never be the reason why a puzzle does not go on.
 
 **Nothing can be lost**
 
 | What happens | What becomes of it |
 |---|---|
 | A step is done | It stays done, for this survivor and all that follow. A puzzle belongs to the world |
-| Death with a part on the ring | It is back where it belongs: the handle on its hook, the breaker in its box, the coat on its rail, the crystal in the mast, the wheel at the sluice. The Kept put things back. The next survivor is told so in the journal |
+| Death with a part on the ring | It is back where it belongs: the handle on its hook, the fuse in its box, the coat on its rail, the crystal in the mast, the wheel at the sluice. The Kept put things back. The next survivor is told so in the journal |
 | Capture | The parts stay with the person. The ring is not in the pack |
 | Raids, Kept, weather | Stations cannot be broken, burnt or taken. Nobody aims at them |
 | Building | Nothing may be built within 4 m of a station outside, as at the mouths |
@@ -58,6 +58,25 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 
 **The cable.** Every cave has a thick yellow cable on the floor between its stations, with a dark stripe along it, so that it is a line also for somebody who does not see yellow. The Tidewell teaches that following it leads somewhere. After that it needs no words.
 
+**The need comes first** (#235)
+
+The panels of the Tidewell stood beside its mouth at first. So people cleaned them on the way in, only because they were there, and then the breaker simply held. The way out of the cave and back, which is the whole puzzle, was gone. So for every cave:
+
+- **Nothing outside is done in passing.** It stands out of sight of the ways on which people come for the first time: from the landing by the signal, along the shore, and from the cave before. A walk of 20 seeds by each way checks it, with the picture turned in all four directions.
+- **Something that is seen inside leads there**, and can be seen all the way: a cable, a pipe, a drawing of a thing that stands out on the map.
+- **Until the need has been met, by anybody in this world, there is only "Look"**, and the words say what it is. Nothing that sounds like "later": no "not yet", no "you do not know why". What counts as met is everything after which the journal or a button could send them there, or somebody stands before it and is refused.
+- **What the cave asks for first is not the first thing behind the mouth.** It takes some way in, along what leads to it, so that it is found and not stumbled over.
+
+What that means for the two that are still to come:
+
+| Cave | Outside it | Before the need is known |
+|---|---|---|
+| Sump | The gauge house with the shaft (step 9), past which people walk for days | Without the wheel, which lies under water until the pumps run, there is only "Look", and the words say what it is: a pipe into the hill, and a round shaft. They must not say that a wheel is missing |
+| Choir | The hatch on the mast (steps 7 and 8). People climb up there early, and most have the handle by then | Only "Look" until the desk has been read, as planned. But the line "Not without knowing what for" says "come back later" and has to go. "The whole island hangs on this." is enough |
+| Choir | The coats in the Rootcellar (step 4), which everybody sees two caves earlier | Only "Look" until somebody has stood before the one at the desk. "Take" in the second cave would be the panels beside the mouth once more |
+
+The **tower of the Rootcellar** was checked as well: without the handle, which hangs in the cave, its winch can only be looked at, so nothing is done there in passing. But that look does begin the puzzle: the journal says that a box hangs there and the winch has no handle, and the map gets a mark. That is left as it is.
+
 ## 3. The Tidewell: look
 
 **It guards the machete**, which opens the Rootcellar. It hangs where it does now, in the store (room 6), but in a tool cage of wire with an electric lock. The lantern stays free. The store is a dead end, so a captive who wakes with nothing gets out exactly as now.
@@ -65,9 +84,9 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 | # | They want | They see and hear | They do | Needs | What tells of it | Aha |
 |---|---|---|---|---|---|---|
 | 1 | the machete | It glints behind the wire. Beside it a green screen, dead. A cable runs from it into the dark | "Look" | | "Dead. A cable runs from it into the dark." | The cable leads somewhere |
-| 2 | power | The cable ends in a grey box with a big lever, in the mouth room, 2 m from the way in | "Throw" | | The lever drops back. "Nothing comes in from outside." The cable goes on, out of the mouth | The fault is outside |
-| 3 | the same | Three panels beside the path, 7 m from the mouth, crusted with salt and gull droppings. A needle at zero | "Wipe", held, 3 s each | | They are in view for whoever comes to the cave for the first time | *They hear a low hum. Something has power again.* |
-| 4 | the same | Back at the box the lever stays up. The lamps come on one by one, away into the cave. Every blind head lifts. First thin note, 20 s | "Throw" | 3, and daylight once | The hum, and a needle on the box that now trembles | **The moment.** What have I just done? |
+| 2 | power | The cable runs past a grey box with a big lever, in the passage behind the room at the mouth, 8 m from the way in | "Flip" | | The lever drops back. "You flip the breaker. Nothing happens." The cable goes on, out of the mouth | The fault is outside |
+| 3 | the same | The cable comes out of the mouth and runs north over the rocks to the water. There three panels stand on a rock, 19 m on foot, crusted with salt and gull droppings. A needle at zero | "Wipe", 3 s each. "Look" until step 1 or 2 has been met | 1 or 2 | The cable. Nobody who comes from the landing has them in view, by the signal or along the shore | *They hear a low hum. Something has power again.* |
+| 4 | the same | Back at the box the lever stays up. The lamps come on one by one, away into the cave. Every blind head lifts. First thin note, 20 s | "Flip" | 3, and daylight once | The hum, and a needle on the box that now trembles | **The moment.** What have I just done? |
 | 5 | the machete | The screen glows. Three small drawings, each with a dial from 0 to 4: a room with a pool, a long room, a room under water. "Round of the watch. How many burn?" | Turn the dials, "Report" | 4 | The page before it, by Agnes. Some lamps are burnt out, others in every game | The code is written nowhere. It is how the cave looks |
 
 ```
@@ -105,12 +124,12 @@ New in it: that Agnes knew it was coming for her too, and why the caves are dark
 |---|---|---|---|---|---|---|
 | 1 | past him | **Hugh Lomax**, Kept, in an apron, a spoon in his hand. He does not strike. He lays a hand on their chest and puts them back a step. A blow goes through him like through a coat. He taps the spoon on the frame, over and over: long, short, short, long | | | He can only be met, not fought | He is waiting for something |
 | 2 | something to move him | In the east room a table laid for thirty, dust on the plates. At its end an electric bell, dead. The cable | "Look" | | The note "A store book" on the way: "I still lay thirty places" | A bell for supper |
-| 3 | power | The grey box near the mouth. It hums already, so this time there is power | "Throw" | | They know the box from the Tidewell | *Bang.* Smoke. "The breaker is burnt out." It worked last time |
-| 4 | a new breaker | Inside the lid somebody has drawn four legs and a ladder, and three small breakers beside it | "Look" | | That is the survey tower, 44 m from the mouth, seen from far away | The spares are up there |
+| 3 | power | The grey box near the mouth. It hums already, so this time there is power | "Flip" | | They know the box from the Tidewell | *Bang.* Smoke. "You flip the breaker. The fuse burns out." It worked last time |
+| 4 | a new fuse | Inside the lid somebody has drawn four legs and a ladder, and three small fuses beside it | "Look" | | That is the survey tower, 44 m from the mouth, seen from far away | The spares are up there |
 | 5 | the spares | A tin box hangs high under the platform of the tower, on a wire that runs to a winch. The winch has a square pin and no handle | "Look" | | "It wants a handle with a square hole." | One layer deeper |
 | 6 | a handle | In the room with the table: five coats on six hooks. The sixth hook is not a hook | "Take" | | It is bent differently, it glints, and nothing hangs on it | They have been past it twice |
 | 7 | the spares | The box comes down, squeaking | "Wind", held 4 s | 6 | | |
-| 8 | power | The new breaker holds. Light over the table. Thin note, 40 s, and here it matters, because the way leads past two Watchers | "Fit", "Throw" | 7 | The burnt gap in the box | |
+| 8 | power | The new fuse holds. Light over the table. Thin note, 40 s, and here it matters, because the way leads past two Watchers | "Fit", "Flip" | 7 | The burnt gap in the box | |
 | 9 | him to move | The bell: two wide buttons, long and short, and four places | Ring long, short, short, long | 8 | Hugh has been tapping it since the first minute | **It was the bell for supper. He has been calling them for eight years, and nobody could hear a spoon** |
 
 Then **the supper.** Out of the dark come all the Kept of this cave, those too that were after the player a moment ago. They hang nothing up and say nothing. They sit down at the table. Hugh comes last, walks past the player, and sits at its head. For 75 s nobody in this cave does anybody any harm. One chair is free, and the button in front of it says "Sit". It does nothing at all, except that Hugh passes the salt.
@@ -120,7 +139,7 @@ When they get up, Hugh stays. The doorway is free for good.
 ```
 pick <- Hugh leaves the door <- the bell rings his rhythm
                                  |- the rhythm <- watch Hugh
-                                 '- power <- new breaker <- tin box <- winch <- handle <- the sixth hook
+                                 '- power <- new fuse <- tin box <- winch <- handle <- the sixth hook
 ```
 
 **The real idea:** the obstacle has been giving the answer all the time. And the handle hangs beside the bell, so the longest search ends where it began.
@@ -245,7 +264,7 @@ A wrong one is given back: he looks at it, folds it, and holds it out. That cost
 
 **The song.** The desk is the only page during which the world goes on. That is bearable, because the Kept stop where they are as soon as the first step holds, which takes at most two breaths of 7 s. Until then it is as dangerous as it sounds. "Lower" counts within 1.6 s around the moment when the lines meet. Too early or too late, and it goes back by one step, never to the beginning. Standing up is always possible, and the step stays for 20 s.
 
-**The crystal** can be put back at any time, for whoever does not dare to go in. Before the desk has been seen the button at the hatch says only "Look": "The whole island hangs on this. Not without knowing what for."
+**The crystal** can be put back at any time, for whoever does not dare to go in. Before the desk has been seen the button at the hatch says only "Look": "The whole island hangs on this."
 
 **Afterwards** the note comes from the desk, the mast is lit again, and the root is as it was, only the fist stays open. Its breath in the nave goes on, and so does the need for the mask. The Kept of the nave stay asleep unless one is struck. So whoever loses against the engineer does not have to fight a way back to him.
 
@@ -274,15 +293,15 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 | State | At once | After 8 minutes |
 |---|---|---|
 | **Tidewell** 1 | The machete is behind wire, and the lock is dead. | A yellow cable runs from the lock to the way in. |
-| 2 | The lever drops back. No power comes into this cave. | The cable goes on outside. Something out there has not been cleaned for years. |
+| 2 | The breaker drops back. No power comes into this cave. | The cable goes on outside. Something out there has not been cleaned for years. |
 | 3, at night | The panels are clean, and it is dark. | The panels need daylight. |
-| 4 | Something is humming outside the Tidewell. | The lever in the Tidewell might hold now. |
+| 4 | Something is humming outside the Tidewell. | The breaker in the Tidewell might hold now. |
 | 5 | The door asks how many lamps burn. | Some lamps in the Tidewell are broken. The door wants only those that burn. |
 | **Rootcellar** 1 | Somebody stands in the doorway and lets nobody through. He does not mean any harm. | He taps the same thing with his spoon, again and again. |
 | 2 | There is a supper bell on the long table. It is dead. | The cable from the bell goes to a box near the way in. |
-| 3–4 | The breaker is burnt. Inside the lid is a drawing: four legs and a ladder. | There is one thing on the island with four legs and a ladder. |
+| 3–4 | The fuse is burnt. Inside the lid is a drawing: four legs and a ladder. | There is one thing on the island with four legs and a ladder. |
 | 5 | A box hangs from the tower. The winch has no handle. | Six hooks in the Rootcellar, and five coats. |
-| 7–8 | You have spare breakers. | There is a gap in the box where the old one burnt. |
+| 7–8 | You have spare fuses. | There is a gap in the box where the old one burnt. |
 | 9 | The bell works. It has a long and a short ring. | The man in the doorway has a rhythm of his own. |
 | **Sump** 1–2 | Something shines at the bottom of the basin. | The pumps are off, and the water comes from somewhere. |
 | 3–4 | The board carries 9, and both pumps are too much. | One lever takes more than all the others. |
@@ -350,7 +369,7 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 | Game | What it finds |
 |---|---|
 | Has the machete | The cage is open. All else can still be played, for the pages and the button in the cell |
-| Has the pick | Hugh sits at the table from the start. The bell still wants its breaker |
+| Has the pick | Hugh sits at the table from the start. The bell still wants its power |
 | Has the mask | The case in the pit is empty. The pit still has the pages, and Judith |
 | Has seen the last room | The knot is open. Stefan still sits at the desk |
 | Mask laid out but not taken | It moves to the pit, and the goal says "There is something in the Sump that you will need", as now |
@@ -374,7 +393,7 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 | Models | Box with lever (3 caves), screen (3), cable, panels, cage, bell and table, winch with tin box, board, pump desk, wheel, case, radio desk, hatch, knot, apron, headset; about 18 | Box, screen, cable |
 | Sounds | About 12: clack, bang, hum, wipe, winch, bell, cage, pumps, tick, headset, crystal, knot. The hum, the bell and the song are made live | |
 
-**Budgets.** Caves now draw 20 to 28 calls and the last room 55 to 63, of 180, so there is room inside. Outside there is not: the heaviest scene has 177. So the stations outside go into the mesh of the landmark that they stand at, and only the panels are new, as one mesh with one call and one shadow, drawn within sight only. Memory for sounds stands at 13.3 of 16 MB, so new recordings may have 10 s together, and whatever is a tone is made live. Download size has to be measured with the first issue.
+**Budgets.** Caves now draw 20 to 28 calls and the last room 55 to 63, of 180, so there is room inside. Outside there is not: the heaviest scene has 177. So everything outside goes into the mesh of the landmark that it belongs to, also if it stands 20 m away from it, as the panels and their cable do. Memory for sounds stands at 13.3 of 16 MB, so new recordings may have 10 s together, and whatever is a tone is made live. Download size has to be measured with the first issue.
 
 **In the order of work:** the shared part with the Tidewell is about a third of everything, the Sump the largest of the others because of the water, then the Choir, then the Rootcellar.
 
@@ -405,7 +424,7 @@ I went through all four as five people. This is what did not hold, and what I ch
 - They will tap through the six names. That takes ten seconds, and then she turns her head all the same. I left it: the name is there to be understood, not to keep anybody out.
 
 **Somebody who comes with the wrong thing first.**
-- Cleaning the panels before going in, winding with the handle before having seen the breaker, taking the coats early: all works, and the first throw of the lever then simply holds. In the Rootcellar the old breaker burns all the same, but the new one is in the hand already.
+- Winding with the handle before having seen the breaker burn: works. In the Rootcellar the old fuse burns all the same, but the new one is in the hand already. The panels, the coats and the crystal are another matter since #235: what stands where everybody comes past waits until the need has been met (section 2, "The need comes first").
 - Taking the crystal out just to see: would have set the island on somebody who had no idea. Now it waits until the desk was seen.
 - Hugh could have been killed or lured away. Now he can be neither.
 - The handle at the sluice, the wheel at the winch: each says in a sentence why not.
@@ -417,7 +436,7 @@ I went through all four as five people. This is what did not hold, and what I ch
 - They know nothing, but the journal does: count, rhythm and coats are in it.
 
 **The owner**, who knows the caves and wants to be surprised.
-- Panels, hum, breaker, spare parts and terminals were Noah's. If they came in that order in one cave, nothing would be new. So they are spread over two, and the breaker burns exactly when somebody believes that they know how this goes.
+- Panels, hum, breaker, spare parts and terminals were Noah's. If they came in that order in one cave, nothing would be new. So they are spread over two, and the fuse burns exactly when somebody believes that they know how this goes.
 - What nobody has told Noah: the lamps as an answer, the supper, Judith and her wheel, whose power it was, the coats that they have walked past, the handle that is needed again, the silence, the song.
 
 **Somebody with the sound off.** Hugh had only tapped, and the song had been for the ear only. Both have pictures now that suffice alone (section 8). The hum needed a needle.
@@ -460,7 +479,7 @@ Where this section and those above differ, this one is right.
 
 | Design | Built | Why |
 |---|---|---|
-| Panels beside the path, 7 m from the mouth, as a mesh of their own | On the ledge of rock at the left of the mouth, about 3 m from it, in one rack with a meter, and a part of the mesh of the landmark | At 7 m the ground belongs to the map, and in a game that is under way somebody may have built there. The ledge was solid already, so no map changes and no game can have anything in the place. It also costs no draw call in the heaviest scene |
+| Panels beside the path, 7 m from the mouth, as a mesh of their own | First on the ledge of rock at the left of the mouth, about 3 m from it, in one rack with a meter, and a part of the mesh of the landmark. **Since #235 on a rock in the water, see below** | At 7 m the ground belongs to the map, and in a game that is under way somebody may have built there. The ledge was solid already. But everybody came past it on the way in, and the panels were cleaned only because they were there |
 | "Needle at zero" on the panels | A round meter with a needle beside them | On a phone it could not be seen on the panel itself |
 | The lamps of the Kept burn in the counted rooms | There are embers in tins now | Somebody who counts "lamps that burn" would have counted them, and would have been right. What is to be counted is now one kind of thing: white, high on a bracket of its own, always with a frame, and dark with broken glass if it is dead |
 | 12 lamps | 12 that are asked about, and 3 more at the way in that are always whole | The wave has to begin right beside the one who throws the lever. In the first version the nearest lamp was out of the picture, and the best moment of the cave could only be heard |
@@ -468,14 +487,14 @@ Where this section and those above differ, this one is right.
 | Rooms that nobody has entered are black | One in which a lamp of the expedition burns is not, from the moment that it comes on, and for good. The map still shows only rooms that somebody has entered. Whoever stands in the light there is seen, as in any other room, and whoever stands in the dark there is not | The shortest way leads from the panels straight to the box. Whoever takes it knows one room, and saw and understood nothing of the largest moment of the cave. To go black again with the lamps still burning would be odd |
 | Each lamp is heard | Only those in the picture, and so all that are heard are seen | A sound from outside of it needs a mark at the edge, and nine marks in a row looked like an attack |
 | "Wipe" is held for 3 s | One press is enough, and it goes on by itself. Walking off or a blow ends it. A thumb that stays down goes on to the next panel | Holding a thumb still for 3 times 3 s is the kind of work that wiping is, but not one that a phone should ask for. Whoever holds the button, as everywhere else, notices no difference |
-| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing but strike, if somebody has come | The box is beside the way out. Somebody who tapped twice stood outside, while inside the lamps came on |
+| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing but strike, if somebody has come | The box was beside the way out at first. Somebody who tapped twice stood outside, while inside the lamps came on. Now there is no place from which both are in reach |
 | The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
 | After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
 | Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
 | The thin note is the signal's mark with three broken arcs | The two waves of the mark alone, thin and broken, at the edge where the beacon is | The mark of the signal has been an arrow with two waves behind it since #200. The arrow says "go there", and nobody is to go anywhere now. So the waves are what stands for the beacon, also in the picture on the lever of section 5 |
-| The mouth room | A little wider, for the box. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
+| The mouth room | A little wider, for the box that stood there at first. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
 | The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
-| The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
+| The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground. What stands away from its place has its mark where it stands (#235) |
 
 **Games from before.** As section 9 says, and on the generous side: the cage is open for whoever has ever had the machete, also if it has been put back since, for whoever was told that their bag is too full for it, and for whoever was saved within reach of it (2.4 m). That it was put back can be told by its number: the lantern and the guards, which came into the cave right after it, have lower ones. Only if neither of them is left and nobody is known to have died with it is that missed. The screen that is dead does not take the button from a machete in an open cage.
 
@@ -495,6 +514,19 @@ Where this section and those above differ, this one is right.
 
 **Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.
 
+### The panels and the box are moved (#235)
+
+| Before | Now | Why |
+|---|---|---|
+| The panels beside the mouth | On a rock in the shallows north of it, 17 m away and 19 m on foot, 4.5 s at a walk. The cable leaves the mouth on the side away from the landing and runs there over the ground | From the landing by the signal and along the shore they came into view in 20 of 20 walks, now in none, whichever way the picture is turned. From the north it is otherwise: a later survivor who lands in the Pinewood or the Orchard passes them at 6.8 m on the shortest way to the cave, and so does whoever walks the western shore from there. If nobody has met the reason by then, they can only look |
+| | The rock lies in water, so nothing that somebody has built is there, and nothing that grows has moved. It belongs to the mesh of the landmark and costs no draw call | A game under way goes on, with one or two of them clean too |
+| They could be cleaned at any time | Only when somebody in this world has flipped the breaker in vain, looked at the dead lock, or stood in the room with the machete behind its wire, where the journal says that the lock is dead. In older games also if one of them is clean already | See "The need comes first" in section 2 |
+| The box in the room at the mouth | In the passage behind it, 8 m from the way in, in a niche that the cable runs past | It was the first thing that anybody touched in there |
+| The wave of lamps ran from the way in | It runs from the box to both sides, back to the room at the mouth and on to the wire | It has to begin beside whoever flips the breaker. Every lamp is still the same one, whole or broken, in a game under way |
+| "Throw", "Nothing comes in from outside." | "Flip", "You flip the breaker. Nothing happens." | It says what it was, and that nothing came of it |
+| The spare part was called a breaker too | It is a fuse | One word for two things in one box helps nobody |
+| The hum came from the mouth | It comes from the panels, and in the cave from the way out | That is where they are |
+
 ### The Rootcellar (#206)
 
 **What the player finds**
@@ -507,7 +539,7 @@ Where this section and those above differ, this one is right.
 | A light over the table | A string of bulbs on two poles along the whole table | One bulb showed one plate. The supper has to be seen |
 | The power comes back | As in the Tidewell the picture draws back and the lamps come on one after another from the box to the table. All of them are whole, and nobody asks about them | Whoever took the shortest way sees now where the cable goes |
 | *Bang* | It makes no noise that the Kept come for | Nobody is to be punished for the first thing that everybody does |
-| Fit the new breaker | Only when the old one has burnt, also for somebody who went to the tower first | Otherwise they would pull out a good one |
+| Fit the new fuse | Only when the old one has burnt, also for somebody who went to the tower first | Otherwise they would pull out a good one |
 | The winch | One press is enough for the 4 s, as with the panels. It has its mark on the map under the pin of the tower | As in the Tidewell |
 | He taps and it is heard | Only while he is in the picture | From farther off it needs a mark at the edge, and a mark says that somebody is coming |
 | | What somebody has seen of his rhythm is a picture in the journal, with an empty place for each stroke that they missed | Nobody has to hold a phone with a pencil in the other hand, and it works without sound |
@@ -519,9 +551,9 @@ Where this section and those above differ, this one is right.
 | Hugh at the table afterwards | He sits there for good, and the supper after this one finds him there | |
 | The desk | The line above it is "Stores. Just read it. I have nothing to hide but the sugar." Two pages, the newer one first | |
 
-**Two more lines in the journal:** with the handle on the ring and nothing wound yet (`rootPin`), and with the new breaker in the box and the lever still down (`rootNew`).
+**Two more lines in the journal:** with the handle on the ring and nothing wound yet (`rootPin`), and with the new fuse in the box and the breaker still down (`rootNew`).
 
-**Parts that go back.** Whoever dies with the handle or the breaker on their ring leaves it where it was: on the hook, or in the box under the tower, which hangs up there again. A breaker that has been fitted stays. Once it is, nobody needs the hook any more.
+**Parts that go back.** Whoever dies with the handle or the fuse on their ring leaves it where it was: on the hook, or in the box under the tower, which hangs up there again. A fuse that has been fitted stays. Once it is, nobody needs the hook any more.
 
 **What happens to those who are called.** Whatever they were at is over, also a blow on its way: hunting, circling, hurt, carrying somebody. Only those who lie on the ground stay there. Each goes round those who sit already. Leaving the cave or dying ends the supper, and they stand at their posts again. Striking one of them ends it for all but him.
 
@@ -529,11 +561,11 @@ Where this section and those above differ, this one is right.
 
 **As a shield** Hugh is in nobody's way. Measured with each of the four dangerous kinds from all sides, a dodge, and again with his body and his hand taken away: 1.5 s after a dodge without a direction the attacker is never near, with him or without. Whoever rolls straight away from it with the stick has it near again in 6 of 86 tries at the doorway and in 4 of 86 without him, and never at the table (114). It is the rock that stops them there, and the doorway, which is shut.
 
-**What the steps need.** A part that a step fits has to be had first, so whatever asks what is still left (`leftFor`) counts the hook and the winch as well, until the breaker is there. A mere tile (`Cave.keeper`) shuts the doorway, whatever his body does, and `state.supper` says since when and until when they sit.
+**What the steps need.** A part that a step fits has to be had first, so whatever asks what is still left (`leftFor`) counts the hook and the winch as well, until the fuse is there. A mere tile (`Cave.keeper`) shuts the doorway, whatever his body does, and `state.supper` says since when and until when they sit.
 
 **Games from before** (save version 20, from any version before): the doorway is free in every game in which somebody has ever been in the north cellar, had the steel pick, or cleared the mouth of the Sump. That holds also for whoever was told there that the bag is too full, put the pick back, died with it, or was saved in there, since one room leads to it and that is noted down. For all others he stands there, and nobody can be shut in behind him.
 
-**Outside** nothing can be built within 4 m of the foot of the tower's winch, nor right at the panels of the Tidewell. What stood there before stays, and the button still finds the station.
+**Outside** nothing can be built within 4 m of the foot of the tower's winch, nor right at the panels of the Tidewell. What stood there before stays, and the button still finds the station. The panels stand in shallow water, where nobody could ever build.
 
 **Sounds.** All surroundings at once had stood at 15.5 of 16 MB. Now only those are kept that can be heard or were heard last (`BEDS_KEPT`), and the next one is asked for as soon as somebody comes near enough for it to begin, before it can be heard. Measured along a way through all places it is 14.7 MB at the worst. None was late.
 

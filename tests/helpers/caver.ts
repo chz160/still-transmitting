@@ -92,8 +92,8 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as St
     least = Math.min(least, p.hp);
     if (sim.state.tick % 15 === 0) wrong = wrongWith(sim);
     if (p.area === id) was = true;
-    // What is left to do outside belongs to it. It may think about the way there for a moment.
-    else idle = was && bot.doing.layer !== 'puzzles' && bot.doing.layer !== 'escape' ? idle + 1 : 0;
+    // What is left to do outside belongs to it. It may think about the way there for a moment, and eat what grows beside it.
+    else idle = was && !['puzzles', 'escape', 'needs'].includes(bot.doing.layer) ? idle + 1 : 0;
     back = idle > PONDERS;
   }
   const rooms = sim.state.caves[id]?.rooms ?? 0;

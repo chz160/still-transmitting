@@ -24,6 +24,8 @@ export interface CavePlan {
   /** Where its puzzle is worked on, by its letter, and the line that joins that up: points in the plan, from tile to tile. */
   stations?: Readonly<Record<string, StationId>>;
   cable?: readonly (readonly [x: number, y: number])[];
+  /** The tile from which the lamps of the expedition are counted in saved games. It must stay when what gives them power moves. Without it that is where it stands. */
+  lampsFrom?: readonly [x: number, y: number];
   look: CaveLook;
   /** The music in there, and what is always heard. Neither says anything about who else is there. */
   sound: { mood: Mood; bed: Bed };
@@ -103,8 +105,8 @@ export const CAVES: Record<CaveId, CavePlan> = {
       '###########:::#######...~~~~~~~.h.e..#########',
       '##########o...#######....~~~~~~......#########',
       '##########i..#########...~~~~~...T..##########',
-      '#########..4.o####...:......~~~.....i#########',
-      '#########.J...:.i....:.......~~...B.##########',
+      '#########..4.o####.J.:......~~~.....i#########',
+      '#########.....:.i....:.......~~...B.##########',
       '#########.....:....8..####..........##########',
       '###########.X.############i......#############',
       '##############################################',
@@ -112,10 +114,12 @@ export const CAVES: Record<CaveId, CavePlan> = {
     gear: { M: 'machete', T: 'lantern' },
     clues: { A: 'marks', B: 'chart', C: 'logbook' },
     stations: { E: 'tideScreen', J: 'tideBox', k: 'cellButton' },
-    // From the screen through the gallery, the drowned room and the passage to the box, and out.
+    // Saved games know the lamps by the way from here, where the box stood at first.
+    lampsFrom: [10, 20],
+    // From the screen through the gallery, the drowned room and the passage with the box, and out.
     cable: [
-      [34.5, 4], [34.3, 4.6], [31, 4.9], [27.5, 4.7], [25.5, 4.9], [24.6, 6.5], [24.8, 9.5], [24, 11.6], [23.9, 13], [23.3, 15], [23, 18], [22.6, 20.3], [20.5, 21], [15.5, 21.1], [12.6, 20.8],
-      [11.3, 21.1], [10.7, 21], [10.9, 21.6], [11.9, 22], [12.4, 23],
+      [34.5, 4], [34.3, 4.6], [31, 4.9], [27.5, 4.7], [25.5, 4.9], [24.6, 6.5], [24.8, 9.5], [24, 11.6], [23.9, 13], [23.3, 15], [23, 18], [22.6, 20.3], [20.9, 20.6], [19.8, 20.15], [19.2, 20.15],
+      [18.1, 20.5], [15.5, 20.4], [13.4, 20.3], [12.3, 20.8], [12.1, 21.8], [12.4, 23],
     ],
     // Wet, with the green of what grows below the tide line.
     look: {

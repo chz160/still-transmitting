@@ -46,7 +46,7 @@ const STRUCK = 1.5;
 
 /** What is said of a station at which there is no more to do than to look. */
 const stationSays = (sim: Sim, id: StationId, job: StationLabel): keyof typeof SAID | null =>
-  job !== 'Look' ? null : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : null;
+  job !== 'Look' ? null : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
 
 /** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
 const STATION_SAID = 4500;
@@ -59,7 +59,7 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide', station: 'Look',
 };
 /** The picture on the button for each thing that is done at a station. */
-const STATION_ICONS: Record<StationLabel, IconName> = { Look: 'look', Throw: 'throw', Wipe: 'wipe', Press: 'press', Fit: 'fit', Take: 'pickup', Wind: 'wind', Ring: 'ring', Sit: 'sit' };
+const STATION_ICONS: Record<StationLabel, IconName> = { Look: 'look', Flip: 'flip', Wipe: 'wipe', Press: 'press', Fit: 'fit', Take: 'pickup', Wind: 'wind', Ring: 'ring', Sit: 'sit' };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
@@ -516,7 +516,7 @@ export class Hud {
       if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
       const says = e.type === 'station' && sim && stationSays(sim, e.station, e.job);
       if (says) this.toast(SAID[says], false, STATION_SAID);
-      if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burnt : SAID.drops, false, STATION_SAID);
+      if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burns : SAID.drops, false, STATION_SAID);
       if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
       if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);
       if (e.type === 'part' && sim) this.showRing(sim, e.part);
@@ -577,7 +577,11 @@ export class Hud {
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     // What is explained counts from the last time: whoever runs out of the last room and back in would read the same line twice, one above the other.
-    if (once) for (const old of [...this.toasts.children]) if (old.textContent === text) old.remove();
+    if (once) for (const old of [...this.toasts.children]) if (old.textContent === text) {
+      old.remove();
+      // It is there already, so it does not fade in once more: under a thumb that taps on nobody could read it. That takes the first tenth in style.css.
+      el.style.animationDelay = `${-ms / 10}ms`;
+    }
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
     this.toasts.append(el);
     this.trim();

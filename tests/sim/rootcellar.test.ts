@@ -302,7 +302,7 @@ describe('the puzzle of the Rootcellar', () => {
     expect(sim.state.parts.breaker).toBe('held');
     expect(stationJob(sim, 'rootBox')).toMatchObject({ label: 'Fit' });
     work(sim, 'rootBox');
-    expect(stationJob(sim, 'rootBox')).toMatchObject({ label: 'Throw' });
+    expect(stationJob(sim, 'rootBox')).toMatchObject({ label: 'Flip' });
     work(sim, 'rootBox');
     expect(isDone(sim, 'rootLever')).toBe(true);
   });
