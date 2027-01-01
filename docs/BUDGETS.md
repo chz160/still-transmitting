@@ -17,7 +17,7 @@
 | The three worst scenes in play | the same limits, every picture of the minute | `tests/e2e/trial.spec.ts`; `tests/sim/trial.test.ts` for the sim time |
 | How often a pixel is worked out in them | 1.45, 1.5 and 1.45 times | `tests/e2e/trial.spec.ts` |
 | What a round of play leaves behind | nothing | `tests/e2e/growth.spec.ts`, see "No growth" |
-| Memory for sounds | 16 MB, now 13.3 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
+| Memory for sounds | 16 MB, now 15.5. It was 15.3 before #205, and not 13.3 as this table said: others had added to it since that was measured. There is room for about 4 s more, so what is heard rarely is made live (`LIVE` in `data/sounds.ts`) | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
 | Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
@@ -253,3 +253,15 @@ picture, without the drawing itself, in Chromium on a computer. What the cap doe
 
 The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
 texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.
+
+## The first puzzle (#205)
+
+Measured on a computer without a graphics chip, main before it against the branch.
+
+| | Before | After |
+|---|---|---|
+| First load, compressed | 616.6 KB | 631.9 KB, of 1,536 |
+| Heaviest view of the Wreck Coast, where something new stands | 196,000 triangles, 173 calls | 196,456 triangles, 173 calls |
+| In the Tidewell | 20 to 28 calls | 21 to 31 calls |
+| While the picture is drawn back in there | - | 33 calls, 20,224 triangles |
+| Memory for sounds | 15.3 MB | 15.5 MB |
