@@ -24,9 +24,8 @@ export class Puzzles implements Layer {
   private seen = new Map<StationId, SeenStation>();
   /** What it wants is behind wire, as far as it has seen. */
   private caged = false;
-  /** It has read what the screen has to say while that was dark, and then what it asks. */
+  /** It has laid a hand on the screen while that was dark. */
   private tried = false;
-  private asked = false;
   /** The lever has dropped back, and since then something has begun to hum. */
   private dropped = false;
   private hums = false;
@@ -43,7 +42,7 @@ export class Puzzles implements Layer {
       const key = `${l.x},${l.y}`;
       this.lamps.set(key, { ...l, sure: l.sure || this.lamps.get(key)?.sure === true });
     }
-    if (hands.laid === 'tideScreen') this[this.seen.get('tideScreen')?.wants ? 'asked' : 'tried'] = true;
+    if (hands.laid === 'tideScreen') this.tried = true;
     if (hands.dropped) this.dropped = true;
     if (hands.opened) this.caged = false;
   }
@@ -98,9 +97,9 @@ export class Puzzles implements Layer {
       if (!this.dropped || this.hums) return this.use(m, go, fight, 'tideBox', 'throws the lever');
       return null;
     }
-    if (!this.asked) return this.use(m, go, fight, 'tideScreen', 'reads what the screen asks');
+    // The journal has its picture as soon as somebody has read what is asked for.
     const noted = v.round();
-    if (!noted) return null;
+    if (!noted) return this.use(m, go, fight, 'tideScreen', 'reads what the screen asks');
     if (noted.every((room) => room.every((burns) => burns !== null))) {
       // The page is open from the press to the answer.
       if (v.hands.laid === 'tideScreen') return { why: 'tells the screen', commands: [{ type: 'report', count: noted.map((room) => room.filter(Boolean).length) }] };
