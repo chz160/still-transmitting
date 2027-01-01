@@ -365,19 +365,23 @@ export interface Winch {
   turn: 0 | 1 | 2 | 3 | null;
 }
 export const WINCH = { steps: 16, turns: 12, up: 3.55, low: 0.3, box: { x: 0.95, z: 0.1 }, wire: { x: 0, z: 0.25 }, top: 5.05 };
-export const winchModels: readonly (() => void)[] = [() => void drum(false, 0), ...[0, 1, 2, 3].map((n) => () => void drum(true, n)), ...[false, true].map((open) => () => void tinBox(open))];
+const boxAt = (down: number) => WINCH.up + (WINCH.low - WINCH.up) * (down / WINCH.steps);
+/** How long the wire from a height to the top is, in steps of more than half a metre, so that few have to be made. */
+const wire = (from: number) => Math.round((WINCH.top - from) / 0.6) * 10;
+const WIRES = new Set([wire(0.7), ...Array.from({ length: WINCH.steps + 1 }, (_, down) => wire(boxAt(down) + 0.85))]);
+export const winchModels: readonly (() => void)[] = [
+  () => void drum(false, 0), ...[0, 1, 2, 3].map((n) => () => void drum(true, n)), ...[false, true].map((open) => () => void tinBox(open)), ...[...WIRES].map((long) => () => void rope(long)),
+];
 /** All of it from where the winch stands, as parts of the tower. */
 export function winchParts({ down, turn }: Winch, { x, z }: { x: number; z: number }): Part[] {
   const at = { quarters: 0, y: 0 };
-  const y = WINCH.up + (WINCH.low - WINCH.up) * (down / WINCH.steps);
-  // In whole decimetres, so that few wires have to be made.
-  const wire = (from: number, to: number) => rope(Math.round((to - from) / 0.6) * 10);
+  const y = boxAt(down);
   const open = down === WINCH.steps;
   return [
     { geometry: drum(turn !== null, turn ?? 0), ...at, x, z: z + WINCH.wire.z, casts: true },
-    { geometry: wire(0.7, WINCH.top), ...at, x, y: 0.7, z: z + WINCH.wire.z + 0.25 },
+    { geometry: rope(wire(0.7)), ...at, x, y: 0.7, z: z + WINCH.wire.z + 0.25 },
     { geometry: tinBox(open), ...at, x: x + WINCH.box.x, y, z: z + WINCH.box.z, casts: true },
-    { geometry: wire(y + 0.85, WINCH.top), ...at, x: x + WINCH.box.x, y: y + 0.85, z: z + WINCH.box.z },
+    { geometry: rope(wire(y + 0.85)), ...at, x: x + WINCH.box.x, y: y + 0.85, z: z + WINCH.box.z },
   ];
 }
 /** The winch alone, to put a line around it. */
