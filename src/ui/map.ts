@@ -8,6 +8,7 @@ import type { Fallen } from '../sim/types.ts';
 import { stationsSeen } from '../sim/systems/puzzles.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
 import { shutBy } from '../sim/systems/ways.ts';
+import { toPlace } from '../sim/world/island.ts';
 import { G, heightAt, regionAt, SEA, type Area } from '../sim/world/area.ts';
 import { make } from './hud.ts';
 import type { Shell, Tab } from './menu.ts';
@@ -21,8 +22,8 @@ const LEAST = 36;
 const NAMED_FROM = 6;
 /** Between the middles of two marks, in CSS px. */
 const APART = 20;
-/** Under the mark of a place: how far below its middle, and from one to the next. */
-const RINGS = { below: 18, apart: 14 };
+/** Under the mark of a place: how far below its middle, and from one to the next. And from how many metres beside the place on a station has its ring where it stands. */
+const RINGS = { below: 18, apart: 14, own: 4 };
 /** One small ring for each of the stations there that somebody has been at, and a full dot once there is nothing more to do at it. Those of one place stand so near that they would lie on the same spot. */
 const worked = (spots: readonly { finished: boolean }[]): string =>
   spots.length ? `<span class="worked">${spots.map(({ finished }) => `<i${finished ? ' class="finished"' : ''}></i>`).join('')}</span>` : '';
@@ -160,11 +161,20 @@ export class MapTab implements Tab {
         if (!found.includes(place.id)) continue;
         const { name, cave } = PLACES[place.id];
         const at = this.spot(place.x, place.y);
-        const spots = stationsSeen(sim).filter((s) => s.place === place.id);
+        const all = stationsSeen(sim).filter((s) => s.place === place.id).map((s) => ({ ...s, at: a.stations.find((o) => o.id === s.id) }));
+        const away = all.filter((s) => s.at && toPlace(place, s.at.x, s.at.y) > RINGS.own);
+        const spots = all.filter((s) => !away.includes(s));
         marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}">${worked(spots)}</button>`, at));
         taken.push(at);
         // The rings below it are to be seen as well.
         spots.forEach((_, i) => below.push({ x: at.x + (i - (spots.length - 1) / 2) * RINGS.apart, y: at.y + RINGS.below }));
+        for (const s of away) {
+          const spot = this.spot(s.at!.x, s.at!.y);
+          // With the map turned the other way they lie where the rings of the place are.
+          while (below.some((o) => Math.hypot(o.x - spot.x, o.y - spot.y) < RINGS.apart)) spot.x += RINGS.apart;
+          marks.push(put(`<span class="away" data-of="${s.id}">${worked([s])}</span>`, spot));
+          below.push(spot);
+        }
       }
       for (const o of this.rests) {
         const at = this.spot(o.x, o.y);

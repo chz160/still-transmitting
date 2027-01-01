@@ -4,7 +4,7 @@ import {
 import type { Region } from '../../data/needs.ts';
 import { MOUTH_NODES, NODES, type NodeKind } from '../../data/nodes.ts';
 import { PLACE_IDS, PLACES } from '../../data/places.ts';
-import { STATION_IDS, STATIONS } from '../../data/puzzles.ts';
+import { OUTWORKS, STATION_IDS, STATIONS } from '../../data/puzzles.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { addNode, createArea, G, regionAt, SEA, shutCracks, solidGround, type Area, type Ground } from './area.ts';
 import { fbm, hash2 } from './noise.ts';
@@ -50,6 +50,14 @@ export function* islandInSteps(): Generator<void, Area> {
   yield;
   yield* plant(a, letter, trail);
   yield;
+  // After the plants, so that all of them stand where they stood before there was anything here.
+  for (const p of a.places) {
+    const o = OUTWORKS[p.id];
+    if (!o) continue;
+    const rock = { ...o.rock, x: p.x + o.rock.x, y: p.y + o.rock.y };
+    for (let y = rock.y; y < rock.y + rock.h; y++) for (let x = rock.x; x < rock.x + rock.w; x++) a.solid[y * N + x] = 1;
+    a.outworks.push({ place: p.id, puzzle: o.puzzle, cable: o.cable.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy })), rock });
+  }
   shutCracks(a);
   return a;
 }

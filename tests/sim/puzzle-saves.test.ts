@@ -161,7 +161,7 @@ describe('a game from before the puzzles', () => {
 
 it('a game that is put away in the middle of the puzzle goes on there, whoever plays it by then', () => {
   let sim = open(stored('before'));
-  for (const id of ['tidePanel1', 'tidePanel2'] as const) work(sim, id);
+  for (const id of ['tideScreen', 'tidePanel1', 'tidePanel2'] as const) work(sim, id);
   sim = reload(sim);
   work(sim, 'tidePanel3');
   work(sim, 'tideBox');

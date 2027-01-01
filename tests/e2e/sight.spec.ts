@@ -304,7 +304,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   wardenCrash: { type: 'wardenCrash', id: 900, relay: 0 },
   relay: { type: 'relay', index: 0, on: true },
   solved: { type: 'solved', puzzle: 'tidewell', step: 'tideLever' },
-  station: { type: 'station', station: 'tideBox', job: 'Throw' },
+  station: { type: 'station', station: 'tideBox', job: 'Flip' },
   rubs: { type: 'rubs', station: 'tidePanel1' },
   lever: { type: 'lever', station: 'tideBox', holds: true },
   hum: { type: 'hum', at: { x: 1, y: 1 } },

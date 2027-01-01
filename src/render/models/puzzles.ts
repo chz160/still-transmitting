@@ -282,6 +282,24 @@ export function panelsGeometry(clean: readonly boolean[], needle: Needle | null)
   });
 }
 
+/** The low rock in the shallows that the panels stand on, two tiles wide, and how high its top is above the bottom of the sea there, in metres. */
+export const SHORE_ROCK = { high: 1 };
+export const shoreRock = (): BufferGeometry => once('shore rock', () => {
+  const [w, h, d] = [9, 4, 5];
+  const v = new Vox(w, h, d);
+  for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
+    const rim = x === 0 || x === w - 1 || z === 0 || z === d - 1;
+    const corner = (x === 0 || x === w - 1) && (z === 0 || z === d - 1);
+    const top = corner ? 2 : rim ? 3 + Math.round(hash2(x, z, 235)) : h;
+    for (let y = 0; y < top; y++) {
+      const spot = hash2(x >> 1, (z >> 1) + y * 7, 236);
+      // Weed up to where the tide comes, then bare stone, and white on top where the gulls sit.
+      v.set(x, y, z, y < 2 ? (spot < 0.5 ? 0x4d5340 : 0x5d5f52) : y === top - 1 && spot < 0.3 ? 0xd6d2c4 : spot < 0.65 ? 0x8b887b : 0x7c7a70);
+    }
+  }
+  return build(v, { size: SHORE_ROCK.high / h, origin: [w / 2, 0, d / 2] });
+});
+
 /** Metres: how wide and high the cable is, its stripe, and how long a piece of it is at most, so that it follows the ground. */
 const CABLE = { wide: 0.17, high: 0.09, stripe: 0.05, piece: 0.4 };
 /** The line on the floor through these points. `floor` is the height of the ground. */

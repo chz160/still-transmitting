@@ -67,6 +67,8 @@ export interface Area {
   doors: { x: number; y: number }[];
   /** Where the puzzles of the caves are worked on. */
   stations: { id: StationId; x: number; y: number }[];
+  /** What lies on the ground from the mouth of a cave to those of them that stand away from it: points from there on, and the top of what they stand on. */
+  outworks: { place: PlaceId; puzzle: CaveId; cable: { x: number; y: number }[]; rock: { x: number; y: number; w: number; h: number } }[];
   /** Set under the ground, where it is always dark, no weather comes and nothing can be built. */
   cave?: Cave;
 }
@@ -93,8 +95,8 @@ export interface Cave {
   /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
   allOn: Lamp[];
   farOff: Lamp[];
-  /** The lamps of the expedition, in the order in which they come on. `dx`, `dy` is the side on which the rock is that each hangs from, and nothing for the one over a table. */
-  round: { x: number; y: number; dx: number; dy: number }[];
+  /** The lamps of the expedition, in the order by which saved games know them. `turn`: when each comes on, counted from 0. `dx`, `dy` is the side on which the rock is that each hangs from, and nothing for the one over a table. */
+  round: { x: number; y: number; dx: number; dy: number; turn: number }[];
   /** The line on the floor that joins the stations up. */
   cable: { x: number; y: number }[];
   /** The middles of the tiles of a long table, and where somebody stands who lets nobody through. */
@@ -126,7 +128,7 @@ export function createArea(id: AreaId, w: number, h: number): Area {
   const bytes = () => new Uint8Array(w * h);
   return {
     id, w, h, height: new Int8Array(w * h), ground: bytes(), fresh: bytes(), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 },
-    solid: bytes(), region: bytes(), places: [], landings: [], doors: [], stations: [],
+    solid: bytes(), region: bytes(), places: [], landings: [], doors: [], stations: [], outworks: [],
   };
 }
 

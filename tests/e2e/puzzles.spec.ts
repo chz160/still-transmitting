@@ -96,7 +96,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await expect(toast(page)).toHaveText(SAID.dead);
   await expect(page.locator('.station')).toHaveCount(0);
 
-  await beside(page, 'tideBox', 'Throw');
+  await beside(page, 'tideBox', 'Flip');
   await press(page);
   await frames(page, 60);
   await expect(toast(page)).toHaveText(SAID.drops);
@@ -115,7 +115,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await expect(toast(page)).toHaveText(SAID.hum);
 
   await goIn(page);
-  await beside(page, 'tideBox', 'Throw');
+  await beside(page, 'tideBox', 'Flip');
   await press(page, 20);
   expect(await stepsOf(page)).toContain('tideLever');
   // The beacon has less for a while: heard in the radio, and seen at the edge for as long.
@@ -246,7 +246,7 @@ test('from the doorway and back to it, with one thumb', async ({ page }) => {
   await beside(page, 'rootTable', 'Look');
   await press(page);
   await expect(toast(page)).toHaveText(SAID.bell);
-  await beside(page, 'rootBox', 'Throw');
+  await beside(page, 'rootBox', 'Flip');
   await press(page, 25);
   await expect(toast(page)).toHaveText(SAID.burnt);
   expect(await heard(page)).toContain('burns');
@@ -275,7 +275,7 @@ test('from the doorway and back to it, with one thumb', async ({ page }) => {
   await press(page, 20);
   expect((await parts(page)).breaker).toBe('fitted');
   await frames(page, 40);
-  await beside(page, 'rootBox', 'Throw');
+  await beside(page, 'rootBox', 'Flip');
   await press(page, 20);
   expect(await stepsOf(page, 'rootcellar')).toContain('rootLever');
   await expect(page.locator('.cues i[data-look=thin]')).toHaveCount(1);

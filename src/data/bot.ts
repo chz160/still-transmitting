@@ -251,6 +251,8 @@ export const BOT = {
   boxFrom: 10,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
+  /** How far what a puzzle needs outside may be from the mouth of its cave, for it to go straight on from one to the other. */
+  atWork: 24,
   /** Free places in the bag that it wants to have when it leaves its camp. */
   spareStacks: 3,
   /** Mends what has less than this part of its health, and then all of it. */

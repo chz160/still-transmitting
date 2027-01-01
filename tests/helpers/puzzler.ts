@@ -90,8 +90,13 @@ export function ring(sim: Sim, rhythm: readonly boolean[] = rhythmOf(sim)): SimE
 export function toBell(sim: Sim): void {
   for (const id of ['rootHook', 'towerWinch', 'rootBox', 'rootBox', 'rootBox', 'rootTable'] as const) work(sim, id);
 }
+/** Meets the reason for the panels, and then cleans all of them. */
+export function clean(sim: Sim): SimEvent[] {
+  const sat = work(sim, 'tideScreen');
+  return [...sat, ...(['tidePanel1', 'tidePanel2', 'tidePanel3'] as const).flatMap((id) => work(sim, id))];
+}
 /** The whole of the Tidewell, by day. */
 export function solve(sim: Sim): void {
-  for (const id of ['tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
+  for (const id of ['tideBox', 'tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
   tell(sim);
 }

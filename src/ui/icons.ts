@@ -32,8 +32,8 @@ const PATHS = {
   talk: '<path d="M3.500 5h12v8.500H9L5.500 17v-3.500h-2z"/><path d="M18 9h2.500v8.500H19V21l-3.500-3.500H11"/><path d="M7 8.200h5M7 10.700h3"/>',
   /** A switch, and what comes on. */
   start: '<path d="M13 2.500 5.500 13.500H11L10 21.500l8-11.500h-5.500z"/>',
-  /** The stations of the puzzles: a big lever that goes up, a cloth on glass, and a button in the wall. */
-  throw: '<path d="M4 13.500h11v7H4zM9.500 13.500 16 4.500"/><circle fill="currentColor" cx="16.800" cy="3.800" r="2"/><path d="M20 15V9M17.500 11.200 20 8.700l2.500 2.500"/>',
+  /** The stations of the puzzles: a breaker with a big lever that goes up, a cloth on glass, and a button in the wall. */
+  flip: '<path d="M4 13.500h11v7H4zM9.500 13.500 16 4.500"/><circle fill="currentColor" cx="16.800" cy="3.800" r="2"/><path d="M20 15V9M17.500 11.200 20 8.700l2.500 2.500"/>',
   wipe: '<path d="M3 3.500h12v5M3 3.500v17h7"/><path fill="currentColor" d="m9.500 13 6-3.500 6 6-4.500 5.500c-3 .3-6.500-2.500-7.500-8z"/><path d="M6.500 7v5M18.500 4v3M21.500 6.500 19.500 8.500"/>',
   press: '<path d="M4 20.500h16M6.500 20.500v-4h11v4"/><path d="M12 3v9M8.500 9l3.500 3.500L15.500 9"/>',
   /** A breaker that goes into its gap, a winch with its handle, a bell, and a chair at a table. */

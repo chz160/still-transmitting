@@ -1,13 +1,15 @@
 import type { BufferGeometry } from 'three';
 import type { PlaceId } from '../../data/places.ts';
 import { STATION_IDS, STATIONS } from '../../data/puzzles.ts';
+import type { Area, Place } from '../../sim/world/area.ts';
+import { groundY } from '../actors.ts';
 import { mergeUpright, type Part } from '../voxel.ts';
-import { landmarkGeometry, LEDGE } from './landmarks.ts';
-import { cableGeometry, panelsGeometry, rackModels, winchModels, winchParts, type Needle, type Winch } from './puzzles.ts';
+import { landmarkGeometry } from './landmarks.ts';
+import { cableGeometry, panelsGeometry, rackModels, shoreRock, SHORE_ROCK, winchModels, winchParts, type Needle, type Winch } from './puzzles.ts';
 
 /**
- * What the puzzles of the caves have out on the island. It is one mesh with the landmark that it stands at, because there is room for hardly one more under the open sky (docs/BUDGETS.md).
- * It is only put together again when somebody has changed something there, and that takes less than a millisecond, since the models themselves are kept.
+ * What the puzzles of the caves have out on the island. It is one mesh with the landmark that it belongs to, also where it stands away from it, because there is room for hardly one more under the open sky
+ * (docs/BUDGETS.md). It is only put together again when somebody has changed something there, and that takes less than a millisecond, since the models themselves are kept.
  */
 export interface Outside {
   /** Which of the panels at the Tidewell are clean, and what their meter shows. */
@@ -21,29 +23,62 @@ const PANELS = STATION_IDS.flatMap((id) => {
   const { outside, label } = STATIONS[id];
   return outside?.place === 'tidewell' && label === 'Wipe' ? [outside] : [];
 });
-/** From the dark of the cave to the meter, from the middle of the landmark. */
-const CABLE = [[-0.5, 0.2], [-0.75, 1.15], [-1.05, 1.65], [-1.4, 1.72]] as const;
-
 /** Where the middle of the rack is, from the middle of the landmark. */
-export const RACK = { x: PANELS.reduce((n, o) => n + o.dx, 0) / PANELS.length, y: LEDGE, z: PANELS[0]!.dy };
+const RACK = { x: PANELS.reduce((n, o) => n + o.dx, 0) / PANELS.length, z: PANELS[0]!.dy };
+/** The floor of the cave is so much higher than the ground before it, in metres. */
+const SILL = 0.25;
+
+const outworkOf = (a: Area, id: PlaceId) => a.outworks.find((o) => o.place === id);
+/** How high what a station stands on is there, in metres. */
+export function standsOn(a: Area, x: number, y: number): number {
+  const on = a.outworks.some(({ rock: r }) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  return groundY(a, x, y) + (on ? SHORE_ROCK.high : 0);
+}
 
 const made = new Map<PlaceId, { key: string; geometry: BufferGeometry }>();
-let cable: BufferGeometry | undefined;
-const cableOut = () => (cable ??= cableGeometry(CABLE.map(([x, y]) => ({ x, y })), () => 0.25));
-/** All that goes with the landmark into the first picture, one at a time. Putting it together is quick then, and so is the cable, so the queue for later does without that. */
-export const outsideModels: Partial<Record<PlaceId, readonly (() => void)[]>> = { tidewell: [...rackModels, () => void cableOut()], tower: winchModels };
+/** There is only one of each, and the ground under it never changes. */
+const cables = new Map<PlaceId, BufferGeometry>();
+function cableOut(a: Area, p: Place): BufferGeometry {
+  let g = cables.get(p.id);
+  if (!g) {
+    const floor = groundY(a, p.x, p.y);
+    const inside = (x: number, y: number) => Math.abs(x) < p.half.x && Math.abs(y) < p.half.y;
+    const points = outworkOf(a, p.id)!.cable.map(({ x, y }) => ({ x: x - p.x, y: y - p.y }));
+    cables.set(p.id, (g = cableGeometry(points, (x, y) => (inside(x, y) ? SILL : standsOn(a, x + p.x, y + p.y) - floor))));
+  }
+  return g;
+}
+/** All that goes with a landmark into the first picture, one at a time. Putting it together is quick then. */
+export const outsideModels = (a: Area, p: Place): (() => void)[] =>
+  p.id === 'tower' ? [...winchModels] : outworkOf(a, p.id) ? [...rackModels, () => void shoreRock(), () => void cableOut(a, p)] : [];
 const TOWER = STATIONS.towerWinch.outside!;
 
-/** A landmark with whatever stands there. */
-export function outsideGeometry(id: PlaceId, { clean, needle, winch }: Outside): BufferGeometry {
+/** How far it is from a point to what belongs to a landmark and stands away from it. */
+export function toOutwork(a: Area, p: Place, x: number, y: number): number {
+  const rock = outworkOf(a, p.id)?.rock;
+  return rock ? Math.hypot(rock.x + rock.w / 2 - x, rock.y + rock.h / 2 - y) : Infinity;
+}
+
+/** A landmark with whatever belongs to it. */
+export function outsideGeometry(a: Area, p: Place, { clean, needle, winch }: Outside): BufferGeometry {
+  const { id } = p;
   const base = landmarkGeometry(id);
-  if (!outsideModels[id]) return base;
+  const out = outworkOf(a, id);
+  if (id !== 'tower' && !out) return base;
   const key = id === 'tower' ? `${winch.down} ${winch.turn}` : `${clean.join()} ${needle}`;
   const known = made.get(id);
   if (known?.key === key) return known.geometry;
   const at = { quarters: 0, y: 0 };
-  const stands: Part = { geometry: base, x: 0, z: 0, ...at, casts: true };
-  const parts: Part[] = id === 'tower' ? [stands, ...winchParts(winch, { x: TOWER.dx, z: TOWER.dy })] : [stands, { geometry: panelsGeometry(clean, needle), ...at, ...RACK, casts: true }, { geometry: cableOut(), x: 0, z: 0, ...at }];
+  const parts: Part[] = [{ geometry: base, x: 0, z: 0, ...at, casts: true }];
+  if (out) {
+    const { rock: r } = out;
+    const foot = groundY(a, r.x, r.y) - groundY(a, p.x, p.y);
+    parts.push(
+      { geometry: shoreRock(), quarters: 0, x: r.x + r.w / 2 - p.x, y: foot, z: r.y + r.h / 2 - p.y, casts: true },
+      { geometry: panelsGeometry(clean, needle), quarters: 0, ...RACK, y: foot + SHORE_ROCK.high, casts: true },
+      { geometry: cableOut(a, p), x: 0, z: 0, ...at },
+    );
+  } else parts.push(...winchParts(winch, { x: TOWER.dx, z: TOWER.dy }));
   const geometry = mergeUpright(parts);
   geometry.computeBoundingSphere();
   known?.geometry.dispose();
