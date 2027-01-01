@@ -120,7 +120,7 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 | Minutes, middle (from to) | 125 (107 to 143) | 77 (62 to 95) |
 | Awake in the dark outside, minutes a game | 36 | 1 |
 
-It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
+(Measured before #216. Since then visitors whom a fire or closed walls keep out go away after some 40 s, so whoever waits for that is no longer up for most of the night.) It is not the minute itself. The first of the Kept come soon after dark, and nobody can sleep while one is near. So whoever is still up then is often up for most of the night, with the fire burning. **Nobody knows which of the two a person does,** so all that is said here about raids for "somebody who plays normally" and about the length of a game goes for those who stay up.
 
 ### Three and ten days
 

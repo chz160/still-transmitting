@@ -137,7 +137,8 @@ bot ───────────────┘                            
   A search calls `cost` and `accept` for up to thousands of tiles: work out beforehand what is the same for all of them, but keep nothing for the next search, because fires change within a tick.
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
-  `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
+  `keptArrive.ts` how they come into the world, and `keptLeave.ts` when visitors have enough of somebody whom a fire or closed walls keep them from. `isHeldOff` is the one
+  answer to that, for them and for the button at the bed. They leave as a group with `broken`, and a `visits.lull` below zero keeps others away until dawn. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
 - **What things do** (`systems/gear.ts`, numbers in `data/gear.ts`): what a meal, drink or medicine gives is `ITEMS[…].use`, for everybody
   the same. `softened` is what a padded vest leaves of a blow. The coat is in `needs.ts` and `weather.ts`, the satchel in `pack.ts`, the lantern in `light.ts`, the mask in `hazards.ts`.
   **`tests/sim/gear.test.ts` goes over all ids:** each must be good for something (used up by a recipe or a piece, eaten, a tool, ammunition, or found in play to change the game), and each has a test for what its text promises. Whoever adds an item adds its promise there.
