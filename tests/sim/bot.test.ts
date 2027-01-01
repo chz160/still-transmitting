@@ -12,6 +12,7 @@ import { Hunt } from '../../src/bot/layers/hunt.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
+import { wayOut } from '../../src/bot/places.ts';
 import { blank, gearOf, play, Rut, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
 import { feed, gather, obtain, spare, wants } from '../../src/bot/work.ts';
@@ -33,7 +34,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input, type Stack } from '../../src/sim/types.ts';
-import { bare, FIELD, mark, raise, standAt } from '../helpers/build.ts';
+import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run } from '../helpers/inputs.ts';
@@ -937,6 +938,49 @@ describe('when there is nothing left to do', () => {
     } });
     expect(r.broken).toMatch(/stuck for 60 s .*explore, finds no way to anywhere/);
     expect([r.stood, r.survived]).toEqual([true, false]);
+  });
+
+  /** As in #221: one wall under its feet, its own to the south and the north, and those of somebody else beside it. Behind the one to the south, which it has built first, there is only a hole, if a larger one than its own. */
+  function shutIn(): { sim: Sim; m: Mind; south: number; north: number } {
+    const sim = field();
+    const m = new Mind({ seed: 1 });
+    for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1], [-1, 2], [1, 2], [-1, 3], [1, 3], [0, 4]] as const) raise(sim, 'wall', FIELD.x + x, FIELD.y + y);
+    m.perceive(sim);
+    m.memory.known.fill(1);
+    sim.state.player.pack = [{ item: 'wood', n: 12 }];
+    sim.step(m.toInput({ why: 'builds', commands: ([[0, 1], [0, -1]] as const).map(([x, y]) => ({ type: 'place', kind: 'wall', x: FIELD.x + x, y: FIELD.y + y, rot: 0 })) }));
+    const [south, north] = sim.state.structures.slice(-2).map((s) => fill(sim, s));
+    const ground = raise(sim, 'wall', FIELD.x, FIELD.y);
+    expect([south!.solid, north!.solid, ground.solid]).toEqual([true, true, false]);
+    return { sim, m, south: south!.id, north: north!.id };
+  }
+
+  it('takes down a wall of its own if it has shut itself in, and the one that leads out', () => {
+    const { sim, m, north } = shutIn();
+    const far = () => Math.hypot(sim.state.player.x - FIELD.x, sim.state.player.y - FIELD.y);
+    const { inputs } = letPlay(sim, [exploring], 20, { mind: m, done: () => far() > 5 });
+    expect(inputs.flatMap((i) => i.commands)).toEqual([{ type: 'dismantle', id: north }]);
+    expect(far()).toBeGreaterThan(5);
+  });
+
+  it('takes nothing down that somebody has built who came before', () => {
+    const { sim, m, north } = shutIn();
+    m.perceive(sim);
+    expect(wayOut(m)?.id).toBe(north);
+    m.forget();
+    expect(wayOut(m)).toBeNull();
+    expect(letPlay(sim, [exploring], 5, { mind: m }).inputs.flatMap((i) => i.commands)).toEqual([]);
+  });
+
+  it('takes a wall down only when a person could: not while an arm is up, but with somebody who goes round outside', () => {
+    const { sim, m, north } = shutIn();
+    const k = spawnKept(sim, 'watcher', FIELD.x + 3.5, FIELD.y + 0.5);
+    const hold = (mode: 'strike' | 'circle') => () => (Object.assign(k, { mode, t: 0, until: 9, x: FIELD.x + 3.5, y: FIELD.y + 0.5 }), false);
+    hold('strike')();
+    expect(letPlay(sim, [exploring], 6, { mind: m, done: hold('strike') }).inputs.flatMap((i) => i.commands)).toEqual([]);
+    hold('circle')();
+    const { inputs } = letPlay(sim, [exploring], 4, { mind: m, done: hold('circle') });
+    expect(inputs.flatMap((i) => i.commands)).toEqual([{ type: 'dismantle', id: north }]);
   });
 
   it('does not put into the box what it takes out of it', () => {
