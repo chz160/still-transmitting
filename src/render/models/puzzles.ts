@@ -383,18 +383,17 @@ export function winchParts({ down, turn }: Winch, { x, z }: { x: number; z: numb
 /** The winch alone, to put a line around it. */
 export const winchGeometry = (): BufferGeometry => drum(false, 0);
 
+/** What is in more than one cave, once, so that the queue does not come to it again. */
+const SHARED: readonly (() => void)[] = [() => void watchLamp('dark'), () => void watchLamp('lit'), () => void boxGeometry(0), () => void leverGeometry()];
 /** Everything that stands under the ground, by the cave that it is in, for a queue that makes it ahead of time, one at a time. */
 export const puzzleModels: Partial<Record<CaveId, readonly (() => void)[]>> = {
   tidewell: [
-    ...(['dark', 'lit', 'broken'] as const).map((s) => () => void watchLamp(s)),
-    ...([0, 1, 2] as const).map((n) => () => void boxGeometry(n)),
-    () => void leverGeometry(),
+    ...SHARED, () => void watchLamp('broken'), () => void boxGeometry(1), () => void boxGeometry(2),
     ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
   ],
   rootcellar: [
-    ...(['dark', 'lit'] as const).map((s) => () => void watchLamp(s)),
-    () => void boxGeometry(0), ...(['burnt', 'spare', 'on'] as const).map((s) => () => void fuseBoxGeometry(s)),
-    () => void leverGeometry(), () => void tableGeometry(TABLE_LONG), () => void stoolGeometry(), () => void chairGeometry(), () => void saltGeometry(), () => void handleGeometry(), () => void deskGeometry(),
+    ...SHARED, ...(['burnt', 'spare', 'on'] as const).map((s) => () => void fuseBoxGeometry(s)),
+    () => void tableGeometry(TABLE_LONG), () => void stoolGeometry(), () => void chairGeometry(), () => void saltGeometry(), () => void handleGeometry(), () => void deskGeometry(),
     ...[false, true].flatMap((on) => [() => void bellGeometry(on), () => void garlandGeometry(TABLE_LONG, on)]),
   ],
 };

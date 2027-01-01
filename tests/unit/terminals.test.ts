@@ -34,9 +34,11 @@ describe('the pages on the screens', () => {
   });
 
   it('name nobody and no boat that is not on the list', () => {
-    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), ...MONTHS, 'I', 'Tidewell']);
+    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), ...MONTHS, 'I', 'Tidewell', 'Sump']);
+    // Who signs for something in a hurry is one of them as well.
+    const signed = new Set(Object.values(PEOPLE).map((p) => p.name.replace(/^(\p{L})\p{L}*/u, '$1.')));
     for (const text of [...TERMINAL_IDS.flatMap((id) => TERMINALS[id].text), ...SHORT]) {
-      for (const m of text.matchAll(/(?<=[\p{L},;] )\p{Lu}\p{L}*/gu)) expect(known.has(m[0]), `${text}: ${m[0]}`).toBe(true);
+      for (const m of text.matchAll(/(?<=[\p{L},;] )\p{Lu}\p{L}*/gu)) expect(known.has(m[0]) || signed.has(/^\p{L}\. \p{L}+/u.exec(text.slice(m.index))?.[0] ?? ''), `${text}: ${m[0]}`).toBe(true);
     }
     // The last round was walked the day before the lamps went out, by somebody who was still there.
     expect(SAID.right).toContain(PEOPLE.agnes.name.split(' ')[1]);
