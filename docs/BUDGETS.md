@@ -263,7 +263,7 @@ Measured on a computer without a graphics chip.
 | First load, compressed | 638.2 KB | 651.9 KB, of 1,536 |
 | Heaviest view outside, with a base of 60, a raid of 7 and all animals | 229,304 triangles, 177 calls | 229,304 triangles, 177 calls |
 | In the Rootcellar, from every place | 28 calls | 37 calls, 74,906 triangles |
-| With twelve of the Kept at the table, also while the picture is drawn back | - | 49 calls, 73,926 triangles |
+| The fullest picture that there can be in it | - | 49 calls, 73,926 triangles |
 | Memory for sounds | 15.5 MB, everything at once | 14.7 MB, the worst along a way through all places |
 
 ## The first puzzle (#205)

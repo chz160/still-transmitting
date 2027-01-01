@@ -525,6 +525,12 @@ Where this section and those above differ, this one is right.
 
 **What happens to those who are called.** Whatever they were at is over, also a blow on its way: hunting, circling, hurt, carrying somebody. Only those who lie on the ground stay there. Each goes round those who sit already. Leaving the cave or dying ends the supper, and they stand at their posts again. Striking one of them ends it for all but him.
 
+**Who means no harm.** Hugh, and everybody who comes to the table, until they are struck or go back to their posts. They are in the same list as all others, and `isPeaceful` goes by their mode. They count for nothing that asks whether somebody is in danger: fights, building, sleep, the radio, the marks at the edge. Nor do they ever give up and go away like visitors at a fire (#216), and the quiet of a night does not come from them, also not after the supper. The button is for them last of all.
+
+**As a shield** Hugh is in nobody's way. Measured with each of the four dangerous kinds from all sides, a dodge, and again with his body and his hand taken away: 1.5 s after a dodge without a direction the attacker is never near, with him or without. Whoever rolls straight away from it with the stick has it near again in 6 of 86 tries at the doorway and in 4 of 86 without him, and never at the table (114). It is the rock that stops them there, and the doorway, which is shut.
+
+**What the steps need.** A part that a step fits has to be had first, so whatever asks what is still left (`leftFor`) counts the hook and the winch as well, until the breaker is there. A mere tile (`Cave.keeper`) shuts the doorway, whatever his body does, and `state.supper` says since when and until when they sit.
+
 **Games from before** (save version 20, from any version before): the doorway is free in every game in which somebody has ever been in the north cellar, had the steel pick, or cleared the mouth of the Sump. That holds also for whoever was told there that the bag is too full, put the pick back, died with it, or was saved in there, since one room leads to it and that is noted down. For all others he stands there, and nobody can be shut in behind him.
 
 **Outside** nothing can be built within 4 m of the foot of the tower's winch, nor right at the panels of the Tidewell. What stood there before stays, and the button still finds the station.

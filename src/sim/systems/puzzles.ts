@@ -60,10 +60,12 @@ export const isDone = (sim: Sim, step: StepId): boolean => isDoneIn(STEPS, of(si
 export const canDo = (sim: Sim, step: StepId): boolean => canDoIn(STEPS, of(sim, step), step);
 export const loseParts = (sim: Sim): PartId[] => loseIn(sim.state);
 
-/** Everything that still has to be done before a step is, itself included. */
+/** Everything that still has to be done before a step is, itself included. For a part that it fits and nobody has, that is also what it takes to get it. */
 export function leftFor(sim: Sim, step: StepId): StepId[] {
   if (isDone(sim, step)) return [];
-  return [...new Set([...STEPS[step].needs.flatMap((s) => leftFor(sim, s)), step])];
+  const { needs, fits } = STEPS[step];
+  const from = STEP_IDS.filter((s) => fits !== undefined && STEPS[s].gives === fits);
+  return [...new Set([...[...needs, ...from].flatMap((s) => leftFor(sim, s)), step])];
 }
 
 export function finish(sim: Sim, step: StepId): void {

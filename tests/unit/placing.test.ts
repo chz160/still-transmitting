@@ -10,6 +10,7 @@ import { canStand } from '../../src/sim/move.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { hurtAnimal, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
+import { keptNear } from '../../src/sim/systems/danger.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
 import type { MoveProblem } from '../../src/sim/systems/relocate.ts';
@@ -295,6 +296,16 @@ describe('when a Kept comes', () => {
     k.mode = 'charge';
     k.x = k.prevX = sim.state.player.x + PLACING.fight + 0.5;
     expect(hardPressed(sim)).toBe(false);
+  });
+
+  it('is not held up by one that means no harm, however near', () => {
+    const { sim } = field();
+    const k = kept(sim, 1.5, 'guard');
+    expect([hardPressed(sim), keptNear(sim, [k])]).toEqual([true, true]);
+    for (const mode of ['bars', 'comes', 'sits', 'goes'] as const) {
+      k.mode = mode;
+      expect([hardPressed(sim), keptNear(sim, [k])], mode).toEqual([false, false]);
+    }
   });
 
   it('makes room for a boar that charges, so that Dodge is there, and not for one that only stares or for a deer', () => {

@@ -11,6 +11,7 @@ import { isHaven, muster } from './after.ts';
 import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
 import { runDown } from './decoy.ts';
+import { isPeaceful } from './foes.ts';
 import { circle } from './keptBrain.ts';
 import { isHeldOff, outlasts, takesWood } from './keptLeave.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
@@ -26,7 +27,7 @@ export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'enemyWaits' 
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  const close = sim.state.kept.filter(near);
+  const close = sim.state.kept.filter((k) => near(k) && !isPeaceful(k));
   const boar = sim.state.animals.some((an) => isAngryMode(an) && near(an));
   // Those who cannot get in here go away by themselves, and only then is that said: not if the fire that holds them off goes out before that.
   if (boar || close.some((k) => !isHeldOff(sim, k))) return 'enemyNear';

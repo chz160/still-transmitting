@@ -64,6 +64,17 @@ describe('signs of someone who cannot be seen', () => {
     }
   });
 
+  it('are not for those who mean no harm, unless they become who they were', () => {
+    for (const mode of ['bars', 'comes', 'sits', 'goes', 'guard'] as const) {
+      const sim = night();
+      const k = Object.assign(spawnKept(sim, 'watcher', 0, 0), { mode });
+      const { heard, leaves } = listen(sim, [k], 15, around(sim, 6.5, 2));
+      expect(sees(sim, k)).toBe(false);
+      expect(heard.length > 0, mode).toBe(mode === 'guard');
+      if (mode !== 'guard') expect(leaves, mode).toEqual([]);
+    }
+  });
+
   it('are the sound of leaves where there are any, and the plant moves', () => {
     const sim = night();
     const p = sim.state.player;

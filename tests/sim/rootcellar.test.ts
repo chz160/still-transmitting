@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Signs } from '../../src/audio/signs.ts';
 import { KEPT, type KeptType } from '../../src/data/enemies.ts';
 import { NOISE } from '../../src/data/noise.ts';
 import { KEEPER, NOTED, PUZZLE_LINES, RHYTHMS, SPOON, STATIONS, SUPPER, THIN, type StationId } from '../../src/data/puzzles.ts';
@@ -9,10 +10,14 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtKept } from '../../src/sim/systems/kept.ts';
 import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
+import { hardPressed, keptNear } from '../../src/sim/systems/danger.ts';
+import { isQuiet } from '../../src/sim/systems/keptLeave.ts';
+import { sees } from '../../src/sim/systems/light.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
-import { gateOpen, isDone, openStations, poweredAt, progress, puzzleLine, stationJob, thinness, turnsGone, wholeLamps } from '../../src/sim/systems/puzzles.ts';
+import { gateOpen, isDone, leftFor, openStations, poweredAt, progress, puzzleLine, stationJob, thinness, turnsGone, wholeLamps } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts, withinReach } from '../../src/sim/systems/required.ts';
 import { keeperOf, rhythmOf, seatsOf, strokesSeen, supperOn } from '../../src/sim/systems/supper.ts';
+import { sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type Input, type Kept, type KeptMode, type SimEvent } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
@@ -176,6 +181,24 @@ describe('what he taps', () => {
     }
   });
 
+  it('tells nothing to somebody who stands near enough but has him out of sight', () => {
+    const sim = inside();
+    // In the dark of the next room, round a corner of the rock.
+    const spots = [...Array(area.w * area.h).keys()].filter((t) => !area.solid[t]).map((t) => ({ x: (t % area.w) + 0.5, y: Math.floor(t / area.w) + 0.5 }));
+    const near = spots.filter((s) => Math.hypot(s.x - door.x, s.y - door.y) < SPOON.noted - 0.5);
+    const k = keeperOf(sim)!;
+    const spot = near.find((s) => {
+      standAt(sim, s.x, s.y);
+      sim.step(idleInput());
+      return Math.hypot(sim.state.player.x - s.x, sim.state.player.y - s.y) < 0.1 && !sees(sim, k);
+    })!;
+    expect(spot, 'a place from which he is hidden').toBeDefined();
+    delete sim.state.puzzles.rootcellar;
+    const all = go(sim, SPOON.every * 2);
+    expect(types(all)).toContain('tap');
+    expect(strokesSeen(sim)).toEqual([null, null, null, null]);
+  });
+
   it('stops while somebody is after the player close by, and goes on afterwards', () => {
     const sim = inside({ peaceful: false });
     standAt(sim, door.x, door.y + 3);
@@ -234,9 +257,40 @@ describe('the puzzle of the Rootcellar', () => {
     const all = ring(sim);
     expect(all).toContainEqual(expect.objectContaining({ type: 'gate', puzzle: 'rootcellar' }));
     expect(all).toContainEqual(expect.objectContaining({ type: 'bell', right: true }));
+    // Whoever it calls comes by themselves, and the right answer is no noise that somebody has to pay for.
+    expect(sim.state.noises.filter((n) => n.kind === 'bell')).toEqual([]);
     expect(puzzleLine(sim)).toBeNull();
     wait(sim, 30);
     expect(fetchPick(sim)).toBe(true);
+  });
+
+  it('can be had only while there is a way to every part of it that nobody has yet', () => {
+    const sim = inside();
+    const at = () => withinReach(sim)(whereabouts(sim, 'steelPick')[0]!);
+    /** The same with one of its stations where nobody gets to. */
+    const without = (id: StationId): boolean => {
+      const s = getArea(STATIONS[id].outside ? 'island' : 'rootcellar').stations.find((o) => o.id === id)!;
+      const { x, y } = s;
+      Object.assign(s, { x: 0.5, y: 0.5 });
+      try {
+        return at();
+      } finally {
+        Object.assign(s, { x, y });
+      }
+    };
+    expect(leftFor(sim, 'rootBell').sort()).toEqual(['rootBell', 'rootBurnt', 'rootFit', 'rootHandle', 'rootLever', 'rootWind']);
+    expect([at(), without('rootHook'), without('towerWinch'), without('rootDesk')]).toEqual([true, false, false, true]);
+    work(sim, 'rootHook');
+    expect([without('rootHook'), without('towerWinch')]).toEqual([true, false]);
+    work(sim, 'towerWinch');
+    expect([without('rootHook'), without('towerWinch'), without('rootBox')]).toEqual([true, true, false]);
+    // Whoever dies with them leaves them to be fetched again.
+    sim.state.parts = {};
+    expect([without('rootHook'), without('towerWinch')]).toEqual([false, false]);
+    sim.state.parts = { breaker: 'held' };
+    for (let i = 0; i < 2; i++) work(sim, 'rootBox');
+    sim.state.parts = { breaker: 'fitted' };
+    expect([without('rootHook'), without('towerWinch')]).toEqual([true, true]);
   });
 
   it('burns the old breaker all the same for somebody who has found the new one before', () => {
@@ -359,6 +413,59 @@ describe('the supper', () => {
         expect(all.filter((e) => e.type === 'seat').at(-1), name).toMatchObject({ id: keeperOf(sim)!.id, up: false });
       }
     }
+  });
+
+  it('has him come last, also if all the others sit far from it and he is next to it', () => {
+    const sim = table((s) => cave.posts.forEach((at) => (spawnKept(s, at.type, at.x, at.y).post = { x: at.x, y: at.y })));
+    fine(sim);
+    ring(sim);
+    const went = new Map<number, number>();
+    const sat: number[] = [];
+    for (let t = 0; t < 45 * 30; t++) {
+      for (const e of go(sim, 1 / 30)) if (e.type === 'seat' && !e.up) sat.push(e.id);
+      for (const k of sim.state.kept) if (k.mode === 'comes' && Math.hypot(k.vx, k.vy) > 0.1 && !went.has(k.id)) went.set(k.id, t / 30);
+    }
+    const his = keeperOf(sim)!.id;
+    expect(sat).toHaveLength(cave.posts.length + 1);
+    expect(sat.at(-1)).toBe(his);
+    // He lets them all go first.
+    expect(Math.max(...[...went].filter(([id]) => id !== his).map(([, t]) => t))).toBeLessThan(went.get(his)!);
+  });
+
+  it('is no danger to anybody, by day or by night: for building, for the marks at the edge, for sleep, and for those who give up', () => {
+    const sim = table((s) => {
+      for (const at of cave.posts) spawnKept(s, at.type, at.x, at.y).post = { x: at.x, y: at.y };
+      // And some who have come in from outside.
+      for (const [i, type] of (['watcher', 'caller'] as const).entries()) spawnKept(s, type, 40.5 + i, 32.5);
+    });
+    sim.state.visits = { ...sim.state.visits!, gaveUp: null };
+    // Early in the night, so that it is still night when they get up.
+    setClock(sim, 2.74);
+    fine(sim);
+    ring(sim);
+    const signs = new Signs();
+    const all: SimEvent[] = [];
+    // To the end of it, and until they are all on their way.
+    for (let t = 0; t < SUPPER.lasts * 30; t++) {
+      all.push(...go(sim, 1 / 30));
+      if (t < 30) continue;
+      const p = sim.state.player;
+      const name = `after ${(t / 30).toFixed(1)} s`;
+      expect(sim.state.kept.every((k) => k.area !== p.area || ['comes', 'sits', 'goes'].includes(k.mode) || k === keeperOf(sim)), name).toBe(true);
+      expect(hardPressed(sim), name).toBe(false);
+      expect(keptNear(sim, [p, ...sim.state.kept]), name).toBe(false);
+      expect(sleepProblem(sim), name).toBeNull();
+      expect(signs.step(sim, () => undefined), name).toBeNull();
+    }
+    expect(types(all).filter((e) => ['keptLeave', 'keptSpot', 'keptStrike', 'playerHurt'].includes(e))).toEqual([]);
+    // Nobody has given up, so the night is as it was.
+    expect([isQuiet(sim), sim.state.visits!.gaveUp]).toEqual([false, null]);
+    // Afterwards they are who they were: those of the cave at their posts, the others gone, and none of them has had enough of anything.
+    standAt(sim, area.spawn.x + 0.5, area.spawn.y + 1);
+    const after = go(sim, 40);
+    expect(types(after)).not.toContain('keptLeave');
+    expect([isQuiet(sim), sim.state.visits!.gaveUp]).toEqual([false, null]);
+    expect(sim.state.kept.filter((k) => !k.post && k.area === 'rootcellar' && k.type !== 'steward')).toEqual([]);
   });
 
   it('gives each a place of its own, and keeps one free', () => {
