@@ -9,6 +9,7 @@ import { lineClear, type Point } from '../sim/path.ts';
 import { Rng } from '../sim/rng.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { awayFor } from '../sim/systems/danger.ts';
 import { recipeState, type RecipeState } from '../sim/systems/crafting.ts';
 import { quickItem } from '../sim/systems/player.ts';
 import { canPlace, type PlaceProblem } from '../sim/systems/structures.ts';
@@ -123,6 +124,8 @@ export class Mind {
   side: { key: string; at: Point | null; since: number | null; tried: Point[] } | null = null;
   /** Where it has marked something out itself, as `x,y`. What stands there is its own, and it knows that it may take it down. */
   readonly laid = new Set<string>();
+  /** For how many seconds the tools for building have been making room for a fight, or null while a person could take something down. */
+  toolsAway: number | null = null;
   /** Whether the thumb was on the button in the last tick. */
   held = false;
   private sim!: Sim;
@@ -151,6 +154,7 @@ export class Mind {
     this.memory = this.maps.get(sim.area.id) ?? this.maps.set(sim.area.id, new Memory(sim, sim.area)).get(sim.area.id)!;
     this.memory.attach(sim);
     this.view = this.senses.look(sim);
+    this.toolsAway = awayFor(sim, this.toolsAway);
     this.memory.look();
     this.memory.lookForBoars(this.view);
     this.memory.lookForThrown(this.view);

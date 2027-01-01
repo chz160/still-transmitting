@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
-import { CARD_IDS, CARD_RULE, CARDS, IN_FOG, LINES, NEED_CARDS, PROMPTS, RAIN_CARD, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
+import { CARD_IDS, CARD_RULE, CARDS, IN_FOG, LINES, NEED_CARDS, PROMPTS, RAIN_CARD, SHUT_IN, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { keepTold, readTold } from '../../src/platform/told.ts';
@@ -66,10 +66,11 @@ describe('the words', () => {
     for (const { text } of Object.values(PROMPTS)) expect(wordsIn(text), text).toBeLessThan(12);
     for (const { title, text } of [...Object.values(CARDS), ...Object.values(NEED_CARDS), RAIN_CARD]) expect(wordsIn(`${title} ${text}`), text).toBeLessThan(25);
     expect(wordsIn(TAKE_DOWN.text)).toBeLessThan(12);
+    expect(wordsIn(SHUT_IN)).toBeLessThan(12);
   });
 
   it('explain nothing that is for the player to find out', () => {
-    const all = JSON.stringify([PROMPTS, CARDS, NEED_CARDS, RAIN_CARD, TAKE_DOWN]);
+    const all = JSON.stringify([PROMPTS, CARDS, NEED_CARDS, RAIN_CARD, TAKE_DOWN, SHUT_IN]);
     expect(all).not.toMatch(/Kept|beacon|Vale|signal|choir|clue|expedition|cave/i);
   });
 });

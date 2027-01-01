@@ -37,6 +37,7 @@ function stroll(m: Mind): Act {
   m.walk = null;
   const go = piece && goNear(m, `way out ${piece.id}`, middle(piece), BUILD.reach, `goes to take down a ${piece.kind}`);
   if (go) return go;
+  if (piece && go === null && m.toolsAway !== null) return { why: `waits with a ${piece.kind} until nobody strikes` };
   if (piece && go === null) return { why: `takes down a ${piece.kind} to get out`, commands: [{ type: 'dismantle', id: piece.id }] };
   return { why: 'finds no way to anywhere' };
 }
