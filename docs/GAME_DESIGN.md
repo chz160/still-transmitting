@@ -110,6 +110,7 @@ What the sea left lies on the nearest level spot, stays there until the player h
 - **It is seen once.** Whoever closes the game in the middle finds the pause page, and "Continue" goes on with the shot in which they were. Once it is over or skipped it does not come back. The title has "See the opening" from then on.
 - **Less flashing:** no days run by in shot 3 and only the plants grow, the beacon shines steadily, and every picture comes out of the dark in two seconds. **Less shaking:** the blows against the rocks do not shake the picture.
 - It works without sound: everything that is heard is seen. Nobody speaks.
+- **The first time in each cave, and at the beacon** (#138), there is a short look at the place, without words: 4.4 s into the dark of the cave, and 6 s up along the mast, at the hour and in the weather of the game. Each comes once in a game (`DECISIONS.md`).
 
 ## 2. Time
 

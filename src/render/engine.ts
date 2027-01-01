@@ -58,7 +58,7 @@ import { seaward, Stage, type Anchor } from './scenes/stage.ts';
 import { numberAt } from './scenes/track.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
-import { TerrainView, WATER_Y } from './terrain.ts';
+import { TerrainView, WATER_Y, type Box } from './terrain.ts';
 import { WardenView } from './warden.ts';
 import { WeatherView } from './weather.ts';
 
@@ -72,6 +72,23 @@ const JOLT = 8;
 const JOLT_FULL = 3;
 /** Animals farther from the player than this have no figure. They are well outside the picture there, in every direction. */
 const STAGE = 22;
+
+/** In a scene the root draws breath at this part of its pace, and goes no further than this part of the way to blowing. */
+const DRAWS = 0.5;
+const DRAWN = 0.95;
+const ALL_ROOMS = 0xffff;
+
+/** Another place that the picture is about (`Shot.there`), on the map. */
+interface Elsewhere {
+  x: number;
+  z: number;
+  sees: number;
+  much: number;
+}
+function elsewhere(shot: { shot: Shot; t: number } | null, p: { x: number; y: number }): Elsewhere | null {
+  const there = shot?.shot.there;
+  return there ? { x: p.x + there.at[0], z: p.y + there.at[1], sees: numberAt(there.sees, shot.t), much: numberAt(there.much ?? 1, shot.t) } : null;
+}
 
 const onStage = (an: Animal, p: Player) => an.area === p.area && Math.hypot(an.x - p.x, an.y - p.y) <= STAGE;
 
@@ -471,8 +488,8 @@ export class Engine {
     const { area, state: { player: p, kept, animals, drops } } = sim;
     const { view } = this.level;
     return [
-      ...this.terrain.pieces(area, p.x, p.y, view),
-      ...this.props.models(sim, area, p.x, p.y, view),
+      ...this.terrain.pieces(area, p.x, p.y, view, this.ahead),
+      ...this.props.models(sim, area, p.x, p.y, view, this.ahead),
       ...this.landmarks.models(area, p.x, p.y, view),
       ...this.structures.models(sim),
       ...cavernModels(area),
@@ -810,6 +827,13 @@ export class Engine {
     const q = this.level;
 
     const { shot } = this;
+    const about = elsewhere(shot, p);
+    if ((about !== null) !== this.elsewhere) {
+      this.elsewhere = about !== null;
+      this.rooms.reset();
+      // In a cave that is the look into the dark of somebody who stands at its mouth. On a wide phone they would be at the edge of it, cut in half.
+      this.player.group.visible = !about || !a.cave;
+    }
     // They lie there by now, however few pictures there were of the fall.
     if (shot?.shot.alone && p.defeated) this.player.pose.down = 1;
     const how = felt ?? comfort(sim, this.comfort);
@@ -818,7 +842,7 @@ export class Engine {
     this.player.sync(p, a, alpha, dt, sim);
     // Whoever lies there.
     if (shot?.shot.alone) this.player.group.rotation.y = acrossFrom(this.player.group.rotation.y, this.yaw);
-    const alone = shot?.shot.alone === true;
+    const alone = shot?.shot.alone === true || about !== null;
     this.syncKept(sim, alpha, dt, alone, shot?.shot.without === 'warden');
     this.syncAnimals(sim, alpha, dt, alone);
     this.syncLoose(sim, alpha, alone);
@@ -848,9 +872,9 @@ export class Engine {
     this.models.enter(a);
     // From here on whatever is still missing is made by those who need it.
     this.models.first([]);
-    const changed = this.terrain.update(a, p.x, p.y, q.view);
+    const changed = this.terrain.update(a, p.x, p.y, q.view, false, this.ahead);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
-      this.props.refill(sim, a, p.x, p.y, q.view);
+      this.props.refill(sim, a, p.x, p.y, q.view, this.ahead);
       this.dirty = false;
       // Catches things that grew back.
       this.refillAt = sim.state.tick + 150;
@@ -870,7 +894,7 @@ export class Engine {
     this.env.ambient *= bright;
     this.env.sunPower *= bright;
     this.weather.fall(fx, this.focus.y, fz, this.camera);
-    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds);
+    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds + (shot?.clock ?? 0));
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -878,9 +902,11 @@ export class Engine {
     this.props.cull(this.view);
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
-    this.fittings.update(sim);
+    this.fittings.update(sim, !about);
     this.chamber.update(sim, dt, shot?.shot.without, (this.camera.top - this.camera.bottom) / this.camera.zoom / window.innerHeight);
-    this.caverns.update(sim);
+    // The world stands still in a scene, and the root would hang in the middle of a breath. It draws a slow one, and nothing comes of it.
+    const breath = about ? Math.min(shot!.t * DRAWS, BREATH.swell * DRAWN) : breathAt(sim);
+    this.caverns.update(sim, about ? { x: about.x, y: about.z } : p, breath);
     this.traces.update(sim, this.view);
     this.smoke(sim, dt);
     this.particles.update(dt);
@@ -890,7 +916,7 @@ export class Engine {
     const model = o?.id ?? o?.like;
     const there = model === undefined ? null : this.structures.modelOf(model);
     this.ghost.show(o?.look ?? null, a, o?.id === undefined ? there && { geometry: there.geometry } : there, this.time);
-    this.light(at, dt);
+    this.light(at, dt, breath, about);
     uniforms.uOwnColor.value.multiplyScalar(bright);
 
     this.laid = !able;
@@ -1001,7 +1027,40 @@ export class Engine {
     this.zoom(1);
     this.bump.x = this.bump.y = 0;
     this.anchor = null;
+    this.ahead = null;
     this.stale = true;
+  }
+
+  /**
+   * Has the ground and the plants ready that a scene shows on the map beyond what is around the player: from now on they are made like those that somebody walks towards, one piece in each picture, until the
+   * scene is over or null is asked for. With `now` the next picture waits for them, for a map that somebody has just come to.
+   */
+  foresee(tale: Tale | null, now = false): void {
+    this.ahead = tale && this.boxOf(tale);
+    if (now) this.models.first(this.wanted(this.sim!));
+  }
+  private ahead: Box | null = null;
+  /** Whether all of the ground is there that was asked for. */
+  get laidOut(): boolean {
+    return !this.terrain.waiting;
+  }
+
+  /** All of the map that comes into the picture in the shots that are about another place. The higher the camera looks, the farther behind that the ground lies which is seen there. */
+  private boxOf({ shots }: Tale): Box | null {
+    const p = this.sim!.state.player;
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const o of shots) {
+      if (!o.there) continue;
+      for (const t of [0, o.seconds / 2, o.seconds]) {
+        const [x, up, z] = this.stage.aim(o, t, new Vector3()).toArray();
+        const yaw = this.swing.target + numberAt(o.camera.turn ?? 0, t);
+        const back = up / Math.tan(ELEVATION);
+        const far = Math.hypot(this.camera.right, this.camera.top / Math.sin(ELEVATION)) / numberAt(o.camera.near, t);
+        const [mx, my] = [p.x + x - Math.sin(yaw) * back, p.y + z - Math.cos(yaw) * back];
+        Object.assign(box, { x0: Math.min(box.x0, mx - far), x1: Math.max(box.x1, mx + far), y0: Math.min(box.y0, my - far), y1: Math.max(box.y1, my + far) });
+      }
+    }
+    return Number.isFinite(box.x0) ? box : null;
   }
 
   /** Makes the models of a scene ahead of time for the survivor that there is now: before those of anything that is not needed yet, or, if the scene may never come, after all others. */
@@ -1051,6 +1110,7 @@ export class Engine {
 
   /** How far to the side something in the scene is on the screen, from -1 to 1. Null if it is not there to be seen. */
   sideOf(id: string): number | null {
+    if (id === 'mast') return 0;
     const at = this.stage.spotOf(id, this.middle);
     return at && Math.max(-1, Math.min(1, at.project(this.camera).x));
   }
@@ -1070,6 +1130,8 @@ export class Engine {
     this.stage.aim(shot, t, look).applyAxisAngle(UP, sea);
   }
   private anchor: Anchor | null = null;
+  /** The picture is about another place than that of the player. */
+  private elsewhere = false;
 
   /** The picture is struck in a scene. */
   private jolt(shot: Shot, t: number, dt: number): void {
@@ -1121,11 +1183,16 @@ export class Engine {
     this.renderer.setClearColor(e.fog);
   }
 
-  private light(at: Vector3, dt = 0): void {
+  private light(at: Vector3, dt: number, breath: number, there: Elsewhere | null): void {
     const e = this.env;
-    this.shine(at.x, at.y, at.z, SHADOWS);
-    uniforms.uPlayer.value.copy(at);
-    this.lightPools(at, dt);
+    const { cave } = this.sim!.area;
+    // What the picture is about: the player, or in a scene another place.
+    const mid = uniforms.uPlayer.value.copy(at);
+    if (there) mid.set(at.x + (there.x - at.x) * there.much, at.y, at.z + (there.z - at.z) * there.much);
+    this.shine(mid.x, mid.y, mid.z, SHADOWS);
+    this.lightPools(at, dt, breath, there);
+    // By day one sees farther than any scene asks for.
+    if (there) uniforms.uSight.value += ((cave ? there.sees : Math.max(there.sees, uniforms.uSight.value)) - uniforms.uSight.value) * there.much;
     // Paler than the night, darker than a fog by day.
     const pale = e.fog.r + e.fog.g + e.fog.b < 0.4;
     uniforms.uShape.value.copy(e.fog).lerp(pale ? PALE : INK, pale ? 0.24 : 0.6);
@@ -1136,7 +1203,7 @@ export class Engine {
   }
 
   /** Hands the shader the lights that the sim says are there, and how far the player sees. */
-  private lightPools(at: Vector3, dt: number): void {
+  private lightPools(at: Vector3, dt: number, breath: number, there: Elsewhere | null): void {
     const sim = this.sim!;
     const p = sim.state.player;
     const dark = darkness(sim);
@@ -1157,17 +1224,18 @@ export class Engine {
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
     // A little of everything comes through, but in a cave only of the rooms that somebody has been in.
     const { cave } = sim.area;
-    this.rooms.update(sim.area, (cave && sim.state.caves[cave.id]?.rooms) ?? 0, dt);
+    this.rooms.update(sim.area, there ? ALL_ROOMS : ((cave && sim.state.caves[cave.id]?.rooms) ?? 0), dt);
     uniforms.uVeil.value = cave ? 1 - CAVE_DIM : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);
-    const standing = lightsAround(sim, this.lamps);
+    const mid = there ?? at;
+    const standing = lightsAround(sim, this.lamps, { x: mid.x, y: mid.z });
     if (standing[0]?.carried) standing.shift();
-    this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
+    this.maps.update(standing, mid.x, mid.z, (x, y) => groundY(sim.area, x, y));
     const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
     // The root under the mast swells with light before it blows. Between two breaths it is dim. With less flashing its light is even, and the pores that rise, the sound and the mark tell of the breath.
-    const breath = cave?.hazard?.id === 'pores' && !flashes.steady ? 1 - BREATH.light / 3 + BREATH.light * swollen(breathAt(sim)) : 1;
-    uniforms.uLampPower.value.set(standing.length ? strength * breath : 0, flashes.steady ? 0 : flicker);
+    const swells = cave?.hazard?.id === 'pores' && !flashes.steady ? 1 - BREATH.light / 3 + BREATH.light * swollen(breath) : 1;
+    uniforms.uLampPower.value.set(standing.length ? strength * swells : 0, flashes.steady ? 0 : flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */

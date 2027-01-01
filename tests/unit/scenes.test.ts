@@ -110,6 +110,11 @@ describe('the stage', () => {
       look(shot, h.at);
       if (h.by === 'sea') expect(shot.wash).toBeDefined();
       else if (h.by === 'player') expect(shot.player).toBeDefined();
+      // It stands on the map, and the camera looks at it by then.
+      else if (h.by === 'mast') {
+        const [x, , z] = spotAt(shot.camera.at, h.at, []);
+        expect(Math.hypot(x! - shot.there!.at[0], z! - shot.there!.at[1])).toBeLessThan(0.01);
+      }
       else expect(inPicture(h.by), `${h.name} at ${h.at} by ${h.by}`).toBe(true);
     }
   });

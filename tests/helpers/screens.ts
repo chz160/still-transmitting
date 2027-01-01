@@ -70,7 +70,7 @@ type Game = TestWindow['__game'] & {
   credit(): void;
   tellAfter(): void;
 };
-type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED';
+type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED' | 'tidewell' | 'AT_BEACON';
 export interface Stage {
   g: Game;
   /** A new game on open ground where nobody comes and no time passes, with the bag full of food and every place on the map known. */
@@ -433,6 +433,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
   { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'a line of the warning, and what was decided before', open: (s) => (s.on({ type: 'decided', choice: 'transmit', by: c.LONGEST.name }), s.g.hud.toast('The light is a warning. It was always meant as one.', true, 6000)), sees: '.toast.radio' },
+  { name: 'the first time in a cave', open: (s) => s.scene('tidewell', 0, 2), sees: '.skip' },
+  { name: 'the first time at the beacon', open: (s) => s.scene('AT_BEACON', 0, 3), sees: '.skip' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
   ...[['VALE_MET', VALE_MET], ['WARDEN_MET', WARDEN_MET]].map(([of, scene]) => ({ name: `meeting ${(scene as Scene).id}`, open: new Function('s', `s.scene('${of as string}', 1, 3)`) as Screen['open'], sees: '.skip' })),
   { name: 'the choice at the root', open: (s) => s.root(true), sees: '.decide button.end' },

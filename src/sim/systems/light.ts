@@ -81,11 +81,11 @@ export function caveLamps(sim: Sim): readonly Lamp[] {
  * Every light that can reach what is around the player, the player's own first, then the nearest. The renderer draws exactly this list.
  * Fills `out`, so that it can be asked for every frame.
  */
-export function lightsAround(sim: Sim, out: Lamp[] = []): Lamp[] {
+export function lightsAround(sim: Sim, out: Lamp[] = [], at: { x: number; y: number } = sim.state.player): Lamp[] {
   const p = sim.state.player;
   out.length = 0;
-  for (const list of [sim.lamps, caveLamps(sim)]) for (const l of list) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
-  out.sort((a, b) => away(a, p) - away(b, p));
+  for (const list of [sim.lamps, caveLamps(sim)]) for (const l of list) if (l.area === p.area && away(l, at) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
+  out.sort((a, b) => away(a, at) - away(b, at));
   const own = ownLight(p);
   if (own !== 'bare') out.unshift({ kind: own, area: p.area, x: p.x, y: p.y, carried: true });
   return out;

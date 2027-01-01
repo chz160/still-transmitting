@@ -7,6 +7,7 @@ import type { NodeKind } from './nodes.ts';
 import type { CaveId, PlaceId } from './places.ts';
 import { ENDING_SETS, ENDING_STANCES, SILENCED, TRANSMITTED } from './endings.ts';
 import { ISLE, lampsOf, mastLamps } from './mast.ts';
+import { AT_BEACON, IN_CAVES } from './placeScenes.ts';
 import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
@@ -147,7 +148,7 @@ export interface Burst {
   n: number;
 }
 
-/** Something is heard. `by` is the person, thing or lamp that is seen doing it, or `sea` or `player`: nothing is heard that is not seen. */
+/** Something is heard. `by` is the person, thing or lamp that is seen doing it, or `sea`, `player` or `mast`: nothing is heard that is not seen. */
 export interface Heard {
   at: number;
   name: SoundName;
@@ -197,6 +198,11 @@ export interface Shot {
   player?: { pose: Track<StanceId>; face?: Track<number> };
   /** On the map of the game: nobody but the survivor is in the picture. */
   alone?: true;
+  /**
+   * On the map of the game, with `way: 0`: the picture is about a place where the player is not. One sees so many metres around `at`, whatever the dark hides there or a room that nobody has been in, and
+   * nobody of the Kept is in it. `much` is how far that holds, 0 to 1, for a picture that begins as the player sees it.
+   */
+  there?: { at: Flat; sees: Track<number>; much?: Track<number> };
   /** On the map of the game: this one of those in the last room is not where the game has them, because `people` has them too. */
   without?: 'vale' | 'warden';
   /** A sheet of water runs up the shore and back: how far from the player its edge is, in metres toward the sea. */
@@ -509,7 +515,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED, ...Object.values(IN_CAVES), AT_BEACON];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {
