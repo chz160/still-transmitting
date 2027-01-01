@@ -3,7 +3,7 @@ import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { awayFor, hardPressed, isHit } from '../sim/systems/danger.ts';
 import { canLift, canMove, type MoveProblem, type StayProblem } from '../sim/systems/relocate.ts';
-import { canPlace, contents, footprint, gapTo, gateAxis, gateTurn, isRuin, pieceById } from '../sim/systems/structures.ts';
+import { canPlace, contents, footprint, gapTo, gateLine, gateTurn, isRuin, pieceById, type GateLine } from '../sim/systems/structures.ts';
 import type { Command, SimEvent, Structure, Turn } from '../sim/types.ts';
 
 export { hardPressed };
@@ -22,6 +22,8 @@ export interface Spot {
   problem: MoveProblem | null;
   /** What was marked out here a moment ago, so that this is no mistake yet. */
   fresh: boolean;
+  /** What decides how it stands, if that is not the player: a gate goes by what is beside it. */
+  by?: GateLine['by'] | undefined;
 }
 
 /** The place button as the thumb has it: went down since the last tick, and is down. */
@@ -56,6 +58,8 @@ export class Placing {
   refused = false;
   /** The thumb came up before the piece was down. */
   hasty = false;
+  /** For so many more seconds it says why the piece cannot be turned. */
+  private saying = 0;
   /** For how many seconds it has been making room, or null. */
   private away: number | null = null;
   private settle = 0;
@@ -85,6 +89,11 @@ export class Placing {
     return this.tool !== 'clear' && (this.tool !== 'move' || this.lifted !== null);
   }
 
+  /** They have tapped on Turn, where it is not theirs to say how the piece stands. */
+  get explains(): boolean {
+    return this.saying > 0;
+  }
+
   start(sim: Sim, tool: Tool): void {
     this.tool = tool;
     this.hasty = false;
@@ -111,13 +120,18 @@ export class Placing {
     this.aim(sim);
   }
 
-  turn(sim: Sim): void {
-    if (!this.on || !this.turns) return;
-    const { spot } = this;
-    // A gate between walls can only look one way or the other, and each tap has to do something.
-    const half = spot?.kind === 'gate' && gateAxis(sim, sim.area, spot.x, spot.y) !== null;
-    this.rot = ((this.rot + (half ? 2 : 1)) % 4) as Turn;
+  /** Returns whether it has been turned. */
+  turn(sim: Sim): boolean {
+    if (!this.on || !this.turns) return false;
+    // A gate in line with its walls looks nearly the same from behind, so turning it around would seem to do nothing.
+    if (this.spot?.by) {
+      this.saying = PLACING.says;
+      this.refused = true;
+      return false;
+    }
+    this.rot = ((this.rot + 1) % 4) as Turn;
     this.aim(sim);
+    return true;
   }
 
   /** Lets go of the button without doing anything: a call came, or the phone was turned. */
@@ -128,6 +142,7 @@ export class Placing {
 
   private swap(): void {
     this.settle = PLACING.settle;
+    this.saying = 0;
     this.laid = null;
     this.release();
   }
@@ -135,6 +150,7 @@ export class Placing {
   /** Call before each tick. Returns what the thumb asks for, to go with that tick. */
   step(sim: Sim, thumb: Thumb): Command | null {
     this.settle = Math.max(0, this.settle - DT);
+    this.saying = Math.max(0, this.saying - DT);
     if (this.tool === null) return null;
     this.look(sim);
     if (this.waiting) return null;
@@ -163,8 +179,11 @@ export class Placing {
     if (tool === 'move') return this.aimMove(sim);
     const { x, y } = this.ahead(sim, tool);
     if (this.laid && (this.laid.x !== x || this.laid.y !== y)) this.laid = null;
-    const rot = tool === 'gate' ? gateTurn(sim, sim.area, x, y, this.rot) : this.rot;
-    this.spot = { kind: tool, x, y, rot, problem: canPlace(sim, tool, x, y, rot), fresh: this.laid !== null };
+    const line = tool === 'gate' ? gateLine(sim, sim.area, x, y) : null;
+    const rot = gateTurn(line, this.rot);
+    const was = this.spot;
+    this.spot = { kind: tool, x, y, rot, problem: canPlace(sim, tool, x, y, rot), fresh: this.laid !== null, by: line?.by };
+    if (!line || was?.x !== x || was.y !== y) this.saying = 0;
   }
 
   private aimMove(sim: Sim): void {
@@ -224,6 +243,8 @@ export class Placing {
     const { spot } = this;
     if (!spot || !(pressed || (held && this.laying))) return null;
     const { kind, x, y, rot } = spot;
+    // Whatever this press leads to is said now.
+    this.saying = 0;
     if (canPlace(sim, kind, x, y, rot)) {
       if (pressed) this.refused = true;
       return null;

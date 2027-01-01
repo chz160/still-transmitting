@@ -14,7 +14,7 @@ import { keptNear } from '../../src/sim/systems/danger.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
 import type { MoveProblem } from '../../src/sim/systems/relocate.ts';
-import { canPlace, footprint } from '../../src/sim/systems/structures.ts';
+import { canPlace, footprint, gateLine } from '../../src/sim/systems/structures.ts';
 import { idleInput, type Command, type Drop, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
 import { openNeeds } from '../../src/ui/blueprints.ts';
@@ -143,7 +143,7 @@ describe('the outline', () => {
     expect(seen).toEqual([0, 1, 2, 3]);
   });
 
-  it('of a gate stands in line with the walls beside it before it is placed, whichever way the player looks, and turning it turns it around', () => {
+  it('of a gate stands in line with the walls beside it before it is placed, whichever way the player looks, and a tap on Turn says why it stays like that', () => {
     for (const [dx, dy, axis] of [[1, 0, 0], [0, 1, 1]] as const) {
       const play = field();
       const { sim, placing } = play;
@@ -155,11 +155,12 @@ describe('the outline', () => {
         const says = `walls along ${axis}, looking ${facing.toFixed(1)}`;
         expect(placing.spot, says).toMatchObject({ x: X, y: Y, problem: null });
         expect(placing.spot!.rot % 2, says).toBe(axis);
+        expect(placing.spot!.by, says).toBe('walls');
         const was = placing.spot!.rot;
-        placing.turn(sim);
-        expect(placing.spot!.rot, says).toBe((was + 2) % 4);
-        placing.turn(sim);
-        expect(placing.spot!.rot, says).toBe(was);
+        expect(tagFor(sim, placing, null)!.html, says).toContain('<b>Gate</b>');
+        expect([placing.turn(sim), placing.refused, placing.spot!.rot], says).toEqual([false, true, was]);
+        expect(tagFor(sim, placing, null)!.html, says).toBe('Walls decide how it stands');
+        placing.refused = false;
       }
       play.run(PLACING.settle + 0.1);
       const { rot } = placing.spot!;
@@ -171,18 +172,56 @@ describe('the outline', () => {
   it('of a gate turns by quarters at a corner, and again once it has left the walls', () => {
     const { sim, placing } = field();
     for (const [dx, dy] of [[1, 0], [0, 1]] as const) raise(sim, 'wall', X + dx, Y + dy);
-    const four = () => [0, 1, 2, 3].map(() => (placing.turn(sim), placing.spot!.rot));
+    const four = () => [0, 1, 2, 3].map(() => (expect(placing.turn(sim)).toBe(true), placing.spot!.rot));
     placing.start(sim, 'gate');
-    expect(placing.spot).toMatchObject({ x: X, y: Y, rot: 1 });
+    expect(placing.spot).toMatchObject({ x: X, y: Y, rot: 1, by: undefined });
     expect(four()).toEqual([2, 3, 0, 1]);
     // Beside the end of the row, and then in the open.
     standAt(sim, X + 1.5, Y - 1.5, Math.PI / 2);
     placing.aim(sim);
-    expect(placing.spot).toMatchObject({ x: X + 1, y: Y - 1, rot: 1 });
+    expect(placing.spot).toMatchObject({ x: X + 1, y: Y - 1, rot: 1, by: 'walls' });
+    expect(placing.turn(sim)).toBe(false);
+    expect(placing.explains).toBe(true);
     standAt(sim, X - 2.5, Y + 0.5, Math.PI);
     placing.aim(sim);
-    expect(placing.spot!.rot).toBe(1);
+    expect([placing.spot!.rot, placing.spot!.by, placing.explains]).toEqual([1, undefined, false]);
     expect(four()).toEqual([2, 3, 0, 1]);
+  });
+
+  it('says for a moment why a gate cannot be turned, until something else is to be said, and of land that it is the land', () => {
+    const play = field();
+    const { sim, placing } = play;
+    raise(sim, 'wall', X + 1, Y);
+    play.take('gate');
+    const words = () => tagFor(sim, placing, null)!.html;
+    placing.turn(sim);
+    play.run(PLACING.says - 0.1);
+    expect(words()).toBe('Walls decide how it stands');
+    play.run(0.2);
+    expect(words()).toContain('<b>Gate</b>');
+    // A press for placing that does nothing says why itself.
+    raise(sim, 'storage', X, Y);
+    placing.turn(sim);
+    expect(words()).toBe('Walls decide how it stands');
+    play.tap();
+    expect(words()).toContain('Something is here');
+    // Anything but a gate can be turned there.
+    play.take('wall');
+    expect([placing.spot!.by, placing.turn(sim)]).toEqual([undefined, true]);
+
+    const wide = new Play(bare(newGame({ seed: 1, area: 'island', peaceful: true })));
+    const a = wide.sim.area;
+    for (let y = 2; y < a.h - 2; y++) for (let x = 2; x < a.w - 2; x++) {
+      if (gateLine(wide.sim, a, x, y)?.axis !== 0) continue;
+      standAt(wide.sim, x + 0.5, y + 1.5, -Math.PI / 2);
+      if (canPlace(wide.sim, 'gate', x, y, 0) || !canStand(wide.sim, a, x + 0.5, y + 1.5, 0.3, heightAt(a, x, y))) continue;
+      wide.placing.start(wide.sim, 'gate');
+      expect(wide.placing.spot).toMatchObject({ x, y, by: 'land' });
+      expect(wide.placing.turn(wide.sim)).toBe(false);
+      expect(tagFor(wide.sim, wide.placing, null)!.html).toBe('Land decides how it stands');
+      return;
+    }
+    expect.unreachable('no such place on the island');
   });
 
   it('says why nothing can be placed there, and a press there places nothing', () => {

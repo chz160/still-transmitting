@@ -132,7 +132,7 @@ export class StructureMap {
       this.due = Math.min(this.due, s.burns!);
     }
     // Here and not where they are drawn: so it holds for walls that come later and for games from before, and everything that draws a gate has only to go by its `rot`.
-    for (const s of sim.state.structures) if (s.kind === 'gate') s.rot = gateTurn(sim, sim.areaOf(s.area), s.x, s.y, s.rot);
+    for (const s of sim.state.structures) if (s.kind === 'gate') s.rot = gateTurn(gateLine(sim, sim.areaOf(s.area), s.x, s.y), s.rot);
   }
 
   /** What is built or marked out on a tile. */
@@ -178,25 +178,29 @@ function closedByLand(a: Area, x: number, y: number, dx: number, dy: number): bo
   return a.ground[t] === G.wall || a.ground[t] === G.deep || a.solid[t] !== 0 || Math.abs(heightAt(a, x + dx, y + dy) - heightAt(a, x, y)) > 1;
 }
 
+/** What decides along which axis a gate stands, and which: 0 for x, 1 for y, as in `rot % 2`. */
+export interface GateLine {
+  axis: 0 | 1;
+  by: 'walls' | 'land';
+}
+
 /**
- * Along which axis a gate on this tile has to stand so that it is in line with what is beside it: 0 for x, 1 for y, as in `rot % 2`. Null if that decides nothing, as at a corner or in the open.
+ * How a gate on this tile has to stand so that it is in line with what is beside it. Null if that decides nothing, as at a corner or in the open.
  * The axis with more walls and gates has it, be they ruined or only marked out. If both have as many, it is the one on which the gate closes a gap.
  */
-export function gateAxis(sim: Sim, a: Area, x: number, y: number): 0 | 1 | null {
+export function gateLine(sim: Sim, a: Area, x: number, y: number): GateLine | null {
   const wall = (dx: number, dy: number): boolean => {
     const s = sim.base.at(a, (y + dy) * a.w + x + dx);
     return s !== null && FENCES.has(s.kind);
   };
   const shut = (dx: number, dy: number): boolean => wall(dx, dy) || closedByLand(a, x, y, dx, dy);
-  const more = (Number(wall(-1, 0)) + Number(wall(1, 0)) - Number(wall(0, -1)) - Number(wall(0, 1))) || Number(shut(-1, 0) && shut(1, 0)) - Number(shut(0, -1) && shut(0, 1));
-  return more > 0 ? 0 : more < 0 ? 1 : null;
+  const walls = Number(wall(-1, 0)) + Number(wall(1, 0)) - Number(wall(0, -1)) - Number(wall(0, 1));
+  const more = walls || Number(shut(-1, 0) && shut(1, 0)) - Number(shut(0, -1) && shut(0, 1));
+  return more ? { axis: more > 0 ? 0 : 1, by: walls ? 'walls' : 'land' } : null;
 }
 
-/** How a gate stands on this tile that was turned like this: in line with what is beside it, and otherwise as it was turned. Two that look opposite ways still do afterwards. */
-export function gateTurn(sim: Sim, a: Area, x: number, y: number, rot: Turn): Turn {
-  const axis = gateAxis(sim, a, x, y);
-  return axis === null ? rot : (((rot & 2) | axis) as Turn);
-}
+/** How a gate stands that was turned like this: in line with what is beside it, and otherwise as it was turned. */
+export const gateTurn = (line: GateLine | null, rot: Turn): Turn => (line ? (((rot & 2) | line.axis) as Turn) : rot);
 
 /**
  * Whether the player sees what happens at a place, be it to somebody or to something built. Whatever is tall hides its own middle, so any side of

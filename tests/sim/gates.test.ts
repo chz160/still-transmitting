@@ -5,8 +5,9 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, hashState, openSave, seal } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { dismantle } from '../../src/sim/systems/build.ts';
-import { canPlace, gateAxis, hurtStructure } from '../../src/sim/systems/structures.ts';
+import { canPlace, gateLine, hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { GameState, Structure, Turn } from '../../src/sim/types.ts';
+import { G, type Area } from '../../src/sim/world/area.ts';
 import { bare, FIELD, mark, raise, standAt, tryRaise } from '../helpers/build.ts';
 import { die, next, reload } from '../helpers/ruins.ts';
 
@@ -69,7 +70,7 @@ describe('a gate beside walls', () => {
     }
   });
 
-  it('still looks one way or the other, so that it can be turned around', () => {
+  it('keeps the side that it looks to', () => {
     const sim = field();
     beside(sim, WEST);
     const seen = TURNS.map((rot) => {
@@ -109,8 +110,10 @@ describe('a gate beside walls', () => {
     const a = sim.area;
     const found = new Set<number>();
     for (let y = 2; y < a.h - 2 && found.size < 2; y++) for (let x = 2; x < a.w - 2 && found.size < 2; x++) {
-      const axis = gateAxis(sim, a, x, y);
-      if (axis === null || found.has(axis)) continue;
+      const line = gateLine(sim, a, x, y);
+      if (!line || found.has(line.axis)) continue;
+      const { axis } = line;
+      expect(line.by).toBe('land');
       standAt(sim, x + 0.5, y + 1.5);
       if (canPlace(sim, 'gate', x, y, 0)) continue;
       found.add(axis);
@@ -123,6 +126,46 @@ describe('a gate beside walls', () => {
       sim.base.refresh();
     }
     expect(found.size).toBe(2);
+  });
+});
+
+describe('land on both sides of a gate', () => {
+  /** The same map with something else on these two sides of the gate. */
+  const shaped = (sim: Sim, sides: Side[], change: (a: Area, tile: number) => void): Area => {
+    const a = { ...sim.area, ground: sim.area.ground.slice(), solid: sim.area.solid.slice(), height: sim.area.height.slice() };
+    for (const [dx, dy] of sides) change(a, (Y + dy!) * a.w + X + dx!);
+    return a;
+  };
+  const at = (sim: Sim, a: Area = sim.area) => gateLine(sim, a, X, Y);
+  const LAND: [string, (a: Area, tile: number) => void][] = [
+    ['deep water', (a, t) => (a.ground[t] = G.deep)],
+    ['rock', (a, t) => (a.ground[t] = G.wall)],
+    ['a landmark to see over', (a, t) => (a.solid[t] = 1)],
+    ['a landmark that hides what is behind it', (a, t) => (a.solid[t] = 2)],
+    ['a cliff going up', (a, t) => (a.height[t]! += 2)],
+    ['a cliff going down', (a, t) => (a.height[t]! -= 2)],
+  ];
+  it.each(LAND)('%s: decides where it closes the gap, alone or together with a wall, and not on one side only', (_, change) => {
+    for (const [pair, across, axis] of [[[WEST, EAST], NORTH, 0], [[NORTH, SOUTH], EAST, 1]] as const) {
+      const sim = field();
+      expect(at(sim)).toBeNull();
+      expect(at(sim, shaped(sim, [...pair], change))).toEqual({ axis, by: 'land' });
+      for (const side of pair) expect(at(sim, shaped(sim, [side], change))).toBeNull();
+      // A corner of two walls, and the land goes on with one of them.
+      beside(sim, pair[0]);
+      beside(sim, across);
+      expect(at(sim)).toBeNull();
+      expect(at(sim, shaped(sim, [pair[1]], change))).toEqual({ axis, by: 'land' });
+    }
+  });
+
+  it('does not decide where somebody can walk on, nor against a wall', () => {
+    const sim = field();
+    for (const change of [(a: Area, t: number) => void (a.height[t]! += 1), (a: Area, t: number) => void (a.height[t]! -= 1), (a: Area, t: number) => void (a.ground[t] = G.shallow)]) {
+      expect(at(sim, shaped(sim, [WEST, EAST], change))).toBeNull();
+    }
+    beside(sim, NORTH);
+    expect(at(sim, shaped(sim, [WEST, EAST], (a, t) => (a.ground[t] = G.deep)))).toEqual({ axis: 1, by: 'walls' });
   });
 });
 
