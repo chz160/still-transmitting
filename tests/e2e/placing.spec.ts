@@ -926,3 +926,74 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
     });
   }
 }
+
+test.describe('shut in by what is built', () => {
+  /** Walls on all sides of the player, and one who goes round outside. */
+  const shutIn = (page: Page, kind: StructureKind = 'wall') => page.evaluate(({ kind, x, y }) => {
+    const { sim } = window.__game;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) if (dx || dy) sim.state.structures.push({ id: 750 + dx * 3 + dy, area: sim.area.id, kind, x: x - 1 + dx, y: y + dy, rot: 0, put: { wood: 2 }, done: true, solid: true, hp: 100, ...(kind === 'storage' && { box: [] }) });
+    }
+    sim.base.refresh();
+  }, { kind, ...AT });
+  const said = (page: Page) => page.evaluate(() => (window.__frames(2), document.querySelector('.toasts')!.textContent));
+  const east = (page: Page) => page.evaluate(({ x, y }) => window.__game.sim.state.structures.some((s) => s.x === x && s.y === y), AT);
+
+  test('a player is told of Take down, and gets out with it while a Watcher goes round outside', async ({ page }) => {
+    await start(page);
+    await visit(page, 4, 'circle');
+    await shutIn(page);
+    expect(await said(page)).toBe('Shut in? Take down a piece: bag, Build');
+    await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
+    // They go round for as long as they like.
+    await frames(page, 600);
+    expect(await page.evaluate(() => window.__game.sim.state.kept[0]!.mode)).not.toMatch(/watch|flee|down/);
+    await button(page, 'bag').tap();
+    await page.locator('[data-tab=build]').tap();
+    await does(page, 'clear').tap();
+    await frames(page, 20);
+    // Said once, and nothing about danger.
+    expect(await said(page)).toBe('');
+    expect(await small(page)).toEqual(['cancel', 'place']);
+    await face(page, 0);
+    await press(page, 'place');
+    await frames(page, 40);
+    await page.mouse.up();
+    expect(await east(page)).toBe(false);
+    // With a way out it is as for everybody else: the dodge button is there again.
+    await visit(page, 4, 'circle');
+    await frames(page, 2);
+    expect(await small(page)).toEqual(['bag', 'dodge']);
+    await page.evaluate(() => void (window.__game.sim.state.kept = []));
+    await page.keyboard.down('KeyD');
+    await frames(page, 60);
+    await page.keyboard.up('KeyD');
+    expect(await page.evaluate(({ x }) => window.__game.sim.state.player.x - x, AT)).toBeGreaterThan(1.5);
+  });
+
+  test('the dodge button is back for as long as an arm is up, and then Take down', async ({ page }) => {
+    await start(page);
+    await shutIn(page, 'storage');
+    await frames(page, 2);
+    await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
+    await page.evaluate(() => window.__game.placing.start(window.__game.sim, 'clear'));
+    await visit(page, 2, 'circle');
+    await frames(page, 2);
+    expect(await small(page)).toEqual(['cancel', 'place']);
+    await visit(page, 2, 'strike');
+    await frames(page, 2);
+    expect(await small(page)).toEqual(['bag', 'dodge']);
+    await expect(button(page, 'dodge')).toHaveClass(/now/);
+    expect(await said(page)).toBe('');
+    // The arm stays up until the page says otherwise, and after that somebody still goes round.
+    await page.evaluate(() => {
+      const { sim } = window.__game;
+      for (let i = 0; i < 100; i++) {
+        const { x, y } = sim.state.player;
+        Object.assign(sim.state.kept[0]!, { mode: i < 10 ? 'strike' : 'circle', t: 0, until: 99, x: x + 2, y });
+        window.__frames(1);
+      }
+    });
+    expect(await small(page)).toEqual(['cancel', 'place']);
+  });
+});

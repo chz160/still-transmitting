@@ -111,7 +111,8 @@ bot ───────────────┘                            
   `ui/recipes.ts` (`atStation` tells which ones go first). The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
 - **Placing, moving and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
   it before each tick what the thumb wants (`step` gives a command or nothing) and lets it aim after the tick, so a press does what the outline showed.
-  `hardPressed` decides when it makes room for a fight: for one that is coming, and for one that is near and seen. `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
+  `hardPressed` decides when it makes room for a fight: for one that is coming, and for one that is near and seen. Around somebody who is shut in by what is built only a blow
+  does (`awayFor` in `systems/danger.ts`, which the bot asks too). `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
   outline is drawn by `render/ghost.ts` from `engine.outline`, over everything else and with its own light. None of this is in the save.
   A piece that is being moved (`lifted`) is only in the player's mind: the sim learns of it from the one command `relocate` that puts it down, so nothing can be lost in between. `canLift` and `canMove`
   (`systems/relocate.ts`) answer the screen and the command alike. Which kinds can be moved is `movable` in `STRUCTURES`. `systems/danger.ts` says who is a reason to wait.
