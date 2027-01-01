@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TIME } from '../../src/data/light.ts';
 import { SIGNAL, SIGNAL_TOLD } from '../../src/data/signal.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { readTold } from '../../src/platform/told.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { findOf } from '../../src/sim/systems/signal.ts';
+import { dayNumber } from '../../src/sim/systems/time.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { SignalWords } from '../../src/ui/signalWords.ts';
@@ -22,7 +24,7 @@ const seconds = (sim: Sim, s: number) => void (sim.state.tick += s * TICK_RATE);
 function hears(w: SignalWords, sim: Sim, { far = 60, free = true as boolean | ((again: boolean) => boolean) } = {}): boolean {
   seconds(sim, SIGNAL.every.day);
   const { x, y } = sim.state.player;
-  const [e] = w.tell(sim, [{ type: 'signal', x: x + far, y, first: false }], typeof free === 'function' ? free : () => free);
+  const [e] = w.tell(sim, [{ type: 'signal', x: x + far, y, first: false }], (_, again) => (typeof free === 'function' ? free(again) : free));
   return e!.type === 'signal' && e!.first;
 }
 const often = (w: SignalWords, sim: Sim, times: number) => Array.from({ length: times }, () => hears(w, sim));
@@ -32,33 +34,77 @@ function goes(w: SignalWords, sim: Sim, by: number, s = 20): void {
   seconds(sim, s);
   w.tell(sim, [], () => true);
 }
+/** The next morning. */
+const sleeps = (sim: Sim) => seconds(sim, TIME.day);
 const next = (sim: Sim) => void sim.state.player.nth++;
 const THERE = 60 - SIGNAL.near.land + 1;
 
 describe('the words about the signal', () => {
   it('come with the first signals of a survivor who does not follow them, and then no more', () => {
-    expect(SIGNAL_TOLD.times).toBeGreaterThan(1);
-    const w = new SignalWords();
-    expect(often(w, game(), SIGNAL_TOLD.times + 3)).toEqual([...Array(SIGNAL_TOLD.times).fill(true), false, false, false]);
-  });
-
-  it('do not come again to whoever has followed it', () => {
+    expect(SIGNAL_TOLD).toMatchObject({ times: 3, together: 2 });
     const w = new SignalWords();
     const sim = game();
-    expect(hears(w, sim)).toBe(true);
-    goes(w, sim, THERE);
-    expect(often(w, sim, 4)).toEqual([false, false, false, false]);
+    // Two on the first day, and the third not before the second.
+    expect(often(w, sim, 4)).toEqual([true, true, false, false]);
+    expect(dayNumber(sim)).toBe(1);
+    expect(often(w, sim, 3)).toEqual([true, false, false]);
+    expect(dayNumber(sim)).toBe(2);
+    sleeps(sim);
+    expect(often(w, sim, 3)).toEqual([false, false, false]);
+  });
+
+  it('have the third wait for a day after the second, whichever day that was, also after a reload', () => {
+    const sim = game();
+    expect(hears(new SignalWords(), sim)).toBe(true);
+    sleeps(sim);
+    expect(often(new SignalWords(), sim, 2)).toEqual([true, false]);
+    sleeps(sim);
+    expect(often(new SignalWords(), sim, 2)).toEqual([true, false]);
+  });
+
+  it('do not come again to whoever has followed it twice, but do after once, which may be luck', () => {
+    expect(SIGNAL_TOLD.follows).toBe(2);
+    for (const walks of [1, 2]) {
+      const w = new SignalWords();
+      const sim = game(walks);
+      for (let i = 0; i < walks; i++) {
+        hears(w, sim, { free: i === 0 });
+        goes(w, sim, THERE);
+      }
+      expect(hears(w, sim), `walks: ${walks}`).toBe(walks === 1);
+      sleeps(sim);
+      expect(hears(w, sim), `walks: ${walks}, the next day`).toBe(walks === 1);
+    }
+  });
+
+  it('count every walk there once, and go on counting after a reload', () => {
+    const sim = game();
+    for (const n of [1, 2]) {
+      const w = new SignalWords();
+      hears(w, sim);
+      goes(w, sim, THERE);
+      goes(w, sim, 0);
+      expect(readTold(sim.state.seed).filter((s) => s.startsWith('signal followed'))).toHaveLength(n);
+    }
+    expect(hears(new SignalWords(), sim)).toBe(false);
   });
 
   it('come once to every new survivor also if one before has followed it, and as often as to the first if none has', () => {
     for (const followed of [true, false]) {
       const w = new SignalWords();
       const sim = game(followed ? 3 : 4);
-      hears(w, sim);
-      if (followed) goes(w, sim, THERE);
+      for (let i = 0; i < SIGNAL_TOLD.follows; i++) {
+        hears(w, sim);
+        if (followed) goes(w, sim, THERE);
+      }
       for (let i = 0; i < 2; i++) {
         next(sim);
-        expect(often(w, sim, 4), `followed: ${followed}`).toEqual(followed ? [true, false, false, false] : [true, true, true, false]);
+        const all = [hears(w, sim)];
+        for (let day = 0; day < 3; day++) {
+          sleeps(sim);
+          all.push(hears(w, sim));
+        }
+        expect(all, `followed: ${followed}`).toEqual(followed ? [true, false, false, false] : [true, true, true, false]);
       }
     }
   });
@@ -79,7 +125,7 @@ describe('the words about the signal', () => {
       const w = new SignalWords();
       const sim = game();
       act(w, sim);
-      expect(readTold(sim.state.seed).includes('signal followed'), what).toBe(followed);
+      expect(readTold(sim.state.seed).includes('signal followed 1'), what).toBe(followed);
     }
   });
 
@@ -89,6 +135,8 @@ describe('the words about the signal', () => {
     expect(hears(w, sim, { free: false })).toBe(false);
     const first = (again: boolean) => !again;
     expect([hears(w, sim, { free: first }), hears(w, sim, { free: first }), hears(w, sim)]).toEqual([true, false, true]);
+    sleeps(sim);
+    expect([hears(w, sim, { free: first }), hears(w, sim)]).toEqual([false, true]);
     next(sim);
     expect(hears(w, sim, { free: first })).toBe(true);
   });
@@ -114,7 +162,9 @@ describe('the words about the signal', () => {
   it('are counted on after a reload, and begin anew in a new game', () => {
     const sim = game();
     expect(hears(new SignalWords(), sim)).toBe(true);
-    expect(often(new SignalWords(), sim, 3)).toEqual([true, true, false]);
+    expect(often(new SignalWords(), sim, 2)).toEqual([true, false]);
+    sleeps(sim);
+    expect(often(new SignalWords(), sim, 2)).toEqual([true, false]);
     expect(often(new SignalWords(), game(4), 1)).toEqual([true]);
   });
 

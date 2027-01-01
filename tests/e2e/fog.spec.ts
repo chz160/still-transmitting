@@ -199,7 +199,7 @@ test.describe('the beacon', () => {
       expect(h.pan, h.name).toBeGreaterThan(0.9);
     }
     // The lamps show the flash. The line of the warning has its mark, too.
-    expect(film.warning.marks).toContain('beacon');
+    expect(film.warning.marks).toContain('voice');
   });
 });
 

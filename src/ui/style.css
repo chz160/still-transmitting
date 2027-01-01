@@ -926,8 +926,15 @@ svg {
 .hud.still .toast:is(.radio, .once, .ear) {
   animation-play-state: paused;
 }
-.hud.still .middle {
+.hud.still :is(.middle, .cues .spoken) {
   visibility: hidden;
+}
+.hud.still .cues .spoken {
+  animation-play-state: paused;
+}
+/* On top if there should be no room at all: the words on the screen are about it. */
+.cues .spoken {
+  z-index: 1;
 }
 /* With reduced motion: the same time to read, without the slide. */
 @keyframes toast-still {
@@ -1016,12 +1023,18 @@ svg {
   font: 900 24px/1 system-ui, sans-serif;
 }
 /* The beacon: an arrow to where it leads, and two waves behind it. Not a drop, and not in a colour that anybody else has. The waves bend the way it points: the other way round it is a loudspeaker, which points to the wrong side. */
-.cues i[data-look='beacon'] {
+.cues i:is([data-look='beacon'], [data-look='voice']) {
   border: 0;
   border-radius: 0;
   box-shadow: none;
   rotate: var(--turn);
+}
+.cues i[data-look='beacon'] {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%230b2226' stroke-width='4'%3E%3Cpath d='M6.400 6.800a9 9 0 0 1 0 10.400M2.600 7.600a8.500 8.500 0 0 1 0 8.800'/%3E%3Cpath d='M9.600 2.600L22 12L9.600 21.400L13.200 12z' fill='%230b2226' stroke-width='3.600'/%3E%3C/g%3E%3Cg stroke='%23a6f5e4' stroke-width='2'%3E%3Cpath d='M6.400 6.800a9 9 0 0 1 0 10.400M2.600 7.600a8.500 8.500 0 0 1 0 8.800'/%3E%3Cpath d='M9.600 2.600L22 12L9.600 21.400L13.200 12z' fill='%23a6f5e4' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The warning at the mast: a point and three waves that come from it. It says from where, and not to go there. */
+.cues i[data-look='voice'] {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cg stroke='%230b2226' stroke-width='4.500'%3E%3Cpath d='M16.300 7.800a6 6 0 0 0 0 8.400M12.700 4.200a11 11 0 0 0 0 15.600M9.900 1.400a15 15 0 0 0 0 21.200'/%3E%3Cpath d='M20.500 12h.01' stroke-width='7'/%3E%3C/g%3E%3Cg stroke='%23a6f5e4' stroke-width='2'%3E%3Cpath d='M16.300 7.800a6 6 0 0 0 0 8.400M12.700 4.200a11 11 0 0 0 0 15.600M9.900 1.400a15 15 0 0 0 0 21.200'/%3E%3Cpath d='M20.500 12h.01' stroke-width='4.500'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
 @keyframes mark {
   0% {

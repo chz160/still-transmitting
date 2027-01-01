@@ -1293,7 +1293,7 @@ class Game {
     this.gathering.update(null, 0, 0);
     this.wire.clear();
     this.loudness.clear();
-    this.hud.marks.clear();
+    this.hud.leaveMap();
   }
 
   private layout(): void {
@@ -1353,8 +1353,13 @@ class Game {
         this.engine.onEvents(this.sim.events);
         // A low need may wait for its card, and its sound with it.
         // One thing to read at a time goes for the words about the signal as well. The first ones ask for no more than that, for nobody should have to wait for them.
-        const told = this.signalWords.tell(this.sim, this.cards.tell(this.sim, this.waits), (again) => !this.hud.instructs && (!again || this.cards.mayTalk(this.sim, this.waits)));
-        this.hud.onEvents(told, findOf(this.sim));
+        const find = findOf(this.sim);
+        const told = this.signalWords.tell(this.sim, this.cards.tell(this.sim, this.waits), (e, again) => {
+          if (this.hud.instructs || (again && !this.cards.mayTalk(this.sim, this.waits))) return false;
+          const { right, up } = this.engine.bearing(e.x, e.y);
+          return this.hud.hasRoomForArrow(right, up, find);
+        });
+        this.hud.onEvents(told, find);
         if (this.hud.explains) this.cards.spoke();
         this.banner.onEvents(this.sim.events);
         this.react(told);
@@ -1913,7 +1918,7 @@ class Game {
         // Not through `playAt` either: it comes from far off, and is as loud wherever it leads.
         case 'signal': {
           const b = this.engine.bearing(e.x, e.y);
-          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined);
+          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined, e.first);
           this.sound.play('signal', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
           break;
         }

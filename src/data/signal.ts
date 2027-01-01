@@ -25,10 +25,14 @@ export const SIGNAL = {
 
 /** Who gets `SIGNAL_WORDS`, and what counts as following the signal. A player who missed them among all that is new took it for a sound of the place (#200). */
 export const SIGNAL_TOLD = {
-  /** To one survivor at most, with one signal each, as long as nobody in this game has followed it. Once somebody has, or without tips, every survivor is told once. */
+  /** To one survivor at most, with one signal each, as long as nobody in this game follows it. Once that is so, or without tips, every survivor is told once. */
   times: 3,
+  /** So many of them may come on one day. Each after that waits for a later day than the one before it, for whoever has too much else to think of at first. */
+  together: 2,
+  /** They follow it once they have got there so often. Once may be luck. */
+  follows: 2,
   /**
-   * Followed: heard from at least so many metres away, and within so many seconds they are so close to where it leads that it keeps quiet (`near`). To have come some way nearer says little: of 24 players
+   * Got there: heard from at least so many metres away, and within so many seconds they are so close to where it leads that it keeps quiet (`near`). To have come some way nearer says little: of 24 players
    * who only wandered about for seven minutes, 21 had come 25 m nearer at some time, and 8 had got there.
    */
   from: 25,
