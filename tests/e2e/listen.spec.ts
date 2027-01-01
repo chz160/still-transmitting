@@ -401,5 +401,5 @@ test('the sounds of the whole game take little memory', async () => {
   const mb = await page.evaluate(() => window.__audio.bank.bytes / 1024 / 1024);
   console.log(`all sounds: ${mb.toFixed(1)} MB`);
   expect(mb).toBeLessThan(16);
-  expect(Object.keys(MARKS).length).toBe(7);
+  expect(Object.keys(MARKS).length).toBe(8);
 });

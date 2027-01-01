@@ -3,7 +3,7 @@ import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { rightCount } from '../../src/sim/systems/puzzles.ts';
+import { freshPuzzle, rightCount } from '../../src/sim/systems/puzzles.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { solidGround } from '../../src/sim/world/area.ts';
@@ -77,6 +77,8 @@ export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): 
   sim.step({ ...idleInput(), commands: [{ type: 'report', count }] });
   return [...sim.events];
 }
+/** The cage stands open and nothing else has been done, as for somebody who had the machete before there was a puzzle. For tests about something else. */
+export const openCage = (sim: Sim): void => void (sim.state.puzzles.tidewell = { ...freshPuzzle(), open: true });
 /** The whole of it, by day. */
 export function solve(sim: Sim): void {
   for (const id of ['tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);

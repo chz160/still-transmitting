@@ -61,7 +61,10 @@ describe('the steps of a puzzle', () => {
       const next = structuredClone(at);
       for (let more = true; more; ) {
         more = false;
-        for (const s of all) if (canDoIn(table, next, s)) ((more = true), doIn(table, next, s, 1));
+        for (const s of all) if (canDoIn(table, next, s)) {
+          more = true;
+          doIn(table, next, s, 1);
+        }
       }
       return isDoneIn(table, next, last);
     };

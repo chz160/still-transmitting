@@ -3,7 +3,7 @@
 > **SPOILERS. This document gives away every puzzle, every solution and part of the story.**
 > If you want to play Still Transmitting and find things out for yourself, stop here. That goes for you too, Noah, if you want to be surprised: the questions for you are in section 14, and they give nothing away.
 
-Design for #203. Nothing of this is built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17.
+Design for #203. **The shared part and the Tidewell are built (#205); what became different there, and why, is in section 15.** The other three are not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17.
 
 ## 1. In short
 
@@ -449,3 +449,40 @@ Without spoilers. Each has a recommendation, and work can start on it without an
 3. **The last cave asks for a walk back across part of the island,** about half a minute each way. Is that in your spirit of the old quest games? *Recommended: yes. It is the only one.*
 4. **A first playthrough grows to about three and a half hours in the middle,** by estimate. Is that what you want before the release? *Recommended: yes. It was the reason for the puzzles.*
 5. **Do you want to be surprised?** Then do not read the pull requests of the last two caves, and we ask you only after you have played them. *Recommended: yes.*
+
+## 15. What became different when it was built
+
+### The shared part and the Tidewell (#205)
+
+Where this section and those above differ, this one is right.
+
+**What the player finds**
+
+| Design | Built | Why |
+|---|---|---|
+| Panels beside the path, 7 m from the mouth, as a mesh of their own | On the ledge of rock at the left of the mouth, about 3 m from it, in one rack with a meter, and a part of the mesh of the landmark | At 7 m the ground belongs to the map, and in a game that is under way somebody may have built there. The ledge was solid already, so no map changes and no game can have anything in the place. It also costs no draw call in the heaviest scene |
+| "Needle at zero" on the panels | A round meter with a needle beside them | On a phone it could not be seen on the panel itself |
+| The lamps of the Kept burn in the counted rooms | There are embers in tins now | Somebody who counts "lamps that burn" would have counted them, and would have been right. What is to be counted is now one kind of thing: white, high on a bracket of its own, always with a frame, and dark with broken glass if it is dead |
+| 12 lamps | 12 that are asked about, and 3 more at the way in that are always whole | The wave has to begin right beside the one who throws the lever. In the first version the nearest lamp was out of the picture, and the best moment of the cave could only be heard |
+| The lamps come on | The picture draws back for it, to about 0.6 of its size and some of the way towards the middle of the lamps, for as long as they come on (about 9 s), and comes back at once when somebody walks on. Not with "less shaking" | Without that 4 of the 15 lamps could be seen, and the moment told nobody how large the cave is. It is the only time that somebody sees it |
+| Each lamp is heard | Only those in the picture | A sound from outside of it needs a mark at the edge, and nine marks in a row looked like an attack |
+| "Wipe" is held for 3 s | One press is enough, and it goes on by itself. Walking off or a blow ends it. A thumb that stays down goes on to the next panel | Holding a thumb still for 3 times 3 s is the kind of work that wiping is, but not one that a phone should ask for. Whoever holds the button, as everywhere else, notices no difference |
+| The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing | The box is beside the way out. Somebody who tapped twice stood outside, while inside the lamps came on |
+| The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
+| After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
+| Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
+| The mouth room | A little wider, for the box. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
+| The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
+| The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
+
+**Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
+
+**How it is kept**
+- `steps` is a record from step to tick and not a list, because the wave, the wait for the sun and the statistics all ask *when*. Besides that a puzzle keeps which stations somebody has touched (`seen`, for the map), the seconds since the last step (`idle`), the day on which they were last there (`day`), the lamps that they have looked at (`lamps`), whether it stood open from before (`open`) and who told the right number (`by`).
+- `tideAsk`, the question has been read, is a step of its own: the picture in the journal begins with it, and it shows whether people stop before the question or at it.
+- `thin` also has `from`, because the first 2 s are different. Everybody who has died keeps what was on their ring (`ring` in `fallen`), for the sentence in the journal.
+- Each finished step is one event, `solved`, with the cave and the name of the step.
+
+**What was left open and is decided:** the lever makes no noise that the Kept would come for. The lifted heads are a warning, and an attack right after it, in the first puzzle of the game, would teach people never to touch a lever again. Somebody without a radio sees and hears nothing of the thin note, only the Kept.
+
+**Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.

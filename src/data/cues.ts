@@ -144,18 +144,18 @@ export const SOUND_CUES = {
   signal: { mark: 'beacon', far: true },
   /** Its note while somebody takes power from it. */
   thin: { told: 'the mark of the beacon with broken waves, for as long as it lasts, and the Kept lift their heads' },
-  /* The stations of the puzzles */
+  /* The stations of the puzzles. All of them are right where the player has a hand on them, so none has a mark, which would say that somebody is there. */
   /** The big lever stays up, or falls back on its stop. */
-  clack: { mark: 'call' },
-  drops: { mark: 'call' },
+  clack: { told: 'the lever that stays up, and the lamps that come on' },
+  drops: { told: 'the lever that falls back, and a line' },
   /** Something outside has power again. Heard from wherever the player is. */
   mains: { told: 'a line on the screen, a mark at the edge on the side where it is, and a needle that moves' },
-  wipe: { mark: 'call' },
+  wipe: { told: 'the button that fills up, dust, and a clean panel' },
   /** A lamp of the expedition comes on. */
   lampOn: { told: 'the lamp itself and its light. One that is outside of the picture is not heard' },
-  cage: { mark: 'call' },
+  cage: { told: 'the door of wire that stands open' },
   /** The door of the cell goes up by itself. */
-  slides: { mark: 'call' },
+  slides: { told: 'the door that is gone' },
   /** The screen has heard what it wanted, or not. */
   agrees: { told: 'another page' },
   denied: { told: 'a line in the place of the question, and a frame around it' },

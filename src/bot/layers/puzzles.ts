@@ -43,7 +43,7 @@ export class Puzzles implements Layer {
       const key = `${l.x},${l.y}`;
       this.lamps.set(key, { ...l, sure: l.sure || this.lamps.get(key)?.sure === true });
     }
-    if (hands.laid === 'tideScreen') this.seen.get('tideScreen')?.wants ? (this.asked = true) : (this.tried = true);
+    if (hands.laid === 'tideScreen') this[this.seen.get('tideScreen')?.wants ? 'asked' : 'tried'] = true;
     if (hands.dropped) this.dropped = true;
     if (hands.opened) this.caged = false;
   }

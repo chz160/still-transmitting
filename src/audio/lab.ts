@@ -1,8 +1,7 @@
 import type { Stage } from '../data/attention.ts';
 import type { SoundName } from '../data/cues.ts';
 import type { Mood } from '../data/music.ts';
-import { BED_NAMES, type Bed } from '../data/sounds.ts';
-import { LIVE } from '../data/sounds.ts';
+import { BED_NAMES, LIVE, type Bed } from '../data/sounds.ts';
 import { Bank, CLIP_NAMES, type ClipName } from './clips.ts';
 import { Mixer, silence, type Levels, type PlayOptions, type Volumes } from './mixer.ts';
 import { Score } from './score.ts';
@@ -33,11 +32,15 @@ export class Lab {
   readonly bank = new Bank();
   readonly names = { clips: CLIP_NAMES, beds: BED_NAMES, kept: CLIP_NAMES.filter((n) => !LIVE.has(n)) };
   private ready: Promise<void> | null = null;
+  /** What the game does not keep, for whoever wants to measure it all the same. */
+  private spare = new Bank();
+  private others: Promise<void> | null = null;
 
   /** One sound by itself, as it lies in memory. */
   async clip(name: ClipName): Promise<{ rate: number; data: string }> {
     await (this.ready ??= this.bank.all());
-    const { buffer, from, seconds } = this.bank.clips.get(name)!;
+    if (LIVE.has(name)) await (this.others ??= this.spare.make(CLIP_NAMES.filter((n) => LIVE.has(n))));
+    const { buffer, from, seconds } = (LIVE.has(name) ? this.spare : this.bank).clips.get(name)!;
     const at = Math.round(from * buffer.sampleRate);
     return { rate: buffer.sampleRate, data: pack(buffer.getChannelData(0).slice(at, at + Math.round(seconds * buffer.sampleRate))) };
   }

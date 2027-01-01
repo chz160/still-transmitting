@@ -65,7 +65,9 @@ export class Bank {
 
   /** Makes everything but the beds, which are made when they are first heard. */
   fill(): Promise<void> {
-    const order = [...FIRST, ...CLIP_NAMES.filter((n) => !FIRST.includes(n) && !LIVE.has(n))];
+    return this.make([...FIRST, ...CLIP_NAMES.filter((n) => !FIRST.includes(n) && !LIVE.has(n))]);
+  }
+  make(order: readonly ClipName[]): Promise<void> {
     for (let i = 0; i < order.length; i += BATCH) this.wanted.push(() => this.batch(order.slice(i, i + BATCH)));
     return this.work();
   }
