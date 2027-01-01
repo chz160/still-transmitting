@@ -157,8 +157,8 @@ test('a room is black until somebody stands in its door, whatever burns in it, t
     g.engine.settings.quality = 1;
     g.engine.applyQuality();
   });
-  const [lx, ly] = [rows[14]!.indexOf('L') + CAVE_GROUND.margin + 0.5, 14 + CAVE_GROUND.margin + 0.5];
-  // Beside the lamp that burns at the near end of the hall, and further in.
+  const [lx, ly] = [rows[14]!.indexOf('e') + CAVE_GROUND.margin + 0.5, 14 + CAVE_GROUND.margin + 0.5];
+  // Beside the tin of embers that burns at the near end of the hall, and further in.
   const hall = [[lx, ly - 1.2], [lx + 1.5, ly - 2]] as const;
   // One step short of the doorway.
   await put(page, [DOOR[0], DOOR[1] + 1.2]);
@@ -251,8 +251,12 @@ for (const cave of CAVE_IDS) test(`every clue in the ${cave} is under the large 
   expect(await page.evaluate(() => window.__game.sim.state.known.clues)).toEqual(clues.map((c) => c.id));
 });
 
+/** Somebody has laid a hand on everything that belongs to the puzzle, so that nothing of it glints any more. */
+const touched = (page: Page) => page.evaluate(() => void (window.__game.sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox'], idle: 0, day: 0, lamps: 0, open: false, by: null }));
+
 test('what there is only one of glints now and then, but not in a black room', async ({ page }) => {
   await enter(page);
+  await touched(page);
   const [x, y] = at('T');
   const shown = await page.evaluate(([x, y]) => {
     const g = window.__game;
@@ -351,6 +355,7 @@ test('the lantern shows more than a torch, a torch more than bare eyes, and it h
 
 test('nothing of the island is drawn in there', async ({ page }) => {
   await enter(page);
+  await touched(page);
   const drawn = () => page.evaluate(() => {
     const g = window.__game;
     g.mode = 'held';

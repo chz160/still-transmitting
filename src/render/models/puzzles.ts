@@ -219,10 +219,8 @@ function flat(m: MeshData, corners: [number, number, number][], normal: [number,
 /** Everything that a queue can make ahead of time, one at a time. */
 export const allPuzzleModels: readonly (() => void)[] = [
   ...(['dark', 'lit', 'broken'] as const).map((s) => () => void watchLamp(s)),
-  () => void embersGeometry(),
   ...([0, 1, 2] as const).map((n) => () => void boxGeometry(n)),
   () => void leverGeometry(),
   ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
   () => void panelsGeometry([false, false, false], 0),
-  () => void panelsGeometry([false], null),
 ];

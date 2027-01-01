@@ -349,10 +349,10 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier | 'open')
 }
 
 /** How high the ledge is in metres on which the panels stand, left of the mouth of the Tidewell. */
-export const LEDGE = LANDMARK_BLOCK;
+export const LEDGE = 2 * LANDMARK_BLOCK;
 /** Levels the rock there. It stays as solid as it was. */
 function ledge(v: Vox): Vox {
-  return v.box(0, 1, 12, 8, v.h - 1, 4, -1).box(0, 0, 12, 8, 1, 4, 0x8b887b);
+  return v.box(0, 2, 12, 8, v.h - 2, 4, -1).box(0, 0, 12, 8, 2, 4, 0x8b887b);
 }
 
 const MAKERS: Record<PlaceId, () => Vox> = {
