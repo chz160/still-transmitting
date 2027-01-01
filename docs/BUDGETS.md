@@ -254,6 +254,18 @@ picture, without the drawing itself, in Chromium on a computer. What the cap doe
 The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
 texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.
 
+## What moved in the first puzzle (#235)
+
+Measured on a computer without a graphics chip.
+
+| | Before | After |
+|---|---|---|
+| First load, compressed | 652.4 KB | 653.9 KB, of 1,536 |
+| Heaviest view outside, with a base of 60, a raid of 7 and all animals | 229,304 triangles, 177 calls | 229,304 triangles, 177 calls |
+| Heaviest view of the Wreck Coast, as above | 173 calls | 174 calls |
+
+What stands away from its landmark is a part of the mesh of that landmark, so it has no draw call of its own.
+
 ## The second puzzle (#206)
 
 Measured on a computer without a graphics chip.
