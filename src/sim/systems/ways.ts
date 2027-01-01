@@ -11,7 +11,6 @@ import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
 import { layOut, openRooms, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
-import { quietLeft } from './keptLeave.ts';
 import { signalIn } from './signal.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
 import { clearFor } from './weather.ts';
@@ -99,8 +98,8 @@ export function catchBreath(sim: Sim): void {
   const p = s.player;
   if (p.held || !s.quiet || s.tick - s.quiet >= QUIET_AGAIN * TICK_RATE) {
     s.quiet = s.tick + QUIET_OUT * TICK_RATE;
-    // Nobody has been waiting at the door. Those who have given up for this night do not begin it anew.
-    if (s.visits) s.visits.lull = quietLeft(sim, s.visits.lull);
+    // Nobody has been waiting at the door.
+    if (s.visits) s.visits.lull = 0;
   }
   p.held = false;
   const { raid } = s.attention;

@@ -176,6 +176,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))), sees: '.toast' },
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
   { name: 'no sleep yet, with somebody at the edge of the light', open: (s) => s.on({ type: 'refused', why: 'enemyWaits' }), sees: '.toast' },
+  { name: 'the same with a fire that will not last', open: (s) => s.on({ type: 'refused', why: 'fireLow' }), sees: '.toast' },
   { name: 'visitors give up at the fire, and tell the others', open: (s) => s.on({ type: 'keptLeave', id: 900, x: 0, y: 0, told: true }), sees: '.toast' },
   { name: 'the same with needs getting low, and another message', open: (s) => (s.needs(20), s.say('Your bag is full'), s.on({ type: 'keptLeave', id: 900, x: 0, y: 0, told: true })), sees: '.toast' },
   { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },

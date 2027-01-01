@@ -141,8 +141,8 @@ const MODES: Record<Exclude<KeptMode, WardenMode>, Mode> = {
     }
     if (readsSwing(sim, s)) return evade(k, 'charge');
     if (keepsToTheDark(sim, k, s, 0.5)) {
-      // For those who do not go home (`keptLeave.ts`): back to where they belong.
-      if (k.t > PACK.edgeTime) {
+      // For those who do not go home: back to where they belong. Whoever does must not begin its wait anew here, because it may have been circling before the light held it off (`keptLeave.ts`).
+      if (k.t > PACK.edgeTime && !isHeldOff(sim, k)) {
         k.bold = 0;
         watchAgain(sim, k);
       }

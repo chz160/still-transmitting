@@ -340,6 +340,8 @@ export const PACK = {
   /** How long they walk away rather than run, and at which part of their speed. */
   walksOff: 30,
   walkPace: 0.6,
+  /** Nobody else comes to somebody who stays this near to where they were when the visitors gave up, or in the light or behind walls. */
+  quietWithin: 20,
   /** Milliseconds that it is said for that they have told the others. That is two things to read. */
   toldFor: 4000,
   /** A light in the player's hand moves with them. They stand at the edge of it if that is not out of the picture, and wait longer. */

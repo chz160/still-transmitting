@@ -169,7 +169,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'enemyWaits' | 'onTheirWay' | 'tooWet' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'enemyWaits' | 'fireLow' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | 'spores' | Need;
@@ -636,6 +636,18 @@ export interface End {
   told: number;
 }
 
+/** Visitors have given up on the player in this night (`systems/keptLeave.ts`). Of no meaning any more from the tick `until` on, which is at dawn. */
+export interface GaveUp {
+  /** Where the player was. */
+  x: number;
+  y: number;
+  until: number;
+  /** Nobody else comes by themselves. That ends when the player goes out into the dark. */
+  quiet: boolean;
+  /** They have told the others of the fire, which they do once in a night. */
+  told: boolean;
+}
+
 /**
  * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
  * docs/ARCHITECTURE.md. A test fails otherwise.
@@ -657,8 +669,8 @@ export interface GameState {
   blowAt: number;
   noises: Noise[];
   weather: Sky;
-  /** Seconds without anybody about, or on the test island without a Watcher. Below zero those that are left of a night for which somebody has given up. Null where nobody comes by themselves. */
-  visits: { lull: number } | null;
+  /** `lull`: seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
+  visits: { lull: number; gaveUp: GaveUp | null } | null;
   /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
   quiet: number;
   attention: Attention;

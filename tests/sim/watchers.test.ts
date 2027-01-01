@@ -42,7 +42,7 @@ function lookedAt(region: number, seed: number, time: number, view: number) {
   const p = state.player;
   const r = Rng.seeded(seed * 7 + region);
   state.animals.length = 0;
-  state.visits = { lull: 0 };
+  state.visits = { lull: 0, gaveUp: null };
   state.tick = (time - TIME.start) * 30;
   for (;;) {
     const at = { x: Math.floor(r.range(3, a.w - 3)) + 0.5, y: Math.floor(r.range(3, a.h - 3)) + 0.5 };
@@ -469,7 +469,7 @@ function chase(type: KeptType, seed: number, wait: number, { tilt = 1, stamina =
   const p = state.player;
   const r = Rng.seeded(seed + 40);
   state.animals.length = 0;
-  state.visits = { lull: 0 };
+  state.visits = { lull: 0, gaveUp: null };
   state.tick = 60 * 30;
   for (;;) {
     const at = { x: Math.floor(r.range(3, a.w - 3)) + 0.5, y: Math.floor(r.range(3, a.h - 3)) + 0.5 };

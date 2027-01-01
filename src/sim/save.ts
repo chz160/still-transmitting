@@ -24,7 +24,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -171,6 +171,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     const had = back || at || [...things, ...lie.filter((d: OldState) => d !== hangs)].some((o: OldState) => o.item === 'machete') || (s.caves.tidewell?.laid.includes('machete') && !hangs);
     const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'rootcellar'));
     if (had || cleared || s.finale.end) s.puzzles.tidewell = { steps: {}, seen: [], idle: 0, day: 0, lamps: 0, open: true, by: null };
+  },
+  // #216. Visitors who have given up for the night.
+  18: (s) => {
+    if (s.visits) s.visits.gaveUp = null;
   },
 };
 

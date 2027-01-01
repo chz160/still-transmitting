@@ -11,6 +11,7 @@ import { homeHere } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { giveErrand } from './keptErrands.ts';
 import { groupOf } from './keptGroup.ts';
+import { endsQuiet, isQuiet } from './keptLeave.ts';
 import { stepRaid } from './raid.ts';
 import { dayTime, phase } from './time.ts';
 
@@ -37,12 +38,13 @@ export function stepIslandVisits(sim: Sim): void {
     const all = arriveTogether(sim, who);
     if (errand) giveErrand(sim, all, errand);
   };
+  // Those who have given up are gone, but there are others, and whoever goes out into the dark is seen by them at once. They would have been followed out if the first had stayed.
+  if (!about && !attention.raid && tick >= quiet && !isHaven(sim, p) && endsQuiet(sim)) come({ who: group });
   // Those who only watch come at any hour. The others keep to their plan for the night, and from dusk until then nobody is there: that is a sign too.
   const planned = attention.stage !== 'watch' && dayTime(sim) >= TIME.duskStarts;
   // Nobody comes to where the beacon tells them to stay away.
   const haven = isHaven(sim, p);
-  // Below zero it is the rest of a night for which somebody has given up, and that passes whoever else is there.
-  visits.lull = visits.lull >= 0 && (about || planned || haven) ? 0 : visits.lull + DT;
+  visits.lull = about || planned || haven || isQuiet(sim) ? 0 : visits.lull + DT;
   if (visits.lull >= lull && sim.seconds > QUIET_START && tick >= quiet) {
     come(BY_DAY[attention.stage] ?? { who: group });
     // Also if there was no place for them, so that the search is not repeated in every tick.

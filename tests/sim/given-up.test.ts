@@ -8,10 +8,11 @@ import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtKept } from '../../src/sim/systems/kept.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
-import { giveUp, quietLeft } from '../../src/sim/systems/keptLeave.ts';
+import { giveUp, isHeldOff, isQuiet } from '../../src/sim/systems/keptLeave.ts';
 import { fireAt } from '../../src/sim/systems/keptMove.ts';
-import { sleepProblem } from '../../src/sim/systems/sleep.ts';
+import { sleep, sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { catchBreath } from '../../src/sim/systems/ways.ts';
@@ -56,13 +57,15 @@ function wait(sim: Sim, seconds: number, done: (sim: Sim) => boolean = () => fal
 }
 const count = (events: readonly SimEvent[], type: SimEvent['type']) => events.filter((e) => e.type === type).length;
 const away = (sim: Sim, k: Kept) => Math.hypot(k.x - sim.state.player.x, k.y - sim.state.player.y);
-const refused = (sim: Sim) => ['enemyNear', 'enemyWaits'].includes(sleepProblem(sim) ?? '');
+const refused = (sim: Sim) => ['enemyNear', 'enemyWaits', 'fireLow'].includes(sleepProblem(sim) ?? '');
 /** Lets them come, and waits until one of them is at the edge. */
 function atTheEdge(stage: Stage = 'watch', where: Where = {}, seed = 1): Sim {
   const sim = home(stage, where, { seed });
   expect(wait(sim, 150, (s) => s.state.kept.some((k) => k.mode === 'circle')).left).toBeGreaterThan(0);
   return sim;
 }
+/** How many raiders come on the first eight seeds if nobody tells anybody of a fire, as it was before #216. */
+const SIZES = [5, 4, 4, 4, 4, 4, 4, 4];
 const SEEDS = [...Array(20).keys()].map((i) => i + 1);
 
 describe('visitors who cannot get at somebody at home', () => {
@@ -123,10 +126,11 @@ describe('visitors who cannot get at somebody at home', () => {
     const { left } = wait(sim, TIME.day - dayTime(sim) - 1, (s) => s.state.kept.some((k) => !old.has(k.id)));
     // Only the one whose time in the night is set.
     if (left >= 0) expect(dayTime(sim)).toBeCloseTo(345, 0);
-    expect(sim.state.visits!.lull).toBeLessThan(0);
+    expect(isQuiet(sim)).toBe(true);
+    expect(sim.state.visits!.lull).toBe(0);
     wait(sim, 3);
-    expect(sim.state.visits!.lull).toBeGreaterThanOrEqual(0);
-    expect(sim.state.visits!.lull).toBeLessThan(4);
+    expect(isQuiet(sim)).toBe(false);
+    expect(sim.state.visits!.lull).toBeGreaterThan(1);
   });
 
   it('walk, and are out of reach and then out of sight soon after', () => {
@@ -140,6 +144,44 @@ describe('visitors who cannot get at somebody at home', () => {
     expect(near).toBeGreaterThan(0);
     expect(fastest).toBeLessThan(3.5);
     expect(wait(sim, 12, (s) => !s.state.kept.includes(k)).left).toBeGreaterThan(0);
+  });
+});
+
+describe('visitors who have been there since the day', () => {
+  it.each(['watch', 'scout', 'probe'] as const)('wait once, and not again from the beginning: a fire without walls, %s', { meta: { seconds: 60 } }, (stage) => {
+    let longest = 0;
+    let said = 0;
+    let met = 0;
+    for (const seed of SEEDS) {
+      const sim = home(stage, { walls: false }, { seed, from: 258 });
+      sim.state.visits!.lull = 1e6;
+      let now = 0;
+      let stay = 0;
+      const { left } = wait(sim, 110, (s) => {
+        now = refused(s) ? now + 1 : 0;
+        stay = sleepProblem(s) === 'enemyWaits' ? stay + 1 : 0;
+        longest = Math.max(longest, now / TICK_RATE);
+        said = Math.max(said, stay / TICK_RATE);
+        return s.events.some((e) => e.type === 'keptLeave') || (dayTime(s) > 325 && !s.state.kept.length);
+      });
+      expect(left, `seed ${seed}`).toBeGreaterThan(0);
+      if (sim.state.kept.length) met++;
+    }
+    expect(met).toBeGreaterThan(14);
+    // From dusk on a bed can be used, but for the first 22 s of it no fire is brighter than the sky, and nobody is held off by one.
+    expect(longest).toBeLessThan(60);
+    expect(said).toBeLessThan(PACK.edgeTime + 17);
+  });
+
+  it('nor after a moment without light', () => {
+    for (const seed of SEEDS.slice(0, 5)) {
+      const sim = atTheEdge('watch', { walls: false }, seed);
+      wait(sim, 8);
+      light(sim, false);
+      wait(sim, 0.1);
+      light(sim, true);
+      expect(wait(sim, 60, (s) => s.events.some((e) => e.type === 'keptLeave')).left, `seed ${seed}`).toBeLessThan(PACK.edgeTime + 3);
+    }
   });
 });
 
@@ -187,6 +229,106 @@ describe('what holds them off', () => {
     const { events } = wait(sim, 150);
     expect(sim.state.kept.length).toBeGreaterThan(0);
     expect(count(events, 'keptLeave')).toBe(0);
+  });
+});
+
+describe('who does not give up', () => {
+  it('is whoever keeps a place', () => {
+    const sim = atTheEdge();
+    const k = sim.state.kept[0]!;
+    expect(isHeldOff(sim, k)).toBe(true);
+    k.post = { x: k.x, y: k.y };
+    expect(isHeldOff(sim, k)).toBe(false);
+  });
+
+  it('is whoever belongs to a raid, also without a Breaker, and whoever breaks walls, also without a raid', () => {
+    const sim = atTheEdge('watch', { fire: false });
+    const k = sim.state.kept[0]!;
+    expect(isHeldOff(sim, k)).toBe(true);
+    const friend = spawnKept(sim, 'watcher', k.x + 1, k.y);
+    bind(sim, [k, friend], true);
+    expect(isHeldOff(sim, k)).toBe(false);
+    bind(sim, [k, friend]);
+    expect(isHeldOff(sim, k)).toBe(true);
+    const breaker = spawnKept(sim, 'breaker', k.x + 1, k.y);
+    bind(sim, [k, friend, breaker]);
+    expect([k, friend, breaker].map((o) => isHeldOff(sim, o))).toEqual([false, false, false]);
+    // A fire keeps them off all the same.
+    light(sim, true);
+    wait(sim, 0.1);
+    expect(isHeldOff(sim, friend)).toBe(true);
+  });
+});
+
+describe('the quiet after that', () => {
+  const quietAt = (where: Where = { walls: false }): Sim => {
+    const sim = atTheEdge('watch', where);
+    wait(sim, 60, (s) => s.events.some((e) => e.type === 'keptLeave'));
+    wait(sim, 20, (s) => !s.state.kept.length);
+    expect(isQuiet(sim)).toBe(true);
+    return sim;
+  };
+  /** A free place in the dark, so many metres from where the player is. */
+  function outside(sim: Sim, metres: number): { x: number; y: number } {
+    const p = sim.state.player;
+    const all = [...Array(72).keys()].map((i) => ({ x: Math.floor(p.x + Math.cos(i * 0.0873) * metres) + 0.5, y: Math.floor(p.y + Math.sin(i * 0.0873) * metres) + 0.5 }));
+    return all.find((o) => sim.paths.open(sim.area, Math.floor(o.x), Math.floor(o.y)) && sim.paths.mayReach(sim.area, sim.area.spawn, o, {}) && !fireAt(sim, o))!;
+  }
+
+  it('ends for somebody who goes out into the dark, and others come', () => {
+    const sim = quietAt();
+    const home = { x: sim.state.player.x, y: sim.state.player.y };
+    const [near, far] = [outside(sim, PACK.quietWithin - 4), outside(sim, PACK.quietWithin + 4)];
+    standAt(sim, near.x, near.y);
+    wait(sim, 2);
+    expect(isQuiet(sim)).toBe(true);
+    standAt(sim, far.x, far.y);
+    wait(sim, 0.1);
+    expect(isQuiet(sim)).toBe(false);
+    expect(sim.state.kept.length).toBeGreaterThan(0);
+    // It is not bought back by going home, and they do not tell of the fire twice.
+    standAt(sim, home.x, home.y);
+    wait(sim, 2);
+    expect(isQuiet(sim)).toBe(false);
+    const { events } = wait(sim, 90, (s) => s.events.some((e) => e.type === 'keptLeave'));
+    expect(events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : []))).toEqual([false]);
+  });
+
+  it('goes on in the light of another fire, or behind walls', () => {
+    const sim = quietAt();
+    const far = outside(sim, PACK.quietWithin + 4);
+    const fire = sim.state.structures.find((s) => s.kind === 'campfire')!;
+    Object.assign(fire, { x: Math.floor(far.x) + 1, y: Math.floor(far.y) });
+    sim.base.refresh();
+    standAt(sim, far.x, far.y);
+    wait(sim, 2);
+    expect(isQuiet(sim)).toBe(true);
+
+    const walls = quietAt({ fire: false });
+    // As if they had given up somewhere else.
+    walls.state.visits!.gaveUp!.x += PACK.quietWithin + 10;
+    wait(walls, 2);
+    expect(isQuiet(walls)).toBe(true);
+  });
+
+  it('lasts for somebody who is woken in the night, and for nobody beyond dawn', () => {
+    const sim = quietAt();
+    const bed = sim.state.structures.find((s) => s.kind === 'shelter')!;
+    Object.assign(sim.state.player, { hp: 40, needs: { hunger: 100, thirst: 0, warmth: 100 } });
+    sleep(sim, bed, 'watch');
+    expect(sim.events.find((e) => e.type === 'woke')).toMatchObject({ by: 'need' });
+    expect(isQuiet(sim)).toBe(true);
+
+    // In and out of a cave, and in again until the next morning.
+    const late = quietAt();
+    catchBreath(late);
+    late.state.tick += 60 * TICK_RATE;
+    catchBreath(late);
+    late.state.tick += Math.round((TIME.day - dayTime(late) + 55) * TICK_RATE);
+    catchBreath(late);
+    expect(isQuiet(late)).toBe(false);
+    wait(late, 3);
+    expect(late.state.visits!.lull).toBeGreaterThan(2);
   });
 });
 
@@ -240,7 +382,7 @@ describe('what they tell the others', () => {
     const before = sim.state.attention.value;
     sim.events.length = 0;
     giveUp(sim, k);
-    return { by: sim.state.attention.value - before, said: sim.events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : [])) };
+    return { by: Number((sim.state.attention.value - before).toFixed(6)), said: sim.events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : [])) };
   }
   const nothing = { by: 0, said: [false] };
 
@@ -250,12 +392,41 @@ describe('what they tell the others', () => {
     expect(told(sim)).toEqual({ by: ATTENTION.told, said: [true] });
     // Another visit in the same night, also for somebody who has been in a cave or asleep meanwhile.
     catchBreath(sim);
+    for (let i = 0; i < 2; i++) {
+      k.mode = 'circle';
+      expect(told(sim), `visit ${i + 2}`).toEqual(nothing);
+    }
+    // The next night is a new one.
+    sim.state.tick += TIME.day * TICK_RATE;
     k.mode = 'circle';
+    expect(told(sim)).toEqual({ by: ATTENTION.told, said: [true] });
+  });
+
+  it('comes later in the night if the first had only met walls in the dark', () => {
+    const sim = atTheEdge('watch', { fire: false });
     expect(told(sim)).toEqual(nothing);
-    // By the next evening it is a new night.
-    const visits = sim.state.visits!;
-    sim.state.tick += Math.ceil((TIME.day - dayTime(sim) + 1) * TICK_RATE);
-    expect(quietLeft(sim, visits.lull)).toBe(0);
+    light(sim, true);
+    wait(sim, 0.1);
+    sim.state.kept[0]!.mode = 'circle';
+    expect(told(sim)).toEqual({ by: ATTENTION.told, said: [true] });
+  });
+
+  it('does not make the raid of that evening any larger, also if scouts are there at dusk', { meta: { seconds: 60 } }, () => {
+    const sizes: number[] = [];
+    let gaveUp = 0;
+    for (const seed of SEEDS.slice(0, 8)) {
+      const sim = home('raid', { walls: false }, { seed, from: 255 });
+      sim.state.visits!.lull = 1e6;
+      const { events } = wait(sim, 130, (s) => s.events.some((e) => e.type === 'raid'));
+      const left = events.flatMap((e) => (e.type === 'keptLeave' ? [e.told] : []));
+      expect(left, `seed ${seed}`).not.toContain(true);
+      gaveUp += left.length;
+      const { raid } = sim.state.attention;
+      sizes.push(sim.state.kept.filter((k) => k.group === raid!.group).length);
+    }
+    expect(gaveUp).toBeGreaterThan(3);
+    // As many as came before they told anybody anything.
+    expect(sizes).toEqual(SIZES);
   });
 
   it('is nothing for somebody who is dark and quiet behind their walls, or puts the fire out in time', () => {
@@ -310,6 +481,48 @@ describe('the button at the bed', () => {
     light(sim, false);
     wait(sim, 0.1);
     expect(sleepProblem(sim)).toBe('enemyNear');
+  });
+
+  it('does not promise it if the fire will not last that long', () => {
+    const sim = atTheEdge('watch', { walls: false });
+    const last = (seconds: number) => {
+      for (const s of sim.state.structures) if (s.burns !== undefined) s.burns = sim.state.tick + seconds * TICK_RATE;
+      sim.base.refresh();
+    };
+    last(12);
+    expect(sleepProblem(sim)).toBe('fireLow');
+    last(90);
+    expect(sleepProblem(sim)).toBe('enemyWaits');
+    // Walls do not burn down.
+    const walls = atTheEdge();
+    for (const s of walls.state.structures) if (s.burns !== undefined) s.burns = walls.state.tick + 12 * TICK_RATE;
+    walls.base.refresh();
+    expect(sleepProblem(walls)).toBe('enemyWaits');
+  });
+
+  it('keeps its word: nobody who stays is hurt before they go, whenever the fire goes out', { meta: { seconds: 60 } }, () => {
+    let kept = 0;
+    let warned = 0;
+    for (const stage of ['watch', 'scout', 'probe'] as const) {
+      for (const seed of SEEDS.slice(0, 8)) {
+        const sim = home(stage, { walls: false }, { seed, from: 340 });
+        for (const s of sim.state.structures) if (s.burns !== undefined) s.burns = sim.state.tick + (20 + seed * 5) * TICK_RATE;
+        sim.base.refresh();
+        let promised = false;
+        wait(sim, 70, (s) => {
+          const gone = s.events.some((e) => e.type === 'keptLeave' || e.type === 'keptFlee');
+          if (promised && gone) kept++;
+          const why = sleepProblem(s);
+          if (why === 'fireLow') warned++;
+          const was = promised;
+          promised = !gone && (why === 'enemyWaits' || (was && why !== 'fireLow'));
+          if (was) expect(s.events.some((e) => e.type === 'playerHurt'), `${stage}, seed ${seed}, at ${dayTime(s).toFixed(1)}`).toBe(false);
+          return gone;
+        });
+      }
+    }
+    expect(kept).toBeGreaterThan(3);
+    expect(warned).toBeGreaterThan(0);
   });
 
   it('is the same after a reload, tick for tick', () => {

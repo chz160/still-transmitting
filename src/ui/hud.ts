@@ -62,7 +62,7 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 /** What a press says when the thing cannot be done. Spores say nothing: see `intoSpores`. */
 const REFUSALS: Record<Exclude<Obstacle, 'spores'>, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'Your waterskin is full', noWaterskin: 'No more without a waterskin', noMaterial: 'You need more material', rackFull: 'The rack is full',
-  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', enemyWaits: 'Not yet. Stay here and they will go', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', enemyWaits: 'Not yet. Stay here and they will go', fireLow: 'Not yet. Add wood and they will go', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
   growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks,
 };
 /** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */

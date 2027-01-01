@@ -110,9 +110,9 @@ function drawNear(sim: Sim, k: Kept): void {
   }
 }
 
-/** The place of a Watcher that has gone for good is taken at once, unless they have given up for the night. */
+/** The place of a Watcher that has gone for good is taken at once. */
 export function vacate(sim: Sim, k: Kept): void {
-  if (sim.state.visits && sim.state.visits.lull >= 0 && k.type === 'watcher') sim.state.visits.lull = VISIT_LULL;
+  if (sim.state.visits && k.type === 'watcher') sim.state.visits.lull = VISIT_LULL;
 }
 
 /**

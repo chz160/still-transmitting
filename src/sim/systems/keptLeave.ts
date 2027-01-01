@@ -1,15 +1,16 @@
-import { ATTENTION, HOME } from '../../data/attention.ts';
+import { ATTENTION, HOME, SCOUT } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
-import { TIME } from '../../data/light.ts';
-import { DT, KEPT_AI as AI, PACK } from '../../data/tuning.ts';
+import { DT, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept, KeptMode } from '../types.ts';
+import type { GaveUp, Kept, KeptMode } from '../types.ts';
 import { interest, isHaven } from './after.ts';
 import { homeHere, stir } from './attention.ts';
 import { circle, enter, watchAgain } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
 import { fearsLight, fireAt, shinesOn } from './keptMove.ts';
-import { dayTime, phase, untilDawn } from './time.ts';
+import { burning, middleOf } from './structures.ts';
+import { phase, untilDawn } from './time.ts';
 
 /**
  * Visitors who cannot get at the player have enough of it after a while and go away until morning. Otherwise whoever stays at home by a fire could not sleep
@@ -37,6 +38,24 @@ export function isHeldOff(sim: Sim, k: Kept): boolean {
   return (fearsLight(sim, k) && fireAt(sim, p) !== null) || (sim.paths.shutOff(sim.area, k, p) && !breaksIn(sim, k));
 }
 
+/** Seconds that it will still be here if nothing changes: what it has to do first, and then the wait. Rather too many than too few. */
+function staysFor(sim: Sim, k: Kept): number {
+  const errand = groupOf(sim, k)?.errand;
+  const busy = errand ? Math.max(0, errand.until - sim.state.tick) / TICK_RATE : 0;
+  if (k.mode === 'flee' || groupOf(sim, k)?.broken) return 0;
+  if (k.mode === 'scout') return Math.max(SCOUT.stares, busy - SCOUT.sooner);
+  if (k.mode === 'watch') return Math.max(0, k.until - k.bold) / AI.boldHeld + PACK.edgeTime;
+  return (k.mode === 'probe' ? busy : 0) + PACK.edgeTime - (KEEN.has(k.mode) ? k.bold : 0);
+}
+
+/** Whether what holds one of them off does so until it goes. Walls do. A fire may burn down before. */
+export function outlasts(sim: Sim, k: Kept): boolean {
+  const { player: p, structures, tick } = sim.state;
+  if (sim.paths.shutOff(sim.area, k, p) && !breaksIn(sim, k)) return true;
+  const needs = tick + staysFor(sim, k) * TICK_RATE;
+  return structures.some((s) => (s.kind === 'campfire' || s.kind === 'standingTorch') && s.area === p.area && burning(sim, s) && s.burns! > needs && shinesOn({ kind: s.kind, area: s.area, ...middleOf(s) }, p.x, p.y));
+}
+
 /** Done with what it came for, it turns to the player: looks at them first, or comes straight to the edge of whatever keeps it from them, and stays there for so many seconds. */
 export function turnToPlayer(sim: Sim, k: Kept, stays: number = PACK.edgeTime): void {
   if (!isHeldOff(sim, k)) return watchAgain(sim, k);
@@ -56,8 +75,29 @@ export function hasEnough(sim: Sim, k: Kept): boolean {
   return true;
 }
 
-/** What is left of the quiet that somebody has brought by giving up, for a player who has been asleep or in a cave meanwhile. 0 if nobody has, or the night is over. */
-export const quietLeft = (sim: Sim, lull: number): number => (lull < 0 && dayTime(sim) >= TIME.duskStarts ? -untilDawn(sim) : 0);
+/** What there is to know of those who have given up in this night, or null. */
+const tonight = (sim: Sim): GaveUp | null => {
+  const gone = sim.state.visits?.gaveUp;
+  return gone && sim.state.tick < gone.until ? gone : null;
+};
+
+/** In nobody's reach: in the light of a fire, or with closed walls around. */
+const isSheltered = (sim: Sim, at: Point): boolean => fireAt(sim, at) !== null || sim.paths.closedIn(sim.area, [Math.floor(at.y) * sim.area.w + Math.floor(at.x)]);
+
+/** Whether nobody else comes by themselves tonight, because somebody has given up. */
+export const isQuiet = (sim: Sim): boolean => tonight(sim)?.quiet ?? false;
+
+/**
+ * That is for those who stay in, or a fire anywhere would buy a whole night to walk about in. Returns whether the player ends it now by going out into the dark, away from where they were. Then they are
+ * visited like anybody else, also when they are back.
+ */
+export function endsQuiet(sim: Sim): boolean {
+  const gone = tonight(sim);
+  const p = sim.state.player;
+  if (!gone?.quiet || Math.hypot(p.x - gone.x, p.y - gone.y) <= PACK.quietWithin || isSheltered(sim, p)) return false;
+  gone.quiet = false;
+  return true;
+}
 
 /** Whether it is a campfire at home that keeps them from the player. Any other light says nothing about where somebody lives. */
 function atHomeFire(sim: Sim): boolean {
@@ -67,10 +107,13 @@ function atHomeFire(sim: Sim): boolean {
   return sim.lamps.some((l) => l.kind === 'campfire' && l.area === p.area && shinesOn(l, p.x, p.y) && Math.hypot(l.x - home.x, l.y - home.y) <= HOME.reach);
 }
 
-/** The first who give up in a night, and only because of a fire at home, tell the others of it. Returns whether that has made them any more interested. */
+/**
+ * Those who give up because of a fire at home tell the others of it, once in a night. Returns whether that has made them any more interested. Not in the night of a raid: its size goes by the interest
+ * at the moment in which it comes, and what was to be seen at dusk must stay true.
+ */
 function tell(sim: Sim): boolean {
   const { attention, visits } = sim.state;
-  if (!visits || visits.lull < 0 || !atHomeFire(sim)) return false;
+  if (!visits || tonight(sim)?.told || attention.raid || !atHomeFire(sim)) return false;
   const before = attention.value;
   stir(sim, ATTENTION.told * interest(sim));
   return attention.value > before;
@@ -78,7 +121,7 @@ function tell(sim: Sim): boolean {
 
 /** They walk away, its group and everybody else who only stands there for the same reason. This is no victory: nobody has lost their nerve. */
 export function giveUp(sim: Sim, k: Kept): void {
-  const { groups, kept, player: p, visits } = sim.state;
+  const { groups, kept, player: p, tick, visits } = sim.state;
   for (const o of kept) {
     const along = o === k || (k.group > 0 && o.group === k.group);
     if (!along && !(IDLE.has(o.mode) && isHeldOff(sim, o))) continue;
@@ -91,6 +134,6 @@ export function giveUp(sim: Sim, k: Kept): void {
   }
   const told = tell(sim);
   // By themselves nobody else comes before morning. Those who have a set time in the night still do.
-  if (visits && p.area === 'island') visits.lull = -untilDawn(sim);
+  if (visits) visits.gaveUp = { x: p.x, y: p.y, until: tick + Math.round(untilDawn(sim) * TICK_RATE), quiet: true, told: told || (tonight(sim)?.told ?? false) };
   sim.emit({ type: 'keptLeave', id: k.id, x: k.x, y: k.y, told });
 }
