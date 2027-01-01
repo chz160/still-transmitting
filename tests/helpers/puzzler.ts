@@ -38,6 +38,11 @@ export function goTo(sim: Sim, id: StationId): void {
     standAt(sim, px, py);
     // A room has to come out of the black before there is anything in it.
     sim.step(idleInput());
+    // The journal of somebody who fell right here comes first, until it has been read.
+    if (pickTarget(sim)?.verb === 'read') {
+      sim.step({ ...idleInput(), action: true });
+      sim.step(idleInput());
+    }
     const t = pickTarget(sim);
     if (t?.verb === 'station' && t.station === id) return;
   }

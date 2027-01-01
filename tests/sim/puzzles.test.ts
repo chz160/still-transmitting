@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAVES } from '../../src/data/caves.ts';
 import { GATES, HINT_AFTER, PART_IDS, PUZZLE_LINES, ROUND, STATION, STATION_IDS, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type StepId } from '../../src/data/puzzles.ts';
 import type { CaveId } from '../../src/data/places.ts';
-import { PLAYER } from '../../src/data/tuning.ts';
+import { PLACE, PLAYER } from '../../src/data/tuning.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
@@ -12,6 +12,7 @@ import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, withinReach } from '../../src/sim/systems/required.ts';
 import { canDo, canDoIn, doIn, gateOpen, isDone, isDoneIn, isFinished, loseIn, openStations, progress, puzzleLine, rightCount, roundSeen, turnsGone, wholeLamps, type Progress, type Steps } from '../../src/sim/systems/puzzles.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
+import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { G, solidGround } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { armed, breakOut, captive, untilCell } from '../helpers/captive.ts';
@@ -359,6 +360,36 @@ describe('the note of the beacon, when somebody takes power from it', () => {
 });
 
 describe('a station', () => {
+  it('lets go of a thumb that goes on tapping after the lever, and not out of the cave with it', () => {
+    const sim = atMouth();
+    for (const id of PANELS) work(sim, id);
+    goTo(sim, 'tideBox');
+    // Between the box and the way out, where the next press would be for that.
+    const box = sim.area.stations.find((s) => s.id === 'tideBox')!;
+    const { spawn } = sim.area;
+    const spots = Array.from({ length: 400 }, (_, i) => ({ x: box.x + (i % 20) * 0.1, y: box.y + Math.floor(i / 20) * 0.1 }));
+    const between = spots.find(({ x, y }) => {
+      if (Math.hypot(x - spawn.x, y - spawn.y) > PLACE.leaveReach - 0.05 || Math.hypot(x - box.x, y - box.y) > STATION.reach - 0.05) return false;
+      standAt(sim, x, y);
+      // They face the box, and the button stays with what it was for.
+      Object.assign(sim.state.player, { aim: null, facing: Math.atan2(box.y - y, box.x - x) });
+      sim.step(idleInput());
+      return pickTarget(sim)?.verb === 'station';
+    });
+    expect(between).toBeDefined();
+    const all: SimEvent[] = [];
+    for (let i = 0; i < 45; i++) {
+      sim.step({ ...idleInput(), action: i % 6 < 3 });
+      all.push(...sim.events);
+    }
+    expect(all).toContainEqual(expect.objectContaining({ type: 'lever', holds: true }));
+    expect(sim.state.player.area).toBe('tidewell');
+    // Whoever walks on can do so at once.
+    sim.step({ ...idleInput(), move: { x: 0.5, y: 0 } });
+    expect(sim.state.player.act).toBeNull();
+    expect(pickTarget(sim)?.verb).toBe('enter');
+  });
+
   it('stands where somebody gets to it, and nothing can be built there', () => {
     for (const id of STATION_IDS) {
       const sim = atMouth();
