@@ -1,6 +1,7 @@
 import type { EndId } from '../data/after.ts';
 import type { Errand, Stage, TraceKind } from '../data/attention.ts';
 import type { Layout } from '../data/controls.ts';
+import type { Difficulty } from '../data/difficulty.ts';
 import type { AnimalKind } from '../data/animals.ts';
 import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
@@ -58,7 +59,9 @@ export type Command =
   /** The ending has been shown, or skipped. Then the game waits on the page after it, */
   | { type: 'left' }
   /** and from there they go back to the island. */
-  | { type: 'return' };
+  | { type: 'return' }
+  /** How hard it is from now on. It works at any time, also when it is over for this one. */
+  | { type: 'difficulty'; to: Difficulty };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -671,6 +674,8 @@ export interface GameState {
   rng: RngState;
   tick: number;
   nextId: number;
+  /** How much is shown, and how often somebody only watches (`data/difficulty.ts`). It belongs to the world, so the next survivor has it as well. */
+  difficulty: Difficulty;
   player: Player;
   kept: Kept[];
   groups: Record<number, KeptGroup>;

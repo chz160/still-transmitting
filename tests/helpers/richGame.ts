@@ -23,7 +23,7 @@ export const MAPS = ['test', 'island'] as const satisfies readonly AreaId[];
  * gives it a value here. The test of the saves names the fields that are missing.
  */
 export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[number] = 'test'): Sim {
-  const sim = newGame({ seed: 7, area });
+  const sim = newGame({ seed: 7, area, difficulty: 'hard' });
   const { x: X, y: Y, west } = GROUNDS[area];
   const s = sim.state;
   const p = s.player;

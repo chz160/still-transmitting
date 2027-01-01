@@ -13,7 +13,8 @@ import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
 import type { ClueId } from './data/clues.ts';
-import { HEARING, HUM_CUE, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues.ts';
+import { HEARING, HUM_CUE, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG, type MarkLook } from './data/cues.ts';
+import { byEar, DIFFICULTIES, marks, SUGGESTED, tells, type Difficulty, type SignalName } from './data/difficulty.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
@@ -40,13 +41,14 @@ import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
 import { maySend, Plays } from './platform/plays.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
+import { presetDifficulty } from './platform/difficulty.ts';
 import { keepReached, keepSeen, openingSeen, readReached, scenesOff } from './platform/scenes.ts';
 import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { settings, statsAsked, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { WARDEN_HEAD } from './render/warden.ts';
-import { Engine, makeBody, makeRenderer, type Parts } from './render/engine.ts';
+import { Engine, makeBody, makeRenderer, type Bearing, type Parts } from './render/engine.ts';
 import { flashes } from './render/flashes.ts';
 import { Pace } from './render/pace.ts';
 import { CHOSEN } from './render/quality.ts';
@@ -81,6 +83,7 @@ import type { Run } from './trial/run.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
+import { difficultyPage } from './ui/difficulty.ts';
 import { GatheringGlow } from './ui/gathering.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
@@ -123,7 +126,8 @@ const FALL_TIME = CAPTURE.fall;
 const levelOf = (quality: Quality) => (quality === 'auto' ? quality : CHOSEN[quality]);
 
 const { map: MAP, name: PLACE } = startPlace();
-const firstGame = () => newGame({ seed: randomWord(), area: MAP });
+const PRESET = presetDifficulty();
+const firstGame = () => newGame({ seed: randomWord(), area: MAP, difficulty: PRESET ?? SUGGESTED });
 
 /**
  * Time in a frame for getting things ready, in ms: until the game can be played, after that behind a page, and in play.
@@ -208,7 +212,7 @@ class Game {
     // Seen and heard in the same moment.
     figure: (...n: Parameters<Sound['figure']>) => {
       this.sound.figure(...n);
-      this.wire.show(n[0]);
+      if (tells(this.sim.state.difficulty, 'wire')) this.wire.show(n[0]);
       this.cards.figure(this.sim);
       // One thing to read at a time: the beacon comes over the radio too, and a card may be on its way. These words come with a later figure.
       if (!this.hud.explains && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.heard(this.sim, this.scape.stage));
@@ -222,6 +226,7 @@ class Game {
     () => this.here && (this.backup.stalled(this.here) ?? 'own'),
     () => this.settingsToBackup(),
     () => this.settingsToCredits(),
+    { difficulty: () => this.here?.difficulty ?? null, set: (to) => this.setDifficulty(to) },
   );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -402,6 +407,7 @@ class Game {
       if (this.backupPages.loading) return;
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note or the settings behind the credits.
       if (this.pages.name === 'credits' && this.shutCredits) return hearsBack() ? undefined : this.shutCredits();
+      if (this.pages.name === 'difficulty') return hearsBack() ? undefined : this.unask();
       if (this.pages.name === 'clue' || this.pages.name === 'talk' || this.pages.name === 'station' || this.choosing) return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
@@ -487,12 +493,49 @@ class Game {
   private onTitle() {
     const again = () => this.showTitle(false, this.titleNote);
     return {
-      play: this.soon(() => this.embark()),
+      play: (b: HTMLElement) => (this.newHere ? this.ask(again, (to) => this.embarkOn(to)) : this.soon(() => this.embark())(b)),
       opening: this.soon(() => this.showOpening(again)),
       load: () => this.backupPages.openLoad(again),
       closeGuide: () => closeHomeGuide(this.pages.root),
       settings: () => this.openSettings(again),
     };
+  }
+
+  /** Play begins a new game, and it has not been said yet how hard that is to be. On the title there can also be somebody who has died, or sails, in a game that goes on. */
+  private get newHere(): boolean {
+    return !PRESET && !(__PREVIEW__ && this.trial) && !isFinal(this.sim) && !isAway(this.sim);
+  }
+
+  /**
+   * Asks how hard the new game is to be, and then begins it with `go`. Until then nothing has happened to the game that was there before. `back` leads to where this was asked. Whoever comes ashore after
+   * somebody has died is not asked: that is the same world.
+   */
+  private ask(back: () => void, go: (to: Difficulty) => void): void {
+    this.sound.unlock();
+    const shut = () => {
+      this.forgetBack();
+      this.forgetBack = () => {};
+    };
+    this.unask = () => {
+      shut();
+      if (this.pages.name === 'difficulty') back();
+    };
+    const pick = (to: Difficulty) => this.soon(() => {
+      shut();
+      go(to);
+    });
+    this.pages.open('difficulty', difficultyPage(!openingSeen()), { back: () => this.unask(), ...Object.fromEntries(DIFFICULTIES.map((d) => [d, pick(d)])) });
+    this.forgetBack = onBack(() => {
+      this.unask();
+      return true;
+    });
+  }
+  private unask = () => {};
+
+  /** A new game that is there already, and only waits for somebody to say how hard it is. */
+  private embarkOn(to: Difficulty): void {
+    this.setDifficulty(to);
+    this.embark();
   }
 
   /** The title has been there from the first moment on, and now it gets its game. Whoever was never here can start at once. */
@@ -636,7 +679,7 @@ class Game {
         void this.look();
       },
       older: () => this.offer(older!),
-      new: () => this.pages.open('sure', surePage(null), { keep: () => this.showSilent(), over: this.soon(() => this.restart()) }),
+      new: () => this.pages.open('sure', surePage(null), { keep: () => this.showSilent(), over: this.over(() => this.showSilent()) }),
     });
   }
 
@@ -647,7 +690,7 @@ class Game {
         this.pages.note('Getting the new version…');
         void reloadNewest();
       },
-      unsaved: this.soon(() => this.embark()),
+      unsaved: (b: HTMLElement) => (this.newHere ? this.ask(() => this.showNewer(), (to) => this.embarkOn(to)) : this.soon(() => this.embark())(b)),
     });
     this.pages.note(note);
   }
@@ -878,8 +921,8 @@ class Game {
     // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
     // farther off than anything is heard.
     const foes = besiegers(this.sim).map((k) => this.engine.bearing(k.x, k.y));
-    for (const b of foes) this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
-    if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist });
+    for (const b of foes) this.point('woken', b, 'threat', NIGHT_CUE);
+    if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist, behind: this.behind(foes[0]) });
   }
 
   /** From here on the game that is open is the one that this page keeps. */
@@ -1139,8 +1182,8 @@ class Game {
     const from = heardFrom(this.sim);
     if (!from || withoutRadio(this.sim)) return;
     const b = this.engine.bearing(from.x, from.y);
-    this.hud.cue(b.right, b.up, 'thin', seconds * 1000);
-    this.sound.play('thin', { pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
+    this.point('thin', b, 'thin', seconds * 1000);
+    this.sound.play('thin', this.fromAfar(b));
   }
 
   /** One of the two pages of the choice is open. */
@@ -1213,7 +1256,7 @@ class Game {
     this.stay();
     this.pages.open('after', afterPage(this.sim.state.finale.end!.choice), {
       back: this.soon(() => this.turnBack()),
-      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: () => this.tellAfter(), over: this.soon(() => this.restart()) }),
+      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: () => this.tellAfter(), over: this.over(() => this.tellAfter()) }),
     }, true);
     this.said = null;
   }
@@ -1315,7 +1358,7 @@ class Game {
       settings: () => this.openSettings(again),
       backup: () => this.backupPages.open(again),
       update: () => void this.updates.press(again),
-      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: this.soon(() => this.restart()) }),
+      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: this.over(again) }),
       stats: () => {
         this.statsOn = !this.statsOn;
         this.showStats();
@@ -1360,11 +1403,16 @@ class Game {
     if (!this.engine.renew()) this.showDark();
   }
 
-  private restart(): void {
+  /** The button that begins a new game in the place of the one that is there. `keep` goes back to that. */
+  private over(keep: () => void): (b: HTMLElement) => void {
+    return PRESET ? this.soon(() => this.restart()) : () => this.ask(keep, (to) => this.restart(to));
+  }
+
+  private restart(to = PRESET ?? SUGGESTED): void {
     if (this.engine.lost) return;
     this.show(firstGame());
     this.begun = false;
-    this.embark();
+    this.embarkOn(to);
   }
 
   private show(sim: Sim): void {
@@ -1503,6 +1551,7 @@ class Game {
         const find = findOf(this.sim);
         const told = this.signalWords.tell(this.sim, this.cards.tell(this.sim, this.waits), (e, again) => {
           if (this.hud.instructs || (again && !this.cards.mayTalk(this.sim, this.waits))) return false;
+          if (!tells(this.sim.state.difficulty, 'beacon')) return true;
           const { right, up } = this.engine.bearing(e.x, e.y);
           return this.hud.hasRoomForArrow(right, up, find);
         });
@@ -1527,6 +1576,7 @@ class Game {
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
     this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
+    this.loudness.shows = tells(this.sim.state.difficulty, 'ring');
     if (this.mode === 'playing') this.loudness.update(dt);
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
@@ -1543,7 +1593,7 @@ class Game {
     if (this.mode === 'playing' && !between) {
       this.showFoe(dt);
       this.showTag(target);
-      if (this.controls.hush(this.loudness.on)) this.hud.marks.stale = true;
+      if (this.controls.hush(this.loudness.on && this.loudness.shows)) this.hud.marks.stale = true;
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt, felt);
       this.warn(dt);
@@ -1729,7 +1779,7 @@ class Game {
   private showGathering(): void {
     const g = gathering(this.sim);
     const p = this.sim.state.player;
-    this.gathering.update(g && this.engine.bearing(p.x + Math.cos(g.from), p.y + Math.sin(g.from)), g?.near ?? 0, this.sim.seconds);
+    this.gathering.update(g && tells(this.sim.state.difficulty, 'gathering') ? this.engine.bearing(p.x + Math.cos(g.from), p.y + Math.sin(g.from)) : null, g?.near ?? 0, this.sim.seconds);
   }
 
   /** Birds that sing or fly up, and the hum. */
@@ -1800,9 +1850,34 @@ class Game {
     }
     const loud = gain * Math.max(0, 1 - b.dist / HEARING.earshot) ** 1.5;
     if (loud < AUDIBLE) return;
-    this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate, own, as });
+    this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), behind: own ? 0 : this.behind(b), rate, own, as });
     const cue = SOUND_CUES[name];
-    if ('mark' in cue && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
+    if ('mark' in cue && marks(this.sim.state.difficulty, name) && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
+  }
+
+  /**
+   * Every mark at the edge that `playAt` does not make. `what` names the row of the table that it belongs to (`data/difficulty.ts`), or `told` for what a puzzle shows, which is there on every difficulty.
+   */
+  private point(what: SignalName | 'told', b: Bearing, look: MarkLook, ms?: number, spoken?: boolean): void {
+    if (what === 'told' || tells(this.sim.state.difficulty, what)) this.hud.cue(b.right, b.up, look, ms, spoken);
+  }
+
+  /** Two ears tell left from right only. Where no mark says the rest, what comes from the lower half of the picture is heard duller, like something behind one. 0 to 1. */
+  private behind(b: Bearing): number {
+    return byEar(this.sim.state.difficulty) ? Math.max(0, -b.up / (b.dist || 1)) * Math.min(1, b.dist / 7) : 0;
+  }
+
+  /** The side on which the beacon is heard. Where there is no arrow to it, the ears have to do. */
+  private fromAfar(b: Bearing): { pan: number; behind: number } {
+    return { pan: (b.right / (b.dist || 1)) * (byEar(this.sim.state.difficulty) ? SIGNAL.byEar : SIGNAL.aside), behind: this.behind(b) };
+  }
+
+  /** From now on the game is so hard. What is on the screen and is not shown any more goes at once. */
+  private setDifficulty(to: Difficulty): void {
+    if (to === this.sim.state.difficulty) return;
+    applyNow(this.sim, [{ type: 'difficulty', to }]);
+    this.leaveMap();
+    this.autosave();
   }
 
   /** Whether what happens there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
@@ -1950,8 +2025,8 @@ class Game {
         // Not through `playAt`: they may still be farther off than anything is heard, and the player must know where to look.
         case 'raid': {
           const b = this.engine.bearing(e.x, e.y);
-          this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
-          this.sound.play('surge', { pan: b.right / (b.dist || 1) });
+          this.point('arrival', b, 'threat', NIGHT_CUE);
+          this.sound.play('surge', { pan: b.right / (b.dist || 1), behind: this.behind(b) });
           vibrate('raid');
           break;
         }
@@ -2020,7 +2095,7 @@ class Game {
           break;
         case 'hum': {
           const b = e.at && this.engine.bearing(e.at.x, e.at.y);
-          if (b && b.dist > HEARING.own) this.hud.cue(b.right, b.up, 'call', HUM_CUE);
+          if (b && b.dist > HEARING.own) this.point('told', b, 'call', HUM_CUE);
           this.sound.play('mains', { pan: b ? (b.right / (b.dist || 1)) * SIGNAL.aside : 0 });
           break;
         }
@@ -2145,8 +2220,8 @@ class Game {
         // Not through `playAt` either: it comes from far off, and is as loud wherever it leads.
         case 'signal': {
           const b = this.engine.bearing(e.x, e.y);
-          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined, e.first);
-          this.sound.play(thinness(this.sim) === null ? 'signal' : 'thin', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
+          this.point('beacon', b, 'beacon', e.first ? SIGNAL.explained : undefined, e.first);
+          this.sound.play(thinness(this.sim) === null ? 'signal' : 'thin', { gain: SIGNAL.gain[signalHour(this.sim)], ...this.fromAfar(b) });
           break;
         }
         case 'captured':

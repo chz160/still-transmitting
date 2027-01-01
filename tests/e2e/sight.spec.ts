@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AnimalKind } from '../../src/data/animals.ts';
 import { MARKS, MOST_MARKS, OWN_EVENTS, SOUND_CUES } from '../../src/data/cues.ts';
+import { DIFFICULTIES, SHOWN } from '../../src/data/difficulty.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -1389,6 +1390,48 @@ test('one that comes for the player out of the dark shows as a shape for a momen
   expect(Math.max(...shown.map((f) => f.most))).toBeGreaterThan(50);
   expect(Math.max(...shown.map((f) => f.most))).toBeLessThan(200);
   for (const s of [seen.charge, seen.covered]) expect(s.n).toBe(0);
+});
+
+test('without the marks for the Kept there is no shape either of one that comes out of the dark', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate(([midnight, all]) => all.map((d) => {
+    const { sim, engine } = window.__game;
+    window.scene(midnight, [{ right: -6.5, up: 0.5 }]);
+    sim.state.difficulty = d;
+    const k = sim.state.kept[0]!;
+    engine.onEvents([{ type: 'keptSpot', id: k.id, x: k.x, y: k.y }]);
+    engine.render(1, 0.2, null);
+    const whole = window.grab();
+    const { group } = (engine as unknown as Inside).kept.get(k.id)!;
+    group.visible = false;
+    const { n } = window.differ(whole.data, window.grab().data);
+    group.visible = true;
+    return n;
+  }), [MIDNIGHT, DIFFICULTIES] as const);
+  expect(DIFFICULTIES.filter((_, i) => seen[i]! > 0)).toEqual(DIFFICULTIES.filter((d) => SHOWN.kept[d]));
+});
+
+test('the earth that a boar throws up in the dark is seen on every difficulty before it is there', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate(([midnight, all]) => all.map((d) => {
+    const { sim, engine } = window.__game;
+    const bits = (engine as unknown as Inside).particles;
+    const run = (mode: Animal['mode'], seconds: number) => {
+      window.beast(midnight, 'boar', -7, 0.5, { mode, t: 0.1, until: 9 });
+      sim.state.difficulty = d;
+      let most = 0;
+      for (let i = 0; i < seconds * 30; i++) {
+        engine.render(1, 1 / 30, null);
+        most = Math.max(most, bits.bits.length);
+      }
+      return most;
+    };
+    return { calm: run('feed', 1.5), dark: run('strike', 0.3) };
+  }), [MIDNIGHT, DIFFICULTIES] as const);
+  for (const [i, d] of DIFFICULTIES.entries()) {
+    expect(seen[i]!.calm, d).toBe(0);
+    expect(seen[i]!.dark, d).toBeGreaterThan(3);
+  }
 });
 
 test('fog closes in the day without costing more: stand-in for the weather of #27', async ({ page }) => {

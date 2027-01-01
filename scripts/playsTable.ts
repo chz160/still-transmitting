@@ -1,3 +1,4 @@
+import { DIFFICULTIES } from '../src/data/difficulty.ts';
 import { ITEMS } from '../src/data/items.ts';
 import { ENDED } from '../src/data/journal.ts';
 import { PLACES, type CaveId } from '../src/data/places.ts';
@@ -77,13 +78,13 @@ export function report(rows: readonly Row[], from: string): string {
   if (odd) out.push(`${odd} more cannot be read by this version.`);
   if (!games.length) return out.join('\n');
 
-  const head = ['Game', 'Last seen', 'Played', 'Pages', 'Day', 'Survivor', 'Deaths', 'Stopped in', 'Last thing reached', 'State', 'Version', 'Quality', 'Pictures/s'];
+  const head = ['Game', 'Last seen', 'Played', 'Pages', 'Day', 'Survivor', 'Deaths', 'Stopped in', 'Last thing reached', 'State', 'Version', 'Difficulty', 'Quality', 'Pictures/s'];
   out.push('', ...table([head, ...games.map((g) => {
     const p = g.play;
     const last = p.moments.at(-1);
     return [
       g.id.slice(0, SHORT), date(g.last), time(p.play), time(p.pages), `${p.day}`, `${p.nth}`, `${p.moments.filter((m) => m[0] === 'death').length}`, where(p), last ? say(last) : '', stands(g),
-      p.build || '?', p.quality === 'auto' ? `auto, ${p.level}` : p.quality, p.fps ? `${p.fps}` : '?',
+      p.build || '?', p.difficulty ?? '-', p.quality === 'auto' ? `auto, ${p.level}` : p.quality, p.fps ? `${p.fps}` : '?',
     ];
   })]));
 
@@ -108,6 +109,7 @@ export function report(rows: readonly Row[], from: string): string {
   out.push(
     '', 'All games together', `  Played ${time(sum((p) => p.play))}, on pages ${time(sum((p) => p.pages))}, half of the games ${time(median(games.map((g) => g.play.play)))} or longer`,
     `  Deaths ${sum((p) => p.moments.filter((m) => m[0] === 'death').length)}, taken alive ${sum((p) => p.moments.filter((m) => m[0] === 'taken').length)}, endings seen ${games.filter((g) => has(g, 'ending')).length}`,
+    `  Difficulty: ${[...DIFFICULTIES, undefined].map((d) => [d ?? 'not told', games.filter((g) => g.play.difficulty === d)] as const).filter(([, l]) => l.length).map(([d, l]) => `${d} ${l.length} (${time(sum((p) => (p.difficulty ?? 'not told') === d ? p.play : 0))}, deaths ${sum((p) => (p.difficulty ?? 'not told') === d ? p.moments.filter((m) => m[0] === 'death').length : 0)})`).join(', ')}`,
     '', ...table([['  Reached', 'Games', 'Median', 'From to'], ...reached]),
   );
   return out.join('\n');

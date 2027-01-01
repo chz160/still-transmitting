@@ -26,7 +26,7 @@ In parallel worktrees, set `PORT` so that Playwright servers do not collide.
 - Anything that must survive a reload goes in `sim.state` as plain JSON. A change to its shape needs a version bump, a migration and a fixture.
 - The renderer and UI never write to sim state. They send `Input`.
 - UI: touch targets ≥ 48 CSS px, body text ≥ 16 CSS px, safe-area insets, left-handed layout must work.
-- Everything a player hears must also be visible (edge cue), and the reverse.
+- On Easy everything a player hears must also be visible (edge cue), and the reverse. Normal and Hard show less, by the table in `src/data/difficulty.ts`. What is not shown there must be heard in time, and every attack must be seen coming from the body or the ground on all three.
 - The Kept are changed expedition members and other castaways, in field or sea gear. Never tribal imagery.
 - No recorded or synthesised speech. Clues are found only in caves.
 - Comments explain why, not what. Player-facing text is short and plain.

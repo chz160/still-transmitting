@@ -2,6 +2,7 @@ import { expect as strict, test, type Browser, type Page } from '@playwright/tes
 import type { Lab, Take } from '../../src/audio/lab.ts';
 import { OMENS, STAGES, type Stage } from '../../src/data/attention.ts';
 import { HEARING, MARKS, SIGNS, SOUND_CUES, type MarkLook, type SignName, type SoundName } from '../../src/data/cues.ts';
+import { marks, SOUND_ROWS } from '../../src/data/difficulty.ts';
 import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
 import { FIGURE_SECONDS, FIGURES as FIGURES_OF, FIRST, MOODS, STAGE_SOUNDS, type Figure, type Mood } from '../../src/data/music.ts';
 import { SIGNAL } from '../../src/data/signal.ts';
@@ -254,13 +255,13 @@ for (const hour of ['night', 'day'] as const) {
 const from = (away: number) => (1 - away / HEARING.earshot) ** 1.5;
 
 /** By how many dB each of these stands out of the rest in its best band while it lasts, and by how many the rest has stepped back for it. The phone is set as it comes. */
-async function standOut(scene: Pick<Take, 'music' | 'beds'>, cues: readonly { name: SoundName; gain: number; dull?: boolean }[], gap: number): Promise<{ name: SoundName; by: number; back: number }[]> {
+async function standOut(scene: Pick<Take, 'music' | 'beds'>, cues: readonly { name: SoundName; gain: number; dull?: boolean; behind?: number }[], gap: number): Promise<{ name: SoundName; by: number; back: number }[]> {
   let end = 2;
-  const effects = cues.map(({ name, gain, dull }) => {
+  const effects = cues.map(({ name, gain, dull, behind }) => {
     // On a step of the lab, or the measured time would begin before the sound does.
     const at = Math.ceil((end + gap) * 20) / 20;
     end = at + clips[name].length / RATE;
-    return { at, name, options: { gain, pan: 0, dull } };
+    return { at, name, options: { gain, pan: 0, dull, behind } };
   });
   const seconds = end + 0.5;
   const [rest] = await take({ seconds, ...scene, effects, only: 'rest' });
@@ -308,6 +309,51 @@ for (const [mood, stage] of [['day', 'watch'], ['night', 'raid'], ['dawn', 'watc
     expect(mean(list.flatMap(([, g]) => g.back))).toBeGreaterThan(10);
   });
 }
+
+/** What Normal or Hard do not mark, and the player has to hear: who is there, and what comes. Not what they do themselves. */
+const BY_EAR = CUES.filter((n) => 'mark' in SOUND_CUES[n] && !marks('hard', n));
+/** Only heard in the last room of the Choir. */
+const WARDENS: readonly SoundName[] = ['bough', 'hoist', 'well', 'stamp', 'footfall', 'tear', 'crash', 'glance', 'valves', 'dies'];
+/** The share of it that is above 2 kHz. */
+const highOf = (d: Float32Array) => ((all) => all.filter((_, k) => BANDS[k]! >= 2000).reduce((n, v) => n + v, 0) / all.reduce((n, v) => n + v, 0))(BANDS.map((_, k) => bands(d, RATE).reduce((n, b) => n + b[k]!, 0)));
+
+test('whatever is not marked on Normal and Hard is heard from behind as well, as far off as it is played, over the music, the sea, a fire and the night', async () => {
+  test.slow();
+  // A blow is dodged at arm's length. All else has to be told from far off.
+  const all = BY_EAR.map((name) => ({ name, behind: 1, gain: name === 'signal' ? SIGNAL.gain.night : from(SIGNS[name as SignName]?.within ?? (SOUND_ROWS[name] === 'attack' ? 5 : 14)) }));
+  const got: { name: SoundName; by: number }[] = [];
+  const beds = { sea: LOUD_BEDS.sea, fire: LOUD_BEDS.fire, dark: { gain: 1, pan: 0 } };
+  // The Warden is where there is neither sea nor fire.
+  const below = all.filter((o) => WARDENS.includes(o.name));
+  for (const [list, scene] of [[all.filter((o) => !below.includes(o)), { music: { mood: 'night', stage: 'probe', seed: 3 }, beds }], [below, { music: { mood: 'cave', stage: 'watch', seed: 3 }, beds: { cave: { gain: 1, pan: 0 } } }]] as const) {
+    for (let i = 0; i < list.length; i += 6) got.push(...(await standOut({ ...scene, music: { ...scene.music, seed: 3 + i } }, list.slice(i, i + 6), 4)));
+  }
+  got.sort((a, b) => a.by - b.by);
+  const line = got.map((g) => `${g.name} ${g.by.toFixed(1)}`).join(', ');
+  console.log(line);
+  expect(got).toHaveLength(BY_EAR.length);
+  expect(got[0]!.by, line).toBeGreaterThan(3);
+});
+
+test('by ear one can tell left from right, and before from behind', async () => {
+  test.slow();
+  const names = ['call', 'tread', 'murmur', 'snap', 'grunt', 'knock', 'charge', 'windup', 'signal'] as const;
+  const got = [];
+  for (const name of names) {
+    const one = (options: { pan: number; behind?: number }) => take({ seconds: 4, effects: [{ at: 0.5, name, options }] });
+    const [[l, r], [front], [back]] = [await one({ pan: name === 'signal' ? SIGNAL.byEar : 1 }), await one({ pan: 0 }), await one({ pan: 0, behind: 1 })];
+    got.push({ name, side: loudest([r], RATE) - loudest([l], RATE), dull: highOf(back) / highOf(front), softer: loudest([front], RATE, true) - loudest([back], RATE, true) });
+  }
+  const line = got.map((g) => `${g.name}: ${g.side.toFixed(0)} dB to its side, from behind ${(g.dull * 100).toFixed(0)}% of what is high and ${g.softer.toFixed(1)} LU softer on a phone`).join('\n');
+  console.log(line);
+  for (const g of got) {
+    expect(g.side, line).toBeGreaterThan(15);
+    // It must not go away for that.
+    expect(g.softer, line).toBeLessThan(9);
+  }
+  // What has hardly anything high in it cannot lose it. For most it is plain.
+  expect(got.filter((g) => g.dull < 0.6).length, line).toBeGreaterThanOrEqual(6);
+});
 
 test('what the fog hides is heard over the fog, a fire and the sea on a phone, by day and by night, and it is dull and on neither side', async () => {
   test.slow();

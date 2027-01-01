@@ -10,7 +10,7 @@ import { tellWhere } from '../../src/sim/systems/ending.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { ASLEEP } from '../../src/ui/pages.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { standAt } from '../helpers/build.ts';
 import { inTheRoom, ROOM } from '../helpers/chamber.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
@@ -28,7 +28,7 @@ interface Parts {
 }
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles', number>;

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { RADIO_SAID } from '../../src/data/music.ts';
 import { SIGNAL_TOLD, SIGNAL_WORDS } from '../../src/data/signal.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -62,7 +62,7 @@ async function journal(page: Page): Promise<void> {
 }
 
 test.describe('with the scenes', () => {
-  test.use({ storageState: stored({}) });
+  test.use({ storageState: stored(EASY) });
   const scene = (page: Page) => page.evaluate(() => (window.__game as unknown as { scenes: { at: { scene: string } | null } }).scenes.at?.scene ?? null);
 
   test('whoever skips the opening with one tap still hears whom to find and what to follow, and the next survivor hears that again, but sees no opening', async ({ page }) => {

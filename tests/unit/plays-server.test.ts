@@ -12,7 +12,7 @@ import { AT, playsServer, type PlaysServer } from '../helpers/playsServer.ts';
 const HOUR = 3_600_000;
 const idOf = (i: number) => i.toString(16).padStart(32, '0');
 const play = (o: Partial<Play> = {}): Play => ({
-  v: 1, id: idOf(1), n: 2, build: '2f3efc0', began: true, play: 720, pages: 65, day: 1, area: 'island', region: 'pinewood', nth: 1, quality: 'auto', level: 'medium', fps: 60,
+  v: 2, id: idOf(1), n: 2, build: '2f3efc0', began: true, play: 720, pages: 65, day: 1, area: 'island', region: 'pinewood', nth: 1, difficulty: 'normal', quality: 'auto', level: 'medium', fps: 60,
   moments: [['begun', '', 1, 1, 0], ['region', 'coast', 1, 1, 0], ['region', 'pinewood', 1, 1, 640]], ...o,
 });
 
@@ -55,10 +55,24 @@ describe('a message', () => {
   });
 });
 
+/** What a page sends that was opened before there was a difficulty (#231). */
+const before = (o: Partial<Play> = {}): Play => {
+  const { difficulty: _, ...rest } = play(o);
+  return { ...rest, v: 1 };
+};
+describe('a message of the version before', () => {
+  it('is let in as it is, and so is the next one of the same game after the update', async () => {
+    expect(await said(await server.send(before()))).toEqual(OK);
+    expect(server.games()).toEqual([before()]);
+    expect(await said(await server.send(play({ n: 3, difficulty: 'easy' })))).toEqual(OK);
+    expect(server.games()).toEqual([play({ n: 3, difficulty: 'easy' })]);
+  });
+});
+
 describe('what is refused', () => {
   const bad: [string, unknown][] = [
     ['no JSON', '{"v":1'], ['a list', []], ['null', null], ['a field too many', { ...play(), name: 'Noah' }], ['a field too few', (({ fps: _, ...o }) => o)(play())],
-    ['another version', { ...play(), v: 2 }], ['an id of another kind', play({ id: 'ABCD-EFGH' })], ['no count', play({ n: 0 })], ['half a second', play({ play: 1.5 })], ['time that runs back', play({ pages: -1 })],
+    ['another version', { ...play(), v: 3 }], ['the old version with a field that it did not have', { ...play(), v: 1 }], ['the new version without it', (({ difficulty: _, ...o }) => o)(play())], ['a free word as the difficulty', { ...play(), difficulty: 'Noah' }], ['an id of another kind', play({ id: 'ABCD-EFGH' })], ['no count', play({ n: 0 })], ['half a second', play({ play: 1.5 })], ['time that runs back', play({ pages: -1 })],
     ['a free word as the build', play({ build: 'my name' })], ['an unknown place', { ...play(), area: 'Vienna' }], ['the test map', play({ area: 'test' })], ['an unknown region', play({ region: 'here' })],
     ['a browser string as the quality', play({ quality: 'Mozilla/5.0' })], ['an unknown level', play({ level: 'ultra' })], ['no truth', { ...play(), began: 1 }],
     ['an unknown moment', { ...play(), moments: [['slept', '', 1, 1, 0]] }], ['one from the prototype', { ...play(), moments: [['toString', '', 1, 1, 0]] }], ['a cause of another moment', { ...play(), moments: [['region', 'kept', 1, 1, 0]] }],
@@ -173,7 +187,7 @@ describe('the list of what may be said', () => {
   it('fits into a message at its longest', () => {
     const all = (Object.entries(MOMENTS) as [What, readonly string[]][]).flatMap(([what, of]) => of.map((o) => [what, o] as const)).sort((a, b) => b.join().length - a.join().length);
     const moments = Array.from({ length: MOST_MOMENTS }, (_, i): Moment => [...all[i % all.length]!, 10_000, 100_000, 10_000_000]);
-    const longest = play({ n: 1_000_000_000, build: '2f3efc0+', began: false, play: 10_000_000, pages: 10_000_000, day: 100_000, area: 'rootcellar', nth: 10_000, quality: 'medium', level: 'medium', fps: 1000, moments });
+    const longest = play({ n: 1_000_000_000, build: '2f3efc0+', began: false, play: 10_000_000, pages: 10_000_000, day: 100_000, area: 'rootcellar', nth: 10_000, difficulty: 'normal', quality: 'medium', level: 'medium', fps: 1000, moments });
     expect(playIn(longest)).toEqual(longest);
     expect(JSON.stringify(longest).length).toBeLessThan(MOST_BYTES);
   });

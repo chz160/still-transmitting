@@ -1,3 +1,4 @@
+import { SUGGESTED, type Difficulty } from '../data/difficulty.ts';
 import { SIGNAL } from '../data/signal.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { firstPlayer } from './person.ts';
@@ -16,9 +17,10 @@ export interface NewGameOptions {
   area?: AreaId;
   /** Starts with no enemies and no animals, and none come. The sky stays clear. For tests. */
   peaceful?: boolean;
+  difficulty?: Difficulty;
 }
 
-export function newGame({ seed, area = 'test', peaceful = false }: NewGameOptions): Sim {
+export function newGame({ seed, area = 'test', peaceful = false, difficulty = SUGGESTED }: NewGameOptions): Sim {
   const at = getArea(area).spawn;
   const state: GameState = {
     v: SAVE_VERSION,
@@ -26,6 +28,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     rng: Rng.seeded(seed).s,
     tick: 0,
     nextId: 2,
+    difficulty,
     player: firstPlayer(seed, area, at),
     kept: [],
     groups: {},

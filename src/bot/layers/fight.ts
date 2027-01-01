@@ -38,6 +38,8 @@ export class Fight implements Layer {
   private away: Point | null = null;
   /** Since when the Dodge button is lit. */
   private lit: number | null = null;
+  /** The boar that lowers its head or runs, and since when. */
+  private braced: { id: number; at: number } | null = null;
   /** It is getting out of the way of a boar that has not noticed it yet. */
   private wary = false;
 
@@ -83,7 +85,7 @@ export class Fight implements Layer {
   private noticed(m: Mind, key: string, since: number): boolean {
     let at = this.notices.get(key);
     if (at === undefined) {
-      at = m.rng.chance(m.style.slips) ? Infinity : since + m.style.react * m.rng.range(0.8, 1.4) * TICK_RATE;
+      at = m.rng.chance(m.style.slips) ? Infinity : since + m.style.react * (m.view.warned ? 1 : BOT.unwarned) * m.rng.range(0.8, 1.4) * TICK_RATE;
       this.notices.set(key, at);
       if (this.notices.size > 60) this.notices.delete(this.notices.keys().next().value!);
     }
@@ -104,7 +106,7 @@ export class Fight implements Layer {
     }
     // One that is heard and not seen: the red mark says from where.
     for (const h of v.heard) {
-      if (h.what !== 'windup' || Math.hypot(h.x - p.x, h.y - p.y) > BOT.arm || v.tick - h.at > 0.6 * TICK_RATE || v.kept.some((k) => Math.hypot(k.x - h.x, k.y - h.y) < 1.5)) continue;
+      if (h.what !== 'windup' || Math.hypot(h.x - p.x, h.y - p.y) > BOT.arm || v.tick - h.at > 0.6 * TICK_RATE || v.kept.some((k) => Math.hypot(k.x - h.x, k.y - h.y) < (h.rough ? BOT.ears.same : 1.5))) continue;
       if (this.noticed(m, `heard/${h.at}`, h.at)) return { why: 'dodges what it heard', dodge: p.dodgeCd <= 0 };
     }
     return null;
@@ -118,6 +120,9 @@ export class Fight implements Layer {
     const { view: v } = m;
     const p = v.me;
     const an = v.animals.find((o) => o.doing === 'strike' || o.doing === 'charge');
+    // Where the button says nothing it goes by the boar: from when it lowers its head, as with one that it only hears.
+    if (!an || this.braced?.id !== an.id) this.braced = an ? { id: an.id, at: v.tick } : null;
+    if (an && !v.warned) return this.noticed(m, `braced/${an.id}/${this.braced!.at}`, this.braced!.at + BOT.chooses * TICK_RATE) ? { why: `dodges the ${an.kind}`, dodge: p.dodgeCd <= 0 } : null;
     if (an) return this.lit !== null && this.noticed(m, `lit/${this.lit}`, this.lit) ? { why: `dodges the ${an.kind}`, dodge: p.dodgeCd <= 0 } : null;
     for (const h of v.heard) {
       const d = Math.hypot(h.x - p.x, h.y - p.y);

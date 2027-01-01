@@ -2,6 +2,7 @@ import { ENDS } from '../data/after.ts';
 import { STAGES, TRACES } from '../data/attention.ts';
 import { CLUES } from '../data/clues.ts';
 import { ANIMALS } from '../data/animals.ts';
+import { DIFFICULTIES } from '../data/difficulty.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
@@ -24,7 +25,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -193,6 +194,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'sump'));
     if (had || behind || cleared || s.finale.end) s.puzzles.rootcellar = { steps: {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
   },
+  // #231. How hard it is. Who has played until now has seen everything that is shown, and goes on like that until they say otherwise.
+  20: (s) => {
+    s.difficulty = 'easy';
+  },
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -307,6 +312,7 @@ function isKnown(s: GameState): boolean {
     [...s.kept.map((o) => o.type), ...s.fallen.flatMap((o) => o.dwellers), ...(s.attention.raid?.left ?? [])].every((type) => Object.hasOwn(KEPT, type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
+    DIFFICULTIES.includes(s.difficulty) &&
     [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
     [...s.animals, ...s.gone].every((o) => Object.hasOwn(ANIMALS, o.kind)) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&

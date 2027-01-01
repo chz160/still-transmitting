@@ -54,6 +54,9 @@ bot ───────────────┘                            
   `LandmarksView.tall` hands over their blocks.
   The lines of a piece that is only marked out are too low to count, and one that is begun counts as far up as it has come. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
   health bar.
+- **How much is shown** (`data/difficulty.ts`, #231) goes by `sim.state.difficulty`, which the UI changes with the command `{ type: 'difficulty', to }`. `SHOWN` is the table of rows and difficulties. `SOUND_ROWS` gives every sound its row and `SIGNAL_ROWS` everything else that is drawn only to tell the player something; a new one without a row does not compile.
+  Whoever draws such a thing asks `tells(difficulty, name)`. Marks at the edge go through `Game.playAt`, which asks `marks`, or through `Game.point`, and nothing else calls `hud.cue`: `tests/unit/difficulty.test.ts` holds that. `byEar` is true where the player goes by ear: then `Mixer.play` gets `behind`, which takes away what is high in a sound (`BEHIND`), and the signal is panned farther (`SIGNAL.byEar`).
+  What the world shows of a blow on every difficulty, if the body does not show it in time, is `STIRS` and `Engine.stir`. Browser tests play on Easy (`NO_SCENES`), through `localStorage.difficulty`, which production builds do not know; `difficulty.spec.ts` is about the other two and about the choice.
 - **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
   without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). Those who wake a sleeper do not: `Game.start` marks them however far off they are, for 4 seconds.
   **The one exception to "what is heard is shown" is fog:** where `lostInFog` (`systems/weather.ts`) says yes, `playAt` makes no mark and plays the sound with `dull`: without a side, as loud from anywhere, and through a filter (`DULLED`). An event that must be marked all the same goes into `THROUGH_FOG`, a sound without an event asks for it by hand, as the flash of the beacon does. Nothing else may tell where somebody is out there: a new picture or a new
@@ -382,6 +385,8 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - **Animals** go by the same rule: `view.animals` has those in plain view, and a boar is heard when it grunts or scrapes the ground. `memory.boars` keeps for a minute where one was. `Legs`
   goes around those places and finds no way to anything beside one, so every layer looks for something else. The fight layer backs off from one that comes near, waits for the lit Dodge button when
   one charges, and hits it while it pants. Other animals change nothing, but one that has the button in front of a plant is hit.
+- **How hard it is** decides what it perceives, as for a person. What has no mark it only hears: one of eight directions and one of four distances (`BOT.ears`), and the signal as one of sixteen directions, because one can turn the picture and hears it again. On Hard it does not see the lit button or the marks of the Warden, goes by the bodies, takes a quarter longer to notice a blow
+  (`BOT.unwarned`) and keeps a little more room from what the Warden hits. **These numbers are guesses:** nobody has measured how well people do that on a phone. `--level easy|normal|hard` chooses, Normal without it.
 - **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: ending, escape, fight, needs, bag, sleep, loot, puzzles, hunt, goals, explore. Each works on its own,
   and has a test that lets it play alone.
 - **Puzzles** (`layers/puzzles.ts`) has one `Solver` for each cave (`tidewell.ts`, `rootcellar.ts`), which knows how the steps hang together, as it knows recipes, and nothing about this game: the answer comes from what the journal shows of what was in its own picture. Under the ground `escape.ts` asks it what to do next, and it goes out and in again for it.
@@ -769,8 +774,11 @@ How far games get and how long that takes, for whoever builds the game (#202). `
 | `began` | whether it was counted from the first moment. If not, `moments` says of what had happened before only that it had (day and time `null`) |
 | `play`, `pages` | seconds in play, and on pages or in the bag. A page counts until nobody has touched the phone for three minutes, a hidden one not at all |
 | `day`, `area`, `region`, `nth` | where they are now: day, island or cave, region, which survivor |
+| `difficulty` | easy, normal or hard, as it is now. Only since version 2 |
 | `quality`, `level`, `fps` | the setting, the level that came of it, pictures per second (over about the last minute at this level, 0 if unknown) |
 | `moments` | at most 60 of `[what, which, survivor, day, seconds of play]`: `begun`; first time in each `region` and `cave`; key `gear` in the pack; first `raid` and `raidEnd` (held, fell); `taken` alive, `death` with its cause, `next` survivor; `choice`; `ending` |
+
+Version 1 had no `difficulty`. It is still let in and read, for pages that were opened before the update and games that lie there since then, and the table shows `-` for them. The next message of the same game has the field. The difficulty says how somebody plays and nothing about who they are.
 
 Nothing else fits: unknown fields and words are refused, and no field takes free text. There is no name, address, place, browser string, code of a backup or seed in it. The phone finds the game again by its seed, which stays on it. A game that goes on from
 a backup on another phone gets another `id` there, and `began` is false.

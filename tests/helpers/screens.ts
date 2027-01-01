@@ -5,6 +5,7 @@ import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { TALK_IDS, TALKS } from '../../src/data/vale.ts';
+import { DIFFICULTIES } from '../../src/data/difficulty.ts';
 import { ENDS, type EndId } from '../../src/data/after.ts';
 import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { VALE_MET } from '../../src/data/valeScene.ts';
@@ -35,6 +36,7 @@ import { holdFrames, type TestWindow } from './page.ts';
 type Game = TestWindow['__game'] & {
   react(events: object[]): void;
   restart(): void;
+  ask(back: () => void, go: () => void): void;
   offer(state: object): void;
   showTitle(wait?: boolean, note?: string): void;
   showSilent(older?: object): void;
@@ -398,6 +400,9 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
+  { name: 'how hard a new game should be', open: (s) => s.g.ask(() => {}, () => {}), sees: '.level em' },
+  { name: 'how hard a new game should be, asked again', open: (s) => (localStorage.setItem('still-transmitting/opening', '1'), s.g.ask(() => {}, () => {})), sees: '.level' },
+  { name: 'how hard a new game should be, tapped before the game is ready', open: (s) => (Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.g.ask(() => {}, () => {}), s.tap('[data-act=normal]')), sees: '.level.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
   ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
@@ -407,6 +412,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   { name: 'settings, more', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=more]')) },
+  ...DIFFICULTIES.map((d) => ({ name: `settings, more, on ${d}`, open: new Function('s', `s.g.sim.state.difficulty = '${d}'; s.g.pause(); s.tap('[data-act=settings]'); s.tap('.settings [data-tab=more]')`) as Screen['open'], sees: '.settings .hard' })),
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   // In a browser that cannot put a page in full screen.
   { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },

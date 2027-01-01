@@ -1,5 +1,6 @@
 import type { Material } from 'three';
 import { SIGHT } from '../data/cues.ts';
+import { tells } from '../data/difficulty.ts';
 import { WARDEN_STANCES } from '../data/wardenScene.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -113,7 +114,7 @@ export class WardenView extends KeptView {
     if (hold) holdSo(this.figure, hold, ease(this.now.share) * share);
     // Trembles once it is about to come down.
     if (due > 0.55 && blow !== 'rush') this.figure.bones[4]!.rotation.z += Math.sin(o.time * 60) * 0.04;
-    const raised = blow !== null && k.mode !== 'rush';
+    const raised = blow !== null && k.mode !== 'rush' && tells(sim.state.difficulty, 'glow');
     // Where nothing shines on him the growth does, so that all of him can be made out from across the room, on a phone by day as well.
     const dark = sim.state.finale.stage === 3 && k.mode !== 'down';
     this.light(0xa9b8ad, raised ? due : dark ? GLOW.much : -1, raised ? 0x8a3a14 : GLOW.color);

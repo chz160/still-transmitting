@@ -36,6 +36,7 @@ jobs:
       - run: npm ci
       - run: npm run test:sim -- ${{ matrix.tests }}
   # The automated player, in two jobs side by side: one after the other they came too near to the limit on a slow machine (#217). All tables are on the pages of the run. tests/unit/ci.test.ts holds which runs there are.
+  # Without --level they all play on Normal, which is what somebody new is given (#231).
   # In this one it lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere.
   bot:
