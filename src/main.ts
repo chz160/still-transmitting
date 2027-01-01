@@ -17,6 +17,7 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
+import { AT_BEACON, beaconScene, caveScene, IN_CAVES } from './data/placeScenes.ts';
 import { GATHERING, gatheringScene } from './data/raidScene.ts';
 import { VALE_MET, valeScene } from './data/valeScene.ts';
 import { WARDEN_MET, wardenScene } from './data/wardenScene.ts';
@@ -99,6 +100,7 @@ import { RadioWords } from './ui/radio.ts';
 import { SignalWords } from './ui/signalWords.ts';
 import { Cards } from './ui/cards.ts';
 import { FirstSteps } from './ui/firstSteps.ts';
+import { PlaceScenes, sceneAtBeacon } from './ui/placeScenes.ts';
 import { RaidScene } from './ui/raidScene.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
@@ -252,6 +254,7 @@ class Game {
   readonly scenes: ScenePlayer;
   /** When the one before the first raid comes. */
   readonly raidScene = new RaidScene();
+  readonly placeScenes = new PlaceScenes();
   /** The scenes of the opening go on into play, and not back to the title. */
   private leads = false;
   /** When the last picture was made. */
@@ -753,6 +756,13 @@ class Game {
     this.interlude((e.who === 'vale' ? valeScene : wardenScene)([e.x - x, e.y - y], this.engine.cameraYaw));
   }
 
+  /** The first time in a cave its scene comes with the first picture of it, before anybody in there has moved. On the way to the beacon the ground behind it is made. */
+  private lookAhead(): void {
+    const cave = this.placeScenes.arrives(this.sim);
+    if (cave) this.interlude(caveScene(cave, this.engine.cameraYaw));
+    else this.engine.foresee(this.placeScenes.expects(this.sim) ? sceneAtBeacon(this.sim) : null);
+  }
+
   /** A scene in the middle of play, and back to where they were. */
   private interlude(scene: Scene, then = () => {}): void {
     const untapped = (go: () => void) => {
@@ -851,6 +861,7 @@ class Game {
     this.pages.close();
     this.mode = 'playing';
     this.raidScene.begin();
+    this.placeScenes.begin();
     this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
     this.engine.quality.settle();
@@ -1332,6 +1343,7 @@ class Game {
     }
     // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
     const wasFalling = this.falling !== null;
+    if (this.mode === 'playing' && this.engine.stocked && !NO_SCENES) this.lookAhead();
     if (this.mode === 'playing') {
       // Opening a box pauses the game in the middle of a slow frame, and so does the end of a night: nothing may happen before the player has got up.
       // Another map waits for its picture.
@@ -1344,11 +1356,16 @@ class Game {
           this.tellRaid();
           break;
         }
+        if (!NO_SCENES && this.placeScenes.atBeacon(this.sim, input, busy, this.engine.prepared && this.engine.laidOut && !this.banner.box)) {
+          this.interlude(sceneAtBeacon(this.sim));
+          break;
+        }
         const card = this.cards.step(this.sim, input, busy, this.hud.speaks, this.waits);
         if (card) {
           this.explain(card);
           break;
         }
+        if (!NO_SCENES) this.placeScenes.before(this.sim);
         this.stepping = true;
         this.sim.step(input);
         this.stepping = false;
@@ -1361,6 +1378,9 @@ class Game {
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
+        // What the scene shows is made in the same dark as the cave, so that it can begin there.
+        const cave = NO_SCENES ? null : this.placeScenes.after(this.sim, this.sim.events);
+        if (cave) this.engine.foresee(caveScene(cave, this.engine.cameraYaw), true);
         // A low need may wait for its card, and its sound with it.
         // One thing to read at a time goes for the words about the signal as well. The first ones ask for no more than that, for nobody should have to wait for them.
         const find = findOf(this.sim);
@@ -2020,7 +2040,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   if (!TRIAL) void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED, ...IN_CAVES, AT_BEACON, caveScene, beaconScene }, __audio: new Lab(), __settings: settings });
 }
 
 /**

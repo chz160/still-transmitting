@@ -478,6 +478,11 @@ Short scenes that are told by pictures (#134, #135, #136, #34): the opening, wak
 - **Whether the hands are free** in the sense of the screen is `Controls.busy` (`ui/input.ts`): any button of the HUD or its key is down, also one that acts only when the thumb comes up. `Input` does not say that.
 - **A scene that begins in play** starts from the picture of play: its first `dark` is 0, its camera starts at `[0, 0, 0]` with `near` 1, and the player goes from the pose `free` to `stands`. It must be made before (`Engine.has`), because there is no dark in front of it in which that could be done.
 
+**The first time in each cave and at the beacon** (#138) is `data/placeScenes.ts`, played on the map of the game with `Game.interlude`. `PlaceScenes` (`ui/placeScenes.ts`) decides when, without a browser; the rule is in `DECISIONS.md`.
+
+- **`Shot.there`** makes a picture about a place where the player is not: the light, the lamps and the dark that hides what is far off have their middle there, all rooms of the cave are open, and none of the Kept, no clue and, in a cave, no player is drawn. With `much` it goes there gently from the picture of play.
+- **`Engine.foresee(scene, now)`** has the ground and the plants made that such a scene shows beyond what is around the player. On the way to the mast that is one piece in each picture (`Engine.laidOut` says when all is there); for a cave they are made in the same dark as the cave itself.
+
 **To add one:**
 
 1. Write its shots as a table like that in section 1 of `GAME_DESIGN.md`: what is seen, what moves, what is heard and who does it, the words, the seconds.
@@ -485,10 +490,10 @@ Short scenes that are told by pictures (#134, #135, #136, #34): the opening, wak
    - *Camera:* `at`, `near` (1 is as in play) and `turn`.
    - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`, with an `id` for the clothes that the one with that number has. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something. With `faces` they look where `face` says also while they walk, backwards for example, and `asleep` keeps their eyes shut.
    - *Things:* any model of `SceneModel`, a landmark (`place:mast`) a plant or a door (`node:pine`, `node:cellDoor`) or a light that somebody has put up (`light:cageLamp`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
-   - *On the map of the game:* `alone` leaves out everybody but the survivor, `without` one of the two in the last room. With `way: 0` places count along the axes of the map.
+   - *On the map of the game:* `alone` leaves out everybody but the survivor, `without` one of the two in the last room. With `way: 0` places count along the axes of the map. `there` is for a place that the player is not at.
    - *Light and weather:* `time`, `bright`, `rain`, `clouds`, `lamps`, and `dark` for fading. *Sound:* `beds`, and `heard`, where `by` names who is seen doing it. *Words:* `words`.
 3. For a new stage add one to `SETS`, or cut it out of a real cave with `cave`: `from` is the tile of its map in the corner of the stage, `without` lowers the rock that would stand before the camera, and the light is that of the cave at every hour; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
-4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away put the player there first or give the shot a place on its own stage.
+4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away use `there` and `Engine.foresee`, put the player there first or give the shot a place on its own stage.
 5. `tests/unit/scenes.test.ts` goes through `SCENES` by itself: reading time, order, whether what is heard is in the picture. Add its lines to `tests/helpers/screens.ts`, and give it a test that it changes nothing.
 
 Tests about play go past all scenes with `scenes=off` in the local storage (`NO_SCENES` in `tests/helpers/address.ts`), which only preview builds know.

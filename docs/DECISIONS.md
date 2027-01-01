@@ -853,6 +853,25 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
 - **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.
 
+## The first time in a cave and at the beacon (#138)
+
+**In a cave** the scene comes out of the dark in which one goes in, before the first moment in there. So the world has not moved yet, those who keep the cave stand at their posts, and whoever was after the player has stayed outside. It shows a place and nobody in it: none of the Kept, no clue, and not the player. Should somebody in there be after the player all the same, it does not come, and not later either: it is about coming in.
+
+**At the beacon** it comes once the mast has been found (6 m), within 8 m of it, in a free moment, whenever that is. If there is none now, it waits for the next one, also on another day. All of this has to be so at once (`ui/placeScenes.ts`, numbers in `data/placeScenes.ts`):
+
+- for 1 s no button has been pressed or held, nothing is in hand to build with, and no page was open. The name of the place has been up for as long as it stays;
+- the player stands still, or has been near the mast for 2.5 s;
+- nothing took health in the last 10 s, no arrow flies, no animal is angry, no boar is within 14 m, and none of the Kept is within 30 m, not even one who only watches;
+- no raid is on its way or there. From dusk on its hum and glow must not be covered.
+
+**How it is known that it has been seen.** The shape of the save stays as it is.
+
+- *Caves:* the save has always had an entry for each cave that somebody has been in (`state.caves`). The scene comes only when that entry is made by walking in. So it is once for all survivors, after a reload, on another phone and in games from before this version.
+- *Carried in alive:* that makes the entry for the Tidewell as well, and has its own scene. This phone then keeps one word (`platform/told.ts`), and the first walk in through the mouth afterwards has the scene, by whoever it is. Without the word (an older game, another phone) it does not come.
+- *Beacon:* finding the mast in this version leaves a word, and the scene needs it. A mast that was found before there were scenes has none. It is marked as seen when it begins, so closing the game in the middle does not bring it back. On another phone it is lost if it had not come yet: better never than twice.
+
+**What they show.** One picture in each cave, 3.7 s, and 0.7 s back: the pool, the trunk, the basin, the pores of the nave. The rooms are lit better than in play, or a phone in daylight would show nothing, and the camera only drifts. The root swells but never blows. At the mast 5.2 s up and 0.8 s back, which are two beats of the lamps, so they go on in play as if nothing had been. A mast that was silenced is dark and still. At night it is a little lighter than in play.
+
 ## Who explains what, and when (#36)
 
 The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.ts`, the cards and the gaps between all that speaks once in `src/ui/cards.ts`.
@@ -866,6 +885,7 @@ The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.t
 | "Find Vale. Your radio picks up her signal …" (#32, #200) | The first signal of a survivor, about 30 s in | Message | Once a survivor, up to three times while nobody has followed it twice, the third on a later day |
 | Seven lines about the radio (#125) | With a figure of the radio | Message with a radio | Once a game |
 | The opening (#134), the scene before the first raid (#137) | The start; a quiet moment at dusk | Scene | Once a game |
+| Each cave and the beacon (#138), which explain nothing | Going in; a free moment at the mast | Scene | Once a game each |
 | **Five cards** | The first scouts, probe, raid, flag, low need | Page | Once a game |
 | **"Pieces can come down again: bag, Build"** | Three finished pieces, and none taken down or moved yet | Message | Once a game |
 | **"Get behind your walls, weapon in hand"** | Right after the scene before the first raid | Message | Once a game |
