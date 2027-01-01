@@ -233,7 +233,7 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
   So nobody who stays in has to wait much longer than 40 s for each visit. Stepping out of the light, an open gate or a fire that goes out starts the 25 s anew. Raiders, those who keep a ruin or a cave, and visitors by day do not give up.
   Those who have been there since the day wait no longer than others, but a fire holds nobody off in the first 22 s of dusk, when the sky is still as bright. So at a fire without walls a bed can be refused for up to about 55 s from dusk on.
   The bed says "Not yet. Stay here and they will go" only if everybody near will. If the fire would go out before that, and no walls hold them off, it says "Not yet. Add wood and they will go".
-- **What they tell the others:** if it was a campfire at the player's home that kept them out, they raise attention by 11, once in a night, and the words are "They give up and go away. Others will hear of your fire". Not for walls without a fire, a light in the hand, a fire away from home, in the safe zone, or on the evening of a raid, which comes as large as it was going to. Nothing ever goes down by it.
+- **What they tell the others:** if it was a campfire at the player's home that kept them out, they raise attention by 10, once in a night, and the words are "They give up and go away. Others will hear of your fire". Not for walls without a fire, a light in the hand, a fire away from home, in the safe zone, or on the evening of a raid, which comes as large as it was going to. Nothing ever goes down by it.
 
 ### Attention
 
@@ -244,7 +244,7 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 | Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
 | Burning fire at night | 8 per minute | After a raid ends | set to 25 |
-| Visitors gave up at a campfire at home | 11, once a night | | |
+| Visitors gave up at a campfire at home | 10, once a night | | |
 | Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 

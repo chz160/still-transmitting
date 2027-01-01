@@ -124,38 +124,26 @@ Lowest: hunger 49 (48), thirst 51 (47), warmth 0 (0). Health lost in a game, mea
 
 ### Since visitors give up at a fire or closed walls (#216)
 
-Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. What that took from the interest of the Kept, those who give up at a campfire at home give back: 11, once a night (`ATTENTION.told`). Same seeds, the tables of this page, the version in which they only went away, and how it is now:
+Nobody is kept awake all night any more, so the fires of those who stay up burn for less of it. What that took from the interest of the Kept, those who give up at a campfire at home give back: 10, once in a night (`ATTENTION.told`). "Before" is main with the first puzzle (`144b992`), on which the newcomer needs somewhat longer than in the tables above.
 
-| Who | Before | Only going away | Now |
-|---|---|---|---|
-| Newcomer stories, seeds 1 to 12, to the end | 12 of 12 | 12 of 12 | 12 of 12 |
-| their evenings: watch, scout, probe, raid | 62, 86, 74, 5 | 153, 49, 6, 1 | 63, 78, 57, 6 |
-| games with a raid | 5 of 12 | 1 of 12 | 6 of 12 |
-| the first raid, day | 9 (8 to 11) | 8 | 7 (5 to 7) |
-| minutes, middle (from to) | 125 (107 to 143) | 105 (74 to 124) | 102 (81 to 119) |
-| awake in the dark outside, minutes a game | 36 | 18 | 18 |
-| Careful stories, seeds 1 to 5 | 5 of 5 to the end, day 7 to 11 | 5 of 5, day 7 to 13 | the same games as in the column before |
-| Careful, 10 days, seeds 21 to 36 | 15 of 16 lived | 15 of 16 | 15 of 16 |
-| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight and three | 44 of 52, five and three |
-| their evenings: watch, scout, probe, raid | 476, 41, 2, 0 | - | 468, 47, 2, 0 |
-| Awake all night, 10 days, seeds 21 to 36 | 16 of 16 lived, a raid in 8 | - | 16 of 16, a raid in 15 |
-
-- **11 was the first number tried,** about what the lost time was worth. Nothing else was changed for it.
-- **Raids come about two days sooner for the newcomer.** Probably because every evening beside the fire now counts the same, also a short one.
-- **Whoever never sleeps pays twice:** for the fire that burns all night, as before, and for what is told. So nearly all of them have a raid within ten days, the first on day 4 to 7. All of them lived, and lost 155 health to blows in ten days, less than the careless.
-
-### With the first puzzle (#205)
-
-The tables above are from before it. The same seeds with the puzzle of the Tidewell in the way. Days and minutes are to the end, and the middle of all games:
-
-| | Before | With it |
+| Who | Before | Now |
 |---|---|---|
-| Careful, seeds 1 to 20 | 20 of 20, day 9 (7 to 11), 39 (31 to 52) minutes | 20 of 20, day 9 (8 to 13), 43 (36 to 65) minutes |
-| Deaths, taken alive | 0, 1 | 0, 0 |
-| Health lost in a game: spores, the Warden, the Kept, cold | 67, 60, 60, 1 | 56, 48, 69, 4 |
-| Reckless, seeds 1 to 6 | 6 of 6 by the second one, day 13 to 21, mean of 97 minutes | 6 of 6 by the second one, day 14 to 20, mean of 103 minutes |
+| Newcomer stories, seeds 1 to 12, to the end | 12 of 12, two by a second survivor | 12 of 12, one by a second survivor |
+| their evenings: watch, scout, probe, raid | 90, 76, 73, 6 | 70, 89, 51, 7 |
+| games with a raid | 6 of 12 | 7 of 12 |
+| the first raid, day, middle (from to) | 10 (8 to 20) | 7 (6 to 19) |
+| minutes, middle (from to) | 122 (106 to 199) | 106 (81 to 137) |
+| awake in the dark outside, minutes a game | 37 | 20 |
+| Careless, 10 days, seeds 21 to 72 | 43 of 52 lived, eight lost to boars, one to the Kept | 41 of 52, eight and three |
+| their evenings: watch, scout, probe, raid | 476, 41, 2, 0 | 442, 65, 8, 0 |
+| Awake all night, 10 days, seeds 21 to 36 | 16 of 16 lived, a raid in 8 | 16 of 16, a raid in all 16, the first on day 4 to 7 |
 
-A bot needs some four minutes for it and is caught a little more often in the store, because it goes there more than once. **It says nothing about how long a person looks around and thinks:** the bot knows how the steps hang together, as it knows recipes.
+The careless and those who are awake all night were not played again on main with the puzzle: the careless never go into a cave. The careful were played only with the version before the last changes, with 11: 15 of 16 lived ten days, and 5 of 5 stories came to the end, as before.
+
+- **How the 10 was found.** Only going away, with nothing told: a raid in 1 of 12 newcomer stories. With 11 it was 6 of 12 before the puzzle and 9 of 12 with it. Many of them stand close to the 75 that a raid takes, so one point more or less, or a few more evenings, moves some of them over it.
+- **Raids come about three days sooner for the newcomer.** Probably because every evening beside the fire now counts the same, also a short one.
+- **The careless are scouted a little more often.** One that was lost to the Kept and was looked at (seed 36) was taken by day in the open, where none of this counts.
+- **Whoever never sleeps pays twice:** for the fire that burns all night, as before, and for what is told.
 
 ### Three and ten days
 

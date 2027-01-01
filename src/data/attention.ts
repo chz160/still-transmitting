@@ -21,7 +21,7 @@ export const ATTENTION = {
    * Once in a night, if visitors have given up because of a campfire at the player's home: they tell the others. It is about what the fire added while they stood there all night, before they went home
    * (`keptLeave.ts`). Nothing for those whom walls in the dark have kept out.
    */
-  told: 11,
+  told: 10,
   /** Per minute, always, and what comes on top of it for a player who is this far from both the base and the last loud noise. */
   fades: 2,
   fadesAway: 2,
