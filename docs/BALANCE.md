@@ -456,3 +456,46 @@ Two caves have a puzzle now, so a game takes longer. Measured with the newcomer,
 The careful one, measured without #216, has none in 20 games, as before. It is through by day 11.
 
 **No number was changed.** The second puzzle has brought nobody another raid. Whether one in every second game is right is for the playtest.
+
+## Easy, Normal and Hard (#231)
+
+What differs between them is how much is shown, and on Easy how many come only to watch or to scout (`STAY_AWAY`). No other number depends on it. The automated player gets what its difficulty shows: without marks it knows only roughly where something is, and on Hard it takes a quarter longer to notice a blow.
+**How roughly and how much longer is a guess** (`BOT.ears`, `BOT.unwarned`), so the differences between the three say in which direction they go and not how far.
+
+**Who comes.** The newcomer, 8 days on the island on seeds 1 to 24, 192 days together. The first column is Easy before anybody stayed away.
+
+| | Easy, today's numbers | Easy | Normal | Hard |
+|---|---:|---:|---:|---:|
+| Visits by day | 593 | 456 | 593 | 600 |
+| Visits in the evening, to watch or to scout | 189 | 153 | 187 | 187 |
+| Both, a day | 4.1 | 3.2 | 4.1 | 4.1 |
+| Evenings: watch, scout, probe, raid | 79, 55, 48, 10 | 78, 63, 41, 9 | 76, 53, 54, 9 | 82, 52, 51, 7 |
+| Interest at dusk, mean | 35 | 35 | 36 | 34 |
+| Hit, times | 151 | 178 | 166 | 237 |
+| Health lost | 2354 | 2719 | 2580 | 3544 |
+| Taken alive | 1 | 2 | 0 | 2 |
+| Deaths | 0 | 0 | 0 | 0 |
+| Minutes of play, mean | 52 | 52 | 52 | 52 |
+
+- **On Easy 22 % fewer come to watch or to scout, and there are as many raids,** as far as 24 games can tell: 9 or 10 is chance, and so are 41 or 48 evenings with a probe.
+- **A longer pause between visits was tried first** and brought 6 raids instead of 10. Whoever comes is fought, which is heard, so fewer visits also made the Kept less interested. Now what a visit brings comes without it (`brings`). 2.5 a visit was too much (53 evenings with a probe, interest 38), 1.5 is about right.
+- **Health lost goes up and down by a few hundred between two runs that differ in nothing that matters,** because one visit more or less changes everything after it. So 2354 and 2719 on Easy do not mean that it became harder.
+- **Hard costs this bot about 40 % more health than Normal,** and it still does not die: it runs when it is badly hurt, and it eats.
+
+**Whole stories,** the careful one, seeds 1 to 6, all to the end and nobody died:
+
+| | Easy | Normal | Hard |
+|---|---:|---:|---:|
+| Came to the end | 6 of 6 | 6 of 6 | 6 of 6 |
+| On day, middle | 10 (7 to 12) | 11 (9 to 12) | 10 (8 to 11) |
+| Minutes, middle | 45 (31 to 52) | 49 (40 to 53) | 46 (38 to 49) |
+| Taken alive | 1 | 0 | 0 |
+| Raids | 0 | 0 | 0 |
+| Evenings: watch, scout, probe, raid | 37, 26, 1, 0 | 54, 14, 0, 0 | 43, 20, 3, 0 |
+| Health lost to the Kept and to the Warden | 677 | 437 | 660 |
+
+**Somebody careless,** who dodges half as often and does not run in time, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. CI asks for 13 of them on Normal, so there is one to spare.
+
+The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
+
+To measure again: `npm run bot -- --story --seeds 6 --level hard --patience 1500`. **No person has played Normal or Hard yet.**
