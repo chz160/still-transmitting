@@ -287,6 +287,8 @@ test('landmarks open up in front of the player from every side', async ({ page }
       const angle = Math.PI / 4 + (turn * Math.PI) / 2;
       const [dx, dy] = [-Math.sin(angle), -Math.cos(angle)];
       const [x, y] = [place.x + Math.sign(dx) * (place.half.x + 0.6), place.y + Math.sign(dy) * (place.half.y - 0.6)];
+      // Every game has a weather of its own, and in rain the vest is too dark to be counted.
+      await page.evaluate(() => window.__game.setWeather('clear'));
       await visit(page, x, y, { turn, frames: 1 });
       // The first survivor, those of whom the least orange shows, and one more who is another one everywhere.
       // That one comes once more, with everything on that can be worn.
