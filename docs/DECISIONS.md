@@ -1090,3 +1090,8 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **By address and not by a build flag.** The preview build is what players have, so the build cannot tell a player from a test. The address can, and a browser that is steered by a program says so.
 - **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
 - **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
+
+## Shut in (#221)
+- **Nobody is shut in for good, because whatever is built can be taken down with bare hands**, also what is damaged, what somebody has left behind and the wall under one's own feet. Trees and rocks close no piece of the island off, and ground that cannot be left on foot cannot be walked on to either.
+- **The one exception was an old save on a map that has changed:** it could put somebody into a hollow between cliffs. Now they are put where the rest of the island can be walked to.
+- **The bot takes down only what it has marked out itself.** Shut in by anything else it still stands there and counts as stuck, so that a mistake in the game shows.

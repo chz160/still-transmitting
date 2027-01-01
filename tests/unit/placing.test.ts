@@ -507,6 +507,33 @@ describe('taking down', () => {
     expect([play.kinds, play.placing.tool]).toEqual([['wall'], 'clear']);
   });
 
+  it('always leads out for somebody who has walled themselves in, on any side and with nothing in the bag', () => {
+    // As in #221: a wall finished under their own feet, two of their own beside it, and two that somebody else has left. None of it is a way out by itself.
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const play = field();
+      const { sim } = play;
+      standAt(sim, X + 0.5, Y - 2.5);
+      const ground = mark(sim, 'wall', X, Y);
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const s = raise(sim, y ? 'wall' : 'stoneWall', X + x, Y + y);
+        if (x) s.ruin = 1;
+        else s.hp = 1;
+      }
+      standAt(sim, X + 0.5, Y + 0.5, Math.atan2(dy, dx));
+      fill(sim, ground);
+      sim.base.refresh();
+      carry(sim);
+      const out = () => Math.hypot(sim.state.player.x - X - 0.5, sim.state.player.y - Y - 0.5);
+      for (const move of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]) play.run(0.5, false, { move });
+      expect([ground.solid, out() < 0.5], 'shut in').toEqual([false, true]);
+      play.run(0.3, false, { move: { x: dx, y: dy } });
+      play.take('clear');
+      play.run(PLACING.holdDone + 0.1, true);
+      play.run(1, false, { move: { x: dx, y: dy } });
+      expect(out(), `to ${dx}, ${dy}`).toBeGreaterThan(1.5);
+    }
+  });
+
   it('picks what the player looks at, and nothing that is out of reach', () => {
     const play = field();
     const east = raise(play.sim, 'wall', X, Y);

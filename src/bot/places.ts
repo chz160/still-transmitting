@@ -114,6 +114,32 @@ export function somewhere(m: Mind): Point | null {
   return { x: (tile % w) + 0.5, y: Math.floor(tile / w) + 0.5 };
 }
 
+/**
+ * The piece of its own behind which there is most ground, if that is more than where it can walk now, or null. For one that has shut itself in: whoever builds a wall where they stand goes on through it,
+ * and the next walls may close the way on both sides of it (#221).
+ */
+export function wayOut(m: Mind): Readonly<Structure> | null {
+  const { memory, view: { me } } = m;
+  const { w, height } = memory.area;
+  const inside = memory.flood(me);
+  let best: Readonly<Structure> | null = null;
+  let most = inside.n;
+  for (const s of memory.pieces()) {
+    if (!s.solid || STRUCTURES[s.kind].blocks !== 'all' || !m.laid.has(`${s.x},${s.y}`)) continue;
+    const { x0, y0, x1, y1 } = footprint(s.kind, s.x, s.y, s.rot);
+    const sides: number[] = [];
+    for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) if ((x >= x0 && x < x1) !== (y >= y0 && y < y1) && Math.abs(height[y * w + x]! - height[y0 * w + x0]!) <= 1) sides.push(y * w + x);
+    if (!sides.some((t) => inside.dist[t] !== FAR)) continue;
+    for (const t of sides) {
+      const at = { x: t % w, y: Math.floor(t / w) };
+      if (inside.dist[t] !== FAR || !memory.open(at.x, at.y)) continue;
+      const { n } = memory.flood(at);
+      if (n > most) [most, best] = [n, s];
+    }
+  }
+  return best;
+}
+
 /** Whether a piece would leave a step of free ground around itself, so that one can walk through the camp. */
 export function roomy(m: Mind, kind: Structure['kind'], x: number, y: number): boolean {
   const r = footprint(kind, x, y, 0);
