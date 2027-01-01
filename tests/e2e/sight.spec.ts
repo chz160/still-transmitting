@@ -368,11 +368,14 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
 /**
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
- * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message.
+ * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message. A station is heard by what it does, a step that is done by the last thing that was
+ * done for it, and what comes onto the ring by whatever it was taken out of. A lamp that comes on outside of the picture, as here, says nothing: see `lampOn` in main.ts.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'lampOn'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong'];
+/** This one comes from the beacon, wherever in the world it happens. */
+const AFAR: SimEvent['type'][] = ['thin'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);
@@ -388,7 +391,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       });
       return { played: window.__played, marks };
     };
-    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at }), right, up, type);
+    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at, ...('at' in event && { at }) }), right, up, type);
     return {
       events: events.map((e) => ({ type: e.type, right: one(e, 9, 0), above: one(e, 0, 9), breaker: one(e, 9, 0, 'breaker'), hollow: one(e, 9, 0, 'hollow') })),
       sounds: sounds.map((name) => ({ name, ...listen((at) => inner.playAt(name, at.x, at.y), -9, 0) })),
@@ -405,7 +408,7 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
       expect(played.length > 0, `${where} is heard`).toBe(!SILENT.includes(e.type));
       expect(placed.length > 0, `${where} has a direction`).toBe(!SILENT.includes(e.type) && !TOLD.includes(e.type));
       expect(marks.length, `${where}: marks`).toBe(placed.length ? 1 : 0);
-      for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
+      if (!AFAR.includes(e.type)) for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
     }
   }
   for (const s of result.sounds) {
@@ -1137,7 +1140,7 @@ test('marks make room for the name of a place in the very frame in which it appe
         if (after.some((c) => meets(c, box))) problems.push(`${where}: under the name`);
         if (after.some((a, k) => after.some((b, j) => j > k && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 0.5))) problems.push(`${where}: on top of each other`);
         // The most urgent of them is never the one that goes.
-        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['beast', 'sign', 'alarm', 'call', 'threat'].indexOf(c.look)));
+        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['bird', 'beast', 'beacon thin', 'sign', 'alarm', 'call', 'threat'].findIndex((l) => l.split(' ').includes(c.look))));
         if (most(after) < most(before)) problems.push(`${where}: lost the most urgent one`);
       }
     }

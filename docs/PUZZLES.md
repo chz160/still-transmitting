@@ -471,6 +471,7 @@ Where this section and those above differ, this one is right.
 | The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
 | After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
 | Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
+| The thin note is the signal's mark with three broken arcs | The two waves of the mark alone, thin and broken, at the edge where the beacon is | The mark of the signal has been an arrow with two waves behind it since #200. The arrow says "go there", and nobody is to go anywhere now. So the waves are what stands for the beacon, also in the picture on the lever of section 5 |
 | The mouth room | A little wider, for the box. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
 | The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
 | The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground, and the panels are 3 m from the mouth, so each mark would have lain under the pin |
