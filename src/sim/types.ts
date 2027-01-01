@@ -171,7 +171,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'enemyWaits' | 'fireLow' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | 'spores' | Need;
@@ -312,7 +312,7 @@ export interface Kept extends Body {
   /** Circling direction. */
   spin: 1 | -1;
   feint: boolean;
-  /** Grows while the player ignores it; decides when watching turns into a fight. */
+  /** Grows while the player ignores it; decides when watching turns into a fight. From then on the seconds that a light or walls have kept it from the player; decides when it gives up. */
   bold: number;
   /** Seconds the player has been chasing it. */
   chased: number;
@@ -649,6 +649,18 @@ export interface End {
   told: number;
 }
 
+/** Visitors have given up on the player in this night (`systems/keptLeave.ts`). Of no meaning any more from the tick `until` on, which is at dawn. */
+export interface GaveUp {
+  /** Where the player was. */
+  x: number;
+  y: number;
+  until: number;
+  /** Nobody else comes by themselves. That ends when the player goes out into the dark. */
+  quiet: boolean;
+  /** They have told the others of the fire, which they do once in a night. */
+  told: boolean;
+}
+
 /**
  * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
  * docs/ARCHITECTURE.md. A test fails otherwise.
@@ -670,8 +682,8 @@ export interface GameState {
   blowAt: number;
   noises: Noise[];
   weather: Sky;
-  /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
-  visits: { lull: number } | null;
+  /** `lull`: seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
+  visits: { lull: number; gaveUp: GaveUp | null } | null;
   /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
   quiet: number;
   attention: Attention;
@@ -738,6 +750,8 @@ export type SimEvent =
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number; sweep?: true }
   | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean; sweep?: true }
   | { type: 'keptFlee'; id: number; x: number; y: number }
+  /** One, and everybody with it, has had enough of somebody whom they cannot get at. They go away for the night. */
+  | { type: 'keptLeave'; id: number; x: number; y: number; told: boolean }
   /** Running in. Real or not: nothing here says which. */
   | { type: 'keptCharge'; id: number; x: number; y: number }
   | { type: 'keptCall'; id: number; x: number; y: number; seconds: number }

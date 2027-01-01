@@ -1,5 +1,5 @@
 import { KNOCKS, PROBE, SCOUT, type Errand } from '../../data/attention.ts';
-import { DT, KEPT_AI as AI, TICK_RATE } from '../../data/tuning.ts';
+import { DT, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
@@ -8,8 +8,9 @@ import { G, groundAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { homeHere, homeNear } from './attention.ts';
 import type { Home } from './home.ts';
-import { enter, flee, watchAgain, windUp, type Mode } from './keptBrain.ts';
+import { enter, flee, windUp, type Mode } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
+import { giveUp, isHeldOff, turnToPlayer } from './keptLeave.ts';
 import { canHit, chase, dryCost, fearsLight, fireAt, follow, orbit, reachFrom, setOut, still, wayOut } from './keptMove.ts';
 import { inTheLight, isPrey, wreckRange } from './quarry.ts';
 import { faceOf, gapTo, hurtStructure, isRuin, middleOf, pieceById } from './structures.ts';
@@ -133,7 +134,14 @@ export const ERRAND_MODES: Record<Extract<KeptMode, 'scout' | 'probe'>, Mode> = 
   /** Goes round the base in short legs, stops to look, and puts up a flag here and there. Then it looks at the player. */
   scout(sim, k, s) {
     const e = errandOf(sim, k);
-    if (!e || sim.state.tick >= e.until || (s.see && s.d < SCOUT.shy)) return finish(sim, k, (o) => watchAgain(sim, o));
+    const held = isHeldOff(sim, k);
+    const left = e ? (e.until - sim.state.tick) / TICK_RATE - (held ? SCOUT.sooner : 0) : 0;
+    const seenEnough = !e || left <= 0;
+    if (seenEnough || (s.see && s.d < SCOUT.shy)) {
+      finish(sim, k, (o) => turnToPlayer(sim, o, Math.max(SCOUT.stares, Math.min(PACK.edgeTime, left))));
+      if (seenEnough && held) giveUp(sim, k);
+      return;
+    }
     arrived(sim, k);
     talk(sim, k, 'scout');
     if (follow(sim, k, s.def.speed * SCOUT.pace)) {
@@ -188,7 +196,7 @@ export const ERRAND_MODES: Record<Extract<KeptMode, 'scout' | 'probe'>, Mode> = 
         // There is only work for some of them. The others wait in the dark.
         if (sim.state.kept.some((o) => o !== k && o.group === k.group && o.mode !== 'down' && o.prey)) return waits();
         // Everything stands in the light, or out of reach. Then it is the player that they came for.
-        return finish(sim, k, (o) => watchAgain(sim, o));
+        return finish(sim, k, (o) => turnToPlayer(sim, o));
       }
       k.prey = piece.id;
       k.route = [];

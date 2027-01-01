@@ -91,6 +91,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     { id: sim.id(), area, x: X + 2.5, y: Y + 1.5, pack: [{ item: 'rope', n: 1 }], weapon: null, quick: null, opened: true },
   ];
   s.quiet = s.tick + 300;
+  if (s.visits) s.visits.gaveUp = { x: X, y: Y, until: s.tick + 900, quiet: true, told: true };
   s.caves = { tidewell: { rooms: 0b1110, laid: ['machete', 'lantern'] }, rootcellar: { rooms: 0b11, laid: ['steelPick'] } };
   s.known.clues = ['logbook'];
   s.story = { next: s.tick + 1200, heard: true, noted: 1 };

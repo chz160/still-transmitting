@@ -12,6 +12,7 @@ import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
 import { runDown } from './decoy.ts';
 import { circle } from './keptBrain.ts';
+import { isHeldOff, outlasts, takesWood } from './keptLeave.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
@@ -19,13 +20,17 @@ import { dayNumber, phase, untilDawn } from './time.ts';
 import { skyOver, stepWeather } from './weather.ts';
 
 /** Why the player cannot lie down now, or null. */
-export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'onTheirWay' | null {
+export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'enemyWaits' | 'fireLow' | 'onTheirWay' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
   const { attention: { raid }, player: p } = sim.state;
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  if (sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an))) return 'enemyNear';
+  const close = sim.state.kept.filter(near);
+  const boar = sim.state.animals.some((an) => isAngryMode(an) && near(an));
+  // Those who cannot get in here go away by themselves, and only then is that said: not if the fire that holds them off goes out before that.
+  if (boar || close.some((k) => !isHeldOff(sim, k))) return 'enemyNear';
+  if (close.length) return close.every((k) => outlasts(sim, k)) ? 'enemyWaits' : takesWood(sim) ? 'fireLow' : 'enemyNear';
   // Nor while those whom they have slipped away from are coming back. The luck of the night would mostly let them sleep through it, and otherwise send a whole new raid, also those who have been put down.
   // It lasts until they are there or, if they do not come, until dawn. A raid that nobody has met yet is what that luck is about.
   return raid?.left && !raid.over ? 'onTheirWay' : null;

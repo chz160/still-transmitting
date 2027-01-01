@@ -1,6 +1,7 @@
 import { AFTER } from '../../data/after.ts';
 import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
+import { SLEEP } from '../../data/sleep.ts';
 import { BREAKER, CALLER, COMBAT, DT, GUARD, HOLLOW, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
@@ -16,6 +17,7 @@ import { beatDecoy, fallsFor, LURED_MODES } from './decoy.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
+import { hasEnough, isHeldOff } from './keptLeave.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
@@ -78,8 +80,11 @@ const MODES: Record<Exclude<KeptMode, WardenMode | GuestMode>, Mode> = {
     k.chased = Math.max(0, k.chased - AI.calm * DT);
     if (s.d < AI.retreatAt) return enter(k, 'retreat');
     if (s.d < AI.watchMax + 4 && !k.bold) announce(sim, k);
-    if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1) * boldness(sim);
+    // One that cannot get at the player has nothing to wait for, and comes to the edge of the light or to the walls the sooner. It must not stand there and stare from a little farther off all night either.
+    const held = isHeldOff(sim, k);
+    if (s.d < (held ? SLEEP.enemyWithin : AI.watchMax + 4)) k.bold += DT * (held ? AI.boldHeld : (s.watched ? AI.boldWatched : 1) * boldness(sim));
     if (k.bold > k.until) {
+      k.bold = 0;
       sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
       rally(sim, k);
       return circle(sim, k, AI.waitFirst);
@@ -138,7 +143,8 @@ const MODES: Record<Exclude<KeptMode, WardenMode | GuestMode>, Mode> = {
     }
     if (readsSwing(sim, s)) return evade(k, 'charge');
     if (keepsToTheDark(sim, k, s, 0.5)) {
-      if (k.t > PACK.edgeTime) {
+      // For those who do not go home: back to where they belong. Whoever does must not begin its wait anew here, because it may have been circling before the light held it off (`keptLeave.ts`).
+      if (k.t > PACK.edgeTime && !isHeldOff(sim, k)) {
         k.bold = 0;
         watchAgain(sim, k);
       }
@@ -273,7 +279,9 @@ const MODES: Record<Exclude<KeptMode, WardenMode | GuestMode>, Mode> = {
 
   /** Beaten or fed up. Gone for good once out of sight. */
   flee(sim, k, s) {
-    escape(sim, k, 12, s.def.speed * AI.fleeSpeed);
+    // One that has only given up walks, unless somebody comes out after it.
+    if (s.d < AI.retreatAt && !isHeldOff(sim, k)) k.until = 0;
+    escape(sim, k, 12, s.def.speed * (k.t < k.until ? PACK.walkPace : AI.fleeSpeed));
     if (cornered(sim, k, s)) return;
     if (s.d > AI.goneAt || (k.t > AI.goneAfter && !s.see && s.d > AI.watchMin)) leave(sim, k);
   },
@@ -322,7 +330,7 @@ export function stepKept(sim: Sim): void {
     const s = sense(sim, k);
     if (k.type === 'warden') stepWarden(sim, k, s);
     else if (his && k.mode !== 'down') keepOut(sim, k, s);
-    else if (turnsAway(sim, k, s)) continue;
+    else if (turnsAway(sim, k, s) || hasEnough(sim, k)) continue;
     else if (!fallsFor(sim, k, s)) MODES[k.mode as keyof typeof MODES](sim, k, s);
   }
   separate(sim);

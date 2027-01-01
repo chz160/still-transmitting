@@ -24,7 +24,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,9 +172,13 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'rootcellar'));
     if (had || cleared || s.finale.end) s.puzzles.tidewell = { steps: {}, seen: [], idle: 0, day: 0, lamps: 0, open: true, by: null };
   },
+  // #216. Visitors who have given up for the night.
+  18: (s) => {
+    if (s.visits) s.visits.gaveUp = null;
+  },
   // #206. Somebody stands in a doorway of the Rootcellar now. Whoever has ever been in the room behind it finds him gone from there, wherever they are by now and whatever has become of what they found
   // in it, and so does everybody in a game in which that, or what it opens, tells that somebody has been. All else about that puzzle can still be played.
-  18: (s) => {
+  19: (s) => {
     s.supper = null;
     for (const at of Object.values(s.puzzles) as OldState[]) {
       at.noted = at.lamps;

@@ -1093,13 +1093,30 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
 - **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
 
+## Visitors who cannot get in (#216)
+- **They go, rather than letting people sleep with somebody 5 m away.** chz160 had to go out and fight every evening, because those at the edge of the light lost interest after 25 s, looked up, and began anew. Now that is the end of their night.
+- **The 25 s stay.** They are what makes the light feel like something that holds. What is shorter is the staring before it: somebody who cannot get in has nothing to wait for.
+- **They walk, and it is no victory.** No sound of a broken nerve, no attention off, nothing dropped. They run only from somebody who comes out after them.
+- **Only what holds without a break counts.** One step out of the light and the 25 s begin anew, so a moment beside a fire gets rid of nobody.
+- **All who stand there for the same reason go together,** also strangers to each other. One after the other would be two waits for one visit. Those who are still scouting or trying the walls finish that first.
+- **Nobody else comes by themselves in that night,** or in the Pinewood the next one would be there 45 s later and look like the same. The second group of the night keeps its time.
+- **The quiet is for those who stay in.** Otherwise a fire or a standing torch anywhere would buy a whole night to walk about in. 20 m from where they were and in the dark, others come, and at once: the first would have followed the player out. Walking about from 390 s on, one of them is near for 37, 52 and 23 of 83 s (watch, scout, probe), and it was 54, 60 and 31 before. Without this it was 5, 34 and 13.
+- **The first 22 s of dusk are left as they are.** A bed can be used from 285 s on, but until 307 s the sky is as bright as a fire, and nobody is held off by one. Whoever is there then may still attack, so these seconds do not count towards the wait, and the button does not say that they will go.
+- **Nobody tells of a fire on the evening of a raid.** The raid counts its heads by the interest at the moment when it comes, and would have been one larger than what dusk had promised.
+- **Those who give up at the fire of a home tell the others,** once in a night, for 10. Without it a raid came in 1 of 12 newcomer stories instead of 5: the interest had come from the minutes that people were kept awake beside a burning fire. So it is given back by the thing that took it. Whoever is dark and quiet behind walls pays nothing, and putting the fire out before they go is a way to pay nothing too.
+- **The screen says it only when it is so:** "Others will hear of your fire" comes after "They give up and go away" if their interest has really gone up. It names the fire, because that is what one can do something about. No journal line and no card: this is said at the moment it happens, on every such night.
+- **Not by day.** Nobody wants to sleep then, and with an empty place the next ones would only come sooner.
+- **The button says "Stay here and they will go" only when that is true:** for all who are near, and no boar. The bot believes it and waits, as a person would.
+- **What the save knows of it** (version 19): where the player was when they gave up, until when that counts, whether it is still quiet, and whether they have told. So neither sleep nor a cave can forget it, and it is over at dawn by itself. How long one has been held off needs no field: `bold` counts how long one has been watching, and was not used in a fight.
+- **"Add wood and they will go"** instead of a promise that the fire does not keep. It says what to do, in the words of the button at the fire.
+
 ## Puzzles (#205)
 - **What the puzzles are stands only in `docs/PUZZLES.md`.** All other pages, commits and pull requests say how they are built and not how they go, because Noah wants to be surprised. What was changed while building is in section 15 there.
 - **A puzzle belongs to the world and not to the survivor.** Otherwise each death would ask for the same work again, and the second time it is no puzzle.
 - **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. So does whoever had been told that there is no room for it, and whoever had saved within reach of it. Whoever had only been in the cave finds it shut: nothing that they had is taken from them.
 - **The camera draws back once in the Tidewell,** because what happens there is larger than the picture. Not with "less shaking", and it comes back as soon as the thumb is on the stick.
 - **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
-- **Older games keep what they had in the second cave as well (#206,** save version 19). Whoever has ever been where it is finds the way there open, whatever they did in there.
+- **Older games keep what they had in the second cave as well (#206,** save version 20). Whoever has ever been where it is finds the way there open, whatever they did in there.
 - **Some of the Kept mean no harm (#206).** They are in the same list as all others, and `isPeaceful` says so. They count for nothing that asks whether somebody is in danger: fights, building, sleep, the radio, the marks at the edge. The button is for them last of all, for a press of its own, and is not red.
 - **Sounds of surroundings that nobody can hear are let go of (#206).** They were nearly all of the memory that sounds may take. The limit stays where it is. What is heard is never let go of, and the next is fetched before it can be heard.
 - **What the world hears of a page counts when the page is closed (#206).** The world stands still behind a page, so a noise made on it waits for the first moment after.

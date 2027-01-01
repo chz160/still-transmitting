@@ -566,7 +566,7 @@ describe('transmit', () => {
       const shelter = camp(sim, x, y).find((s) => s.kind === 'shelter')!;
       hour(sim, TIME.nightStarts + 1);
       Object.assign(sim.state.attention, { value: STAGES[stage] + 5, stage });
-      sim.state.visits = { lull: 0 };
+      sim.state.visits = { lull: 0, gaveUp: null };
       let n = 0;
       for (let seed = 0; seed < 40; seed++) {
         const s = new Sim(cloneState(sim.state));

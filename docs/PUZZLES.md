@@ -525,7 +525,7 @@ Where this section and those above differ, this one is right.
 
 **What happens to those who are called.** Whatever they were at is over, also a blow on its way: hunting, circling, hurt, carrying somebody. Only those who lie on the ground stay there. Each goes round those who sit already. Leaving the cave or dying ends the supper, and they stand at their posts again. Striking one of them ends it for all but him.
 
-**Games from before** (save version 19, from any version, also 18): the doorway is free in every game in which somebody has ever been in the north cellar, had the steel pick, or cleared the mouth of the Sump. That holds also for whoever was told there that the bag is too full, put the pick back, died with it, or was saved in there, since one room leads to it and that is noted down. For all others he stands there, and nobody can be shut in behind him.
+**Games from before** (save version 20, from any version before): the doorway is free in every game in which somebody has ever been in the north cellar, had the steel pick, or cleared the mouth of the Sump. That holds also for whoever was told there that the bag is too full, put the pick back, died with it, or was saved in there, since one room leads to it and that is noted down. For all others he stands there, and nobody can be shut in behind him.
 
 **Outside** nothing can be built within 4 m of the foot of the tower's winch, nor right at the panels of the Tidewell. What stood there before stays, and the button still finds the station.
 

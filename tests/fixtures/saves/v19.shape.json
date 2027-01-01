@@ -52,7 +52,6 @@
     "left": "number",
     "prevX": "number",
     "prevY": "number",
-    "through?": "true",
     "vx": "number",
     "vy": "number",
     "x": "number",
@@ -356,7 +355,6 @@
      }
     ],
     "ruin?": "number",
-    "seat?": "number",
     "spared?": [
      {
       "id": "number",
@@ -688,7 +686,7 @@
     },
     "day": "number",
     "idle": "number",
-    "noted": "number",
+    "lamps": "number",
     "open": "boolean",
     "seen": [
      "#21"
@@ -750,16 +748,6 @@
     "y": "number"
    }
   ],
-  "supper": {
-   "or": [
-    "null",
-    {
-     "day": "number",
-     "from": "number",
-     "until": "number"
-    }
-   ]
-  },
   "thin": {
    "or": [
     "null",
@@ -786,6 +774,18 @@
    "or": [
     "null",
     {
+     "gaveUp": {
+      "or": [
+       "null",
+       {
+        "quiet": "boolean",
+        "told": "boolean",
+        "until": "number",
+        "x": "number",
+        "y": "number"
+       }
+      ]
+     },
      "lull": "number"
     }
    ]
@@ -994,17 +994,11 @@
   ],
   [
    "cellButton",
-   "rootBox",
-   "rootDesk",
-   "rootHook",
-   "rootSeat",
-   "rootTable",
    "tideBox",
    "tidePanel1",
    "tidePanel2",
    "tidePanel3",
-   "tideScreen",
-   "towerWinch"
+   "tideScreen"
   ],
   [
    "animal",
@@ -1042,25 +1036,21 @@
    "breaker",
    "caller",
    "hollow",
-   "steward",
    "warden",
    "watcher"
   ],
   [
    "back",
-   "bars",
    "brace",
    "burst",
    "call",
    "charge",
    "circle",
-   "comes",
    "down",
    "drag",
    "evade",
    "fetch",
    "flee",
-   "goes",
    "guard",
    "hunt",
    "lead",
@@ -1072,7 +1062,6 @@
    "rooted",
    "rush",
    "scout",
-   "sits",
    "slam",
    "stagger",
    "stalk",
@@ -1119,7 +1108,6 @@
    "player"
   ],
   [
-   "bell",
    "build",
    "chop",
    "collapse",
@@ -1221,12 +1209,6 @@
    "leaving"
   ],
   [
-   "rootBell",
-   "rootBurnt",
-   "rootFit",
-   "rootHandle",
-   "rootLever",
-   "rootWind",
    "tideAsk",
    "tideCount",
    "tideLever",
