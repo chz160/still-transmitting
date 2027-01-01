@@ -3138,6 +3138,18 @@ button.tile {
 .switch b {
   font-weight: inherit;
 }
+/* A switch with a line below its name. Its name may take two as well, beside a notch or in a wide font. */
+.switch:has(small) {
+  min-width: 0;
+  white-space: normal;
+}
+.switch small {
+  display: block;
+  margin-top: 3px;
+  color: var(--dim);
+  font-size: 16px;
+  font-weight: 400;
+}
 .switch.down {
   filter: brightness(1.2);
 }
@@ -3279,6 +3291,12 @@ button.tile {
   .steps {
     gap: 8px;
     padding: 0 10px;
+  }
+}
+/* Five buttons and the version below them take what there is. */
+@media (max-height: 380px) {
+  .settings h2 {
+    display: none;
   }
 }
 @media (max-height: 300px) {
@@ -3500,6 +3518,17 @@ button.tile {
 }
 /* The last two share a row, or the four and the line below them would not fit above a home bar. */
 @media (max-height: 300px) {
+  /* Nor is there room for five buttons one below the other. */
+  .settings .side {
+    grid-template-columns: 1fr 1fr;
+  }
+  .settings .side > * {
+    grid-column: 1 / -1;
+  }
+  .settings .side > :is([data-tab='more'], .go) {
+    grid-column: auto;
+    padding: 0 2px;
+  }
   .settings .list:has([data-flip='tips']) {
     grid-template-columns: 1.4fr 1fr;
   }

@@ -25,7 +25,7 @@ const total = (sim: Sim, item: ItemId) => count(sim.state.player.pack, item) + s
 describe('eating and drinking', () => {
   // GAME_DESIGN and the bag's text promise these, so they are written out rather than read from the data.
   it.each([
-    ['berries', { hunger: 10, thirst: 5 }], ['rawMeat', { hunger: 12, health: -12 }], ['cookedMeat', { hunger: 38 }], ['driedMeat', { hunger: 30, thirst: -5 }],
+    ['berries', { hunger: 10, thirst: 5 }], ['rawMeat', { hunger: 12, health: -12 }], ['cookedMeat', { hunger: 38 }], ['driedMeat', { hunger: 50, thirst: -5 }],
     ['dirtyWater', { thirst: 25, health: -8 }], ['cleanWater', { thirst: 40 }], ['herbTea', { thirst: 35, warmth: 30, health: 8 }],
     ['stew', { hunger: 60, thirst: 15, warmth: 20, health: 10 }], ['ration', { hunger: 45 }], ['bandage', { health: 30 }], ['poultice', { health: 65 }],
   ] as [ItemId, Record<string, number>][])('%s changes the needs as the data says, once it is finished', (item, change) => {

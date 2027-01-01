@@ -20,7 +20,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
-  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against three (five before the weather, because rain hides noise).
+  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against thirteen. Since the balance pass (#40) a fire at night is what draws the Kept, so somebody who builds, fights and sits up beside one has scouts, probes and a raid now and then, and somebody who sleeps at night beside a single fire is mostly only watched. Before that only the very loud ever had; `docs/BALANCE.md` has the numbers.
   Raiders look for the weakest place near them that lets them in, and whoever stands behind it with wood can hold it (#21). Pieces shake, splinter, groan before they fall and come down in pieces.
   Traps and snares wear and can be repaired.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
@@ -111,11 +111,11 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
-them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+them do everything and live. CI runs it. It also plays twenty careless games of ten days and fails if fewer than 13 live, so that no number makes the island far deadlier for them unnoticed (#40). `--style all` compares all ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 **The whole story** (#35). `npm run bot -- --story --seeds 20` plays from the landing to the credits and two days on, each game in one go and with nothing but inputs, and fails if one does not get there. Odd seeds end with silence, even ones with the transmission. `--json file` writes all of the
 table and more into a file, for the balance (#40): days and minutes to each cave and to the end, deaths and causes, raids, health lost by cause, meals, hits by weapon, and who was met. CI plays 26 of these games on every merge, in four jobs of two to four and a half minutes; tables and files are on the page of the run.
-Measured on b80a323, with the rain of #181 and the mouths of #179, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; after a dash comes the day on which it had what lies there, if that was a later one.
+The table is from before the balance pass; `docs/BALANCE.md` has the one of today and what somebody slower and louder gets. Measured on b80a323, with the rain of #181 and the mouths of #179, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; after a dash comes the day on which it had what lies there, if that was a later one.
 
 | seed | ending | by | on day | minutes | taken alive | deaths | tidewell | rootcellar | sump | choir | raids | health lost to | ate and drank | hits with |
 |---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
@@ -159,8 +159,8 @@ Kept, spores, Warden and warmth together took 157 health in a game on average, 6
 had the button before the bed. With #172 they do not any more, and seed 20 comes to the end: transmit, by no. 2, on day 18 after 110 minutes, one death (day 10, boar).
 
 - **A game took the careful bot 45 minutes of play (35 to 54), and 116 (96 to 142) with a death on the way. The brief wants 3 to 5 hours for a first playthrough.** The two cannot be compared as they are: the bot is not a person. It knows all rules and recipes, never reads a page, thinks for no time, opens no menu, and leaves for the next cave the moment that it can.
-  How long people need has to be asked and measured with people (#49, #40). What the numbers do say is that nothing in the game itself keeps anybody from finishing in ten days, where section 13 of the design expects the last cave on day 25 or later.
-- **There was no raid in any of these games.** The bot makes little noise, so attention stays low, and behind walls a sleeper is seldom woken. So the runs say nothing about whether the story can be finished under raids; see below for those that were forced.
+  `docs/BALANCE.md` takes a person's time apart: about 2.6 hours, a little less than the brief asks for, and most of it is not measured with people. How long people need has to be asked and measured with people (#49), and what follows from it was decided in #198: puzzles in every cave (#203). What the numbers do say is that nothing in the game itself keeps anybody from finishing in ten days, where section 13 of the design expects the last cave on day 25 or later.
+- **There was no raid in any of these games, and the careful bot has none today.** It makes little noise, so attention stays low, and behind walls a sleeper is seldom woken. So the runs say nothing about whether the story can be finished under raids; see below for those that were forced.
 - **The machete does nearly all of the fighting** once it is there, and the spear before that. No game used a bow. It eats berries and drinks boiled water, and hardly any meat. That is what this bot likes and not what is best.
 - All four caves, all four kinds of Kept and the Warden, all four animals and all three kinds of weather turned up. `tests/sim/story.test.ts` counts that in two games, and fails if one of them is missing.
 
@@ -201,7 +201,7 @@ All careful and wakeful ones had every key item after ten days and had read 12.6
 
 **The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
-Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; whether too strong is for the balance (#40).
+Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; but 14 hides are a lot to hunt for, so they stay as they are (`docs/BALANCE.md`).
 
 **Three drinks (#128) did no harm to the bot**, measured on the same seeds just before: over three days all 20 of each style did everything, before and after. Over ten days 9, 10 and 9 of 10 lived, before 10, 10 and 8; the careful one that did not was beaten by the Hollow in a cave and not thirsty. The careless one lost 177 health to blows
 instead of 141, most of that to boars, which ten games are too few to judge. The careful and the wakeful one never had a waterskin, so they lived on three drinks.
@@ -209,18 +209,18 @@ instead of 141, most of that to boars, which ten games are too few to judge. The
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
 The careless one stays out of caves. All that the careful one loses to blows in the first table it loses in there: one blow each in 3 of the 20 games. In one game (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
 Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)
-and take more blows from them. Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
+and take more blows from them. How it compares with the other weapons is in `docs/BALANCE.md`.
 
 **In ten days the careful and the wakeful one go through all four caves in nearly every game** (#25). Just before #28 the wakeful one did in all ten, the careful one in 8 of 10; since then they went into a cave four times or more in 9 and in 10 of ten games. That is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. In the runs since the weather 7 to 9 of its ten lived; differences that small say nothing.
-One of the two that did not had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. See whether a boar at the mouth of a cave is a nuisance (#40).
+One of the two that did not had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. The styles that do not shun boars (`newcomer`, `settler`) got past all of them.
 In three whole games of 25 days that were run by hand (seeds 1 to 3) the machete was found on day 3, the steel pick on day 6 or 7, the filter mask on day 7 or 8, and the last room of the Choir reached on day 8 or 9, with 12 or 13 of the 15 clues. All three lived. **Section 13 of the design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later.**
-The bot goes as soon as it has the key and knows the mouth, and never stops to wonder. How long people take is a question below; the balance is #40.
+The bot goes as soon as it has the key and knows the mouth, and never stops to wonder. How long people take is a question below; `docs/BALANCE.md` estimates it.
 From the mouth, on the day of section 13 and with the gear of that time, 24 seeds each: Tidewell 45 to 63 s, Rootcellar 83 to 140 s, Sump 125 to 168 s, Choir 132 to 208 s. Nobody was taken, and the least health on the way was 28, in the Choir. `tests/sim/bot-caves.test.ts` plays five seeds of each, and three games through all four in order.
 
 In the games before #25 those that were taken got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
-its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
+its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below.
 
 **Rain that matters by day (#181) made nobody die of cold.** The same seeds just before it (db6ac2c) and with it, both without #180. "Weakened" are the seconds in which warmth is below 25, "from cold" is the health that cold took. All but the first are means for a game:
 
@@ -252,14 +252,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 - **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
   watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
-  A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
+  These games are from before #40, when a day without work took 28 points off; it is 16 now. The bot fells few trees once it has built everything. How loud people are is a question for the playtest; what louder ones meet is in `docs/BALANCE.md`.
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, all of them by being woken, and the wakeful one 30.
   All 20 lived and lost 5 and 19 health to blows on average in the five days, 50 at most. Their bases of about 45 pieces lost 6 and 10 each. Without #21 that was 6 and 11 pieces, and 9 and 23 health, which is no clear difference. The bot does not repair during an attack.
   The same trial with the Tidewell, where both fetch the machete on the third day: 22 and 30 raids, all 20 lived, and they lost 12 and 25 health to blows, 46 at most. In the raids 2 and 4 pieces of each base fell.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
   The careless one is charged about once in two days, and more than half of the charges hit it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
-- It does not hunt. It takes the meat and the hide of what stands in its way, and sews a waterskin, a vest, a satchel and a coat out of that, in this order, once it has enough (#28). How seldom that is, see above. That it does not go looking for deer belongs to the balance (#40).
+- It does not hunt. It takes the meat and the hide of what stands in its way, and sews a waterskin, a vest, a satchel and a coat out of that, in this order, once it has enough (#28). How seldom that is, see above. The styles `settler` and `newcomer` do go hunting (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
 - By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
@@ -297,7 +297,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
 2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. So are the choice and both endings (#34). The automated player finishes the story, on every merge (#35). Next is the playtest (#49).
-3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
+3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40, see `docs/BALANCE.md`), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
 4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160), a captive without the mask (#173).
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
@@ -323,6 +323,9 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- How long it takes (#40, #198): how many hours had you played when you got to the end, on which day was that, and on which days did you get to each cave? Did you go to bed at dark or stay up, and how many fires burned at night? `docs/BALANCE.md` guesses at 2.6 hours, between 1.5 and 4.8, and the largest part of that doubt is whether people stay up. If they finish in clearly less than three hours, the way from the Rootcellar to the Choir wants something to prepare for on the island, or the brief wants another number. **That is for chz160 to decide, in #198.**
+- Raids (#40): on which nights did one come, and how much had you felled and fought before? Did they come too seldom, too often, or two nights in a row?
+- Bases (#40): did you put up spikes, how many, and where? Did a raid come to them, and did you still have something to do?
 - What you have put down (#172): did any of it ever get back into your bag when you did not want it? It comes only with a tap of its own when there is nothing else to do in reach, so a thumb that goes on tapping after a tree is gone and its wood is in the bag still takes it. Did that happen to you? And when you wanted something back, did you see how?
 - The choice (#34): when the page came up at the root, what did you think each of the two would do, and to whom? Did you know enough to decide, did one of them look like the one that the game wants, and did you ever fear that a tap had done it already?
 - After the ending (#34): what did you see happen, as you would tell it to somebody? When you were back on the island, was it clear how you got there, and did you notice anything different before the first raid, or did you have to remember the page?
@@ -450,4 +453,6 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - For about a minute after a deploy, Cloudflare still answers some requests with the version before. Wait for that before any check of the live address.
 - After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
   and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.
+- Play statistics (#202): `npm run plays` shows how the games of all players went (`docs/ARCHITECTURE.md`, "Play statistics"). Its two databases have to exist, with their ids in `wrangler.jsonc`, before the next deploy.
+  Playwright on the live address sends none, because the browser says that a program steers it. A visit there by hand does, unless the switch is off.
 - `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.

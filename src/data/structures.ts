@@ -85,8 +85,11 @@ export const POLE = { fuel: 'wood' } as const;
 /** Stacks in a storage box. */
 export const BOX = 16;
 
-/** Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. */
-export const SPIKES = { damage: 35, uses: 5, rearm: 1.2 };
+/**
+ * Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. One step is to bring
+ * nobody down and to send no fighter off, or a raid is over as soon as its Caller sets a foot on one (`tests/sim/siege.test.ts`).
+ */
+export const SPIKES = { damage: 30, uses: 5, rearm: 1.2 };
 
 /** Seconds between two tries, and what is in it then: what a hare gives. Every hare wears it, as a foot does the spikes. */
 export const SNARE = { every: TIME.day / 2, chance: 0.4, uses: 5, ...ANIMALS.hare.drops[0]! };

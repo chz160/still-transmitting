@@ -278,7 +278,8 @@ export function obtain(m: Mind, item: ItemId, n: number, why: string): Act | nul
     if (act) return act;
     if (m.have(part) < need) return null;
   }
-  if (recipe.station && !recipe.near) return toStation(m, recipe.station, `${why}, ${item}`);
+  // With no place in the bag for it there is nothing to go there for. It would turn round at the bench, and again a step farther off, for ever.
+  if (recipe.station && !recipe.near) return recipe.full ? null : toStation(m, recipe.station, `${why}, ${item}`);
   if (recipe.ready) return { why: `makes ${item}`, commands: [{ type: 'craft', recipe: id }] };
   return null;
 }

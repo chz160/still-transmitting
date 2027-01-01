@@ -36,10 +36,11 @@ import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
+import { maySend, Plays } from './platform/plays.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { keepReached, keepSeen, openingSeen, readReached, scenesOff } from './platform/scenes.ts';
 import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
-import { settings, tipsOff, type Quality } from './platform/settings.ts';
+import { settings, statsAsked, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { WARDEN_HEAD } from './render/warden.ts';
@@ -219,6 +220,10 @@ class Game {
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
   readonly backup = new Backup(__BUILD__, PLACE);
+  private readonly plays = new Plays(
+    maySend({ host: location.hostname, robot: navigator.webdriver, map: MAP, scene: TRIAL !== null, asked: statsAsked() }),
+    () => settings.tells, () => ({ quality: settings.now.quality, level: this.engine.level.name }), __COMMIT__, PLACE,
+  );
   private backupPages: BackupPages;
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');
@@ -557,6 +562,7 @@ class Game {
     this.pace.capped = !smooth;
     this.sound.setVolumes(volumes);
     this.settingsPage.update();
+    this.plays.obey();
     this.showStats();
   }
 
@@ -640,6 +646,7 @@ class Game {
   /** Leaves the game. What is open then decides how it goes on. */
   private leave(): void {
     this.begun = false;
+    this.plays.drop();
     this.shutBag();
     this.scenes.drop();
     this.mode = 'title';
@@ -658,6 +665,8 @@ class Game {
     if (!this.begun || this.stepping) return;
     this.unsaved = 0;
     this.saves.save(this.sim.state, last);
+    this.plays.look(this.sim.state);
+    if (last) this.plays.away();
   }
 
   private onTrouble(t: Trouble): void {
@@ -1315,6 +1324,7 @@ class Game {
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
     const start = performance.now();
+    if (this.begun && !this.stepping) this.plays.pass(ms, this.mode === 'playing' || this.mode === 'scene', this.sim.state);
     if (this.engine.lost) {
       // One long gap, such as a visit to another app, is not waiting: the browser needs its moment after that.
       this.darkFor += Math.min(ms, 1000);
@@ -1604,6 +1614,7 @@ class Game {
 
   private measure(ms: number, work: number): void {
     if (this.mode !== 'playing') return;
+    this.plays.drew(ms, this.engine.level.name);
     if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work, this.pace.step)) this.engine.applyQuality();
     this.times.push(ms);
     this.workSum += work;
