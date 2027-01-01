@@ -156,6 +156,8 @@ export class ScenePlayer {
     this.t += dt;
     this.clock += dt;
     while (this.t >= this.shot.seconds) {
+      // What comes in its last moment, between this picture and the one before.
+      this.hear(this.shot, this.shot.seconds);
       this.t -= this.shot.seconds;
       if (!this.next() || this.fresh) return;
     }

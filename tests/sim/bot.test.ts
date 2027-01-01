@@ -3,7 +3,7 @@ import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { Bot } from '../../src/bot/bot.ts';
 import { badNumbers, Twin, wrongWith } from '../../src/bot/check.ts';
-import { tidy } from '../../src/bot/layers/bag.ts';
+import { loot, tidy } from '../../src/bot/layers/bag.ts';
 import { GOALS, goals } from '../../src/bot/layers/goals.ts';
 import { exploring } from '../../src/bot/layers/explore.ts';
 import { Escape } from '../../src/bot/layers/escape.ts';
@@ -237,6 +237,42 @@ describe('each layer on its own', () => {
     expect(count(p.pack, 'cleanWater')).toBe(3);
     expect(sim.state.packs[0]!.pack).toEqual([{ item: 'cleanWater', n: 5 }]);
     expect(sim.area.id).toBe('island');
+  });
+
+  it('takes all key gear out of the pack of somebody who has died, also with a full bag, for which it throws away what it can spare (#217)', () => {
+    // A newcomer with the modulator at home took the lantern out of such a heap, had no place left, forgot the mask under it, and never came back into the Choir.
+    const gear = ['lantern', 'machete', 'steelPick', 'filterMask'] as const;
+    const full: Stack[] = [{ item: 'torch', n: 1 }, { item: 'bandage', n: 2 }, { item: 'berries', n: 9 }, { item: 'stoneAxe', n: 1 }, { item: 'cleanWater', n: 3 }, { item: 'spear', n: 1 }, { item: 'stonePick', n: 1 }, { item: 'wood', n: 5 }, { item: 'cookedMeat', n: 8 }, { item: 'poultice', n: 1 }, { item: 'decoy', n: 1 }, { item: 'ration', n: 1 }, { item: 'scrap', n: 2 }, { item: 'rope', n: 1 }];
+    const heap = getArea('tidewell').cave!.heap!;
+    const lost = { id: 900, pack: [{ item: 'stoneAxe', n: 1 }, { item: 'cookedMeat', n: 10 }, ...gear.map((item) => ({ item, n: 1 }))] as Stack[], weapon: null, quick: null };
+    const has = (sim: Sim) => gear.filter((item) => count(sim.state.player.pack, item));
+    // Under the ground.
+    const cave = captive({ pack: false });
+    Object.assign(cave.state.player, { held: false, pack: structuredClone(full) });
+    cave.state.kept.length = 0;
+    cave.state.packs = [{ ...structuredClone(lost), area: 'tidewell', ...heap }];
+    standAt(cave, heap.x - 2, heap.y);
+    const mind = new Mind({ seed: 1, end: 'transmit' });
+    mind.bags = [{ map: 'tidewell', at: { ...heap } }];
+    letPlay(cave, [new Escape(new Fight())], 30, { mind, done: () => has(cave).length === gear.length });
+    expect(has(cave)).toEqual(gear);
+    // What was needed and did not fit is not worth another way.
+    mind.perceive(cave);
+    expect(mind.bags).toEqual([]);
+    // And on the island.
+    const open = field();
+    open.state.player.pack = structuredClone(full);
+    open.state.packs = [{ ...structuredClone(lost), area: 'test', x: FIELD.x + 3, y: FIELD.y }];
+    letPlay(open, [loot], 30, { done: () => has(open).length === gear.length });
+    expect(has(open)).toEqual(gear);
+    // Whoever has no use for it any more throws nothing away for it.
+    const late = field();
+    late.state.player.pack = structuredClone(full);
+    late.state.packs = [{ ...structuredClone(lost), area: 'test', x: FIELD.x + 1, y: FIELD.y }];
+    const done = new Mind({ seed: 1, end: 'transmit' });
+    done.decided = true;
+    letPlay(late, [loot], 10, { mind: done });
+    expect(has(late)).toEqual([]);
   });
 
   it('goes to its fire sooner on a wet night than on a dry one', () => {

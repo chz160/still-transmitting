@@ -46,6 +46,7 @@ import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { animalGeometry } from './models/animals.ts';
+import { MAST_AT } from './models/landmarks.ts';
 import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
 import { splinters } from './models/structures.ts';
@@ -1110,8 +1111,9 @@ export class Engine {
 
   /** How far to the side something in the scene is on the screen, from -1 to 1. Null if it is not there to be seen. */
   sideOf(id: string): number | null {
-    if (id === 'mast') return 0;
-    const at = this.stage.spotOf(id, this.middle);
+    // That one is on the map and not on the stage.
+    const mast = id === 'mast' ? this.sim?.area.places.find((o) => o.id === 'mast') : undefined;
+    const at = mast ? this.middle.set(mast.x + MAST_AT.x, 0, mast.y + MAST_AT.z) : this.stage.spotOf(id, this.middle);
     return at && Math.max(-1, Math.min(1, at.project(this.camera).x));
   }
 

@@ -137,6 +137,20 @@ describe('what does not count as finishing', () => {
     }
   });
 
+  it('a game in which something was done and undone again, so that the end is the same', () => {
+    // Nothing that the game or the bot goes by, so nothing else is different on the way.
+    let name = '';
+    const ticks: number[] = [];
+    const r = play({ ...short, days: 1, each: ({ state: { player, tick } }) => {
+      if (tick === 400) [name, player.name] = [player.name, 'Somebody Else'];
+      if (tick === 2000) player.name = name;
+      if (tick === 400 || tick === 2000) ticks.push(tick);
+    } });
+    expect(ticks).toEqual([400, 2000]);
+    expect(r.broken).toMatch(/the same inputs lead somewhere else without the bot, seen after 900 of/);
+    expect(r.stood).toBe(false);
+  });
+
   it('a game in which the clock stands still, which would go on for ever', () => {
     const r = play({ ...short, days: 1, each: (sim) => {
       if (sim.state.tick === 300) sim.step = () => {};
