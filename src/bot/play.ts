@@ -5,6 +5,7 @@ import type { KeptType } from '../data/enemies.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
 import type { Need } from '../data/needs.ts';
+import type { Harvest } from '../data/nodes.ts';
 import type { CaveId } from '../data/places.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { TICK_RATE } from '../data/tuning.ts';
@@ -16,7 +17,7 @@ import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
 import type { AreaId, Cause, GameState, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
-import { Diary, type Harm, type Moment } from './diary.ts';
+import { Diary, type Evening, type Harm, type Moment, type Pastime } from './diary.ts';
 import { Twin, wrongWith } from './check.ts';
 import { gearWrong } from './keygear.ts';
 import type { Snag } from './legs.ts';
@@ -66,6 +67,17 @@ export interface Result {
   /** When somebody first stood in each cave, and when they first had all that is fetched from there. */
   caves: Partial<Record<CaveId, Moment & { cleared?: Moment }>>;
   raids: number;
+  raided: Moment[];
+  /** Pieces that somebody else has broken. */
+  broke: number;
+  /** Every dusk that it saw. */
+  evenings: Evening[];
+  /** Trees and rocks that it has taken down and plants that it has picked, by the way that is done. */
+  gone: Partial<Record<Harvest, number>>;
+  /** Minutes of play by what they went into, and those of them out in the open at night. How often the bag was opened, which takes a person time and the bot none. */
+  spent: Partial<Record<Pastime, number>>;
+  dark: number;
+  pages: number;
   /** Who and what was in the picture at some time: the Kept by type, and the Warden once he is up, the animals, and the weather in the open. */
   met: { kept: KeptType[]; animals: AnimalKind[]; weather: Weather[] };
   /** Health lost, by what took it. */
@@ -154,7 +166,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, finished: null, played: 0, deaths: [], caves: {}, raids: 0, met: { kept: [], animals: [], weather: [] }, harm: {}, ate: {}, hitWith: {}, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, finished: null, played: 0, deaths: [], caves: {}, raids: 0, raided: [], broke: 0, evenings: [], gone: {}, spent: {}, dark: 0, pages: 0, met: { kept: [], animals: [], weather: [] }, harm: {}, ate: {}, hitWith: {}, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -207,7 +219,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       const { player: p, tick } = sim.state;
       idle = tick > was.tick ? 0 : idle + 1;
       if (idle > IDLE) throw new Stood(`no time goes by any more ${where(bot, sim)}`);
-      diary.write(sim, was, bot.mind.view);
+      diary.write(sim, was, bot.mind.view, input, bot.doing);
 
       let blows = 0;
       for (const e of sim.events) {

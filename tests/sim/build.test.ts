@@ -74,7 +74,7 @@ it('has exactly the twelve blueprints of the design', () => {
   expect(STRUCTURE_IDS).toEqual(DESIGN.map(([kind]) => kind));
   for (const [kind, name, size, cost, hp] of DESIGN) expect(STRUCTURES[kind], kind).toMatchObject({ name, size: [size, size], cost, hp });
   expect([FIRE.burns, FIRE.holds, SPIKES.damage, SPIKES.uses, SNARE.chance, SNARE.every, COLLECTOR.every, COLLECTOR.inRain, COLLECTOR.holds, RACK.holds, RACK.seconds, BUILD.back]).toEqual([
-    90, 5, 35, 5, 0.4, 240, 60, 8, 5, 3, 120, 0.5,
+    90, 5, 30, 5, 0.4, 240, 60, 8, 5, 3, 120, 0.5,
   ]);
 });
 
@@ -335,7 +335,9 @@ describe('someone in the way', () => {
         sim.base.refresh();
         sim.step(next());
         for (const b of [p, ...sim.state.kept]) {
-          const r = b === p ? PLAYER.radius : KEPT[(b as (typeof sim.state.kept)[0]).type].radius;
+          const k = sim.state.kept.find((o) => o === b);
+          // A body that is dragged off takes less room than somebody who stands, as in `siege.test.ts`.
+          const r = !k ? PLAYER.radius : k.mode === 'down' ? 0.05 : KEPT[k.type].radius;
           expect(canStand(sim, sim.area, b.x, b.y, r, heightAt(sim.area, Math.floor(b.x), Math.floor(b.y)), b === p ? 'player' : 'kept')).toBe(true);
         }
       }
@@ -729,12 +731,12 @@ describe('things that work by themselves', () => {
       run(sim, 1 / 30);
       if (sim.events.some((e) => e.type === 'sprung')) {
         hits++;
-        expect(k.hp).toBe(KEPT.breaker.hp - 35);
+        expect(k.hp).toBe(KEPT.breaker.hp - 30);
       }
       // Once each, not on every tick.
       Object.assign(k, { ...at });
       run(sim, 1 / 30);
-      expect(k.hp).toBeGreaterThanOrEqual(KEPT.breaker.hp - 35);
+      expect(k.hp).toBeGreaterThanOrEqual(KEPT.breaker.hp - 30);
       run(sim, 1.5);
     }
     sim.state.kept = [];

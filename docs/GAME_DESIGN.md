@@ -76,7 +76,7 @@ No time has passed, all that they had is with them, and all that they have built
 | The mast | Dark and silent for good. No glow, no signal in the radio | Its lamps beat as before. Within 14 m of it is a **safe zone** |
 | The Kept | Nobody leads them. Whatever adds to their attention counts half. A raid is at most 3 strong, and a Caller calls nobody to it. The rest is as before | As before, but none of them goes into the safe zone. Whoever is after a player who goes in there gives up and goes away. If a raid comes for somebody who is in there, it is over for that night. What is built in there is left alone, also when nobody is there to see |
 | The last room | The root is dead: no light in it, nor in what grows on the walls of this room, no breath, no spores from its pores. In the rooms before it some of that still shines. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
-| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast |
+| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast that is no arrow |
 | The journal | Says what was decided, and that nobody will come after this light again | Says what was decided, and that the mast is safe |
 
 - **The spores before the mouth** of the last cave stay in both, and so does what grows in the others: that takes longer to go than anybody will be there.
@@ -235,13 +235,14 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 
 | Raises | | Lowers | |
 |---|---|---|---|
-| Chop hit / tree falls | 0.25 / 1.5 | Time | −3.5 per minute |
-| Mine hit | 0.3 | Over 60 m from the base and last noise | −3.5 per minute more |
-| Burning fire at night | 2 per minute | After a raid ends | set to 30 |
-| Killing a Kept | 9 | Sleep | −8 |
+| Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
+| Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
+| Burning fire at night | 8 per minute | After a raid ends | set to 25 |
+| Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
+Meant to come out of it: it is the fire at night that draws them. Whoever sleeps at night beside one fire and is away by day is mostly only watched. More fires that burn through the night bring raids to sleepers too. Somebody who sits up by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
 
 | Stage | Attention | What they do | How the player can tell |
 |---|---|---|---|
@@ -359,6 +360,7 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
+- **Send anonymous play statistics**, under More, on at first: how far games get, how long they take and how smoothly they run. Off sends nothing more. What exactly is in `docs/ARCHITECTURE.md`, "Play statistics".
 - **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, also when the backup is not of this game or has stopped, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
@@ -369,8 +371,8 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
    40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
    past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
    in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
-   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−28), and the stage turns at each dusk and dawn that lies in it.
-   - **A raid that gets the player has what it came for.** It is over, and attention is 30 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
+   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−16), and the stage turns at each dusk and dawn that lies in it.
+   - **A raid that gets the player has what it came for.** It is over, and attention is 25 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
@@ -466,7 +468,7 @@ built can be taken down by hand, by whoever stands beside it, on either side. Ea
 | Stone wall | 1 | 3 wood, 6 stone | 380 | Blocks |
 | Gate | 1 | 5 wood, 1 rope | 180 | Opens for the player only |
 | Storage box | 1 | 8 wood | 100 | 16 stacks |
-| Spike trap | 1 | 4 wood, 2 rope | 60 | 35 damage to Kept, 5 uses, repairable |
+| Spike trap | 1 | 4 wood, 2 rope | 60 | 30 damage to Kept, 5 uses, repairable |
 | Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day, 5 times, repairable |
 | Water collector | 1 | 5 wood, 3 leaves | 60 | Fills 1 water per 60 s; 1 per 8 s in rain; holds 5 |
 | Drying rack | 1 | 5 wood, 1 rope | 60 | Dries up to 3 meat, 120 s each |
@@ -500,7 +502,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 | Stone axe | craft | 16 | Chops: 5 hits per pine |
 | Stone pick | craft | 12 | Mines stone |
 | Spear | craft | 22 | Longer reach 2.4 m |
-| Bow | craft | 26 | 11 m, uses arrows |
+| Bow | craft | 26 | 11 m, uses arrows, one shot in 1.3 s |
 | Torch | craft | 8 | Light 7 m, burns 180 s |
 | Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
 | Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast, also from the bag |
@@ -515,7 +517,7 @@ what the blow will come from; a bow without arrows is fists.
 | Thing | Effect |
 |---|---|
 | Berries / herbs | hunger +10, thirst +5 / hunger +2, health +2 |
-| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +30, thirst −5 |
+| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +50, thirst −5 |
 | Dirty / clean water | thirst +25, health −8 / thirst +40 |
 | Herb tea | thirst +35, warmth +30, health +8, and all stamina at once |
 | Stew | hunger +60, thirst +15, warmth +20, health +10 |
@@ -803,7 +805,7 @@ Who has read one looks at it again in the journal. Those of the expedition write
 
 Not to be said by anything before the fight is over: that Vale would die with the root, and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
-**The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
+**The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her signal. Follow the arrow."
 
 **The goal** stands above the notes in the journal, in one sentence that is true at that moment and can be understood alone. Where the signal keeps quiet because it leads to somewhere close by, it says that they are close. It never names a cave that nobody has seen, nor gear that nobody has held.
 
@@ -811,11 +813,12 @@ Not to be said by anything before the fight is over: that Vale would die with th
 
 - **It leads** to the next cave that can be opened, and to the Choir in the end: from there backwards, whatever still shuts a cave asks for its key gear, and that for the cave it lies in. If the gear has been taken from there and is not in the bag, the signal leads to where it lies, be it a
   box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
-- **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
+- **It is heard** first 30 s after a survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
 - **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads (5 m in a cave). It comes when that is over. For somebody who was taken alive it is quiet in that cave until they have their pack back, because the radio is in it;
   the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
-- **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
-- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
+- **It is seen** as a mark of its own at the edge of the picture, an arrow to where it leads with two waves behind it, in the pale green of an instrument, for 3 s, and 5 s together with its words. As long as the words are there, so is the arrow: it moves aside for other marks, where any other would become one with them. The warning at the mast, which nobody is to follow, has a point with three waves instead. All other marks are drops.
+- **It is explained** to every survivor, with the first one that they hear, and with two more as long as nobody in this game follows it, the last of them on a later day than the one before. To follow it means: twice they got to where it led within 60 s, from at least 25 m away. Once that is so, or with the tips off, every survivor is told once. The words come only above ground, and never while something else is being explained or if there is no room for the arrow: then a later signal brings them. For whoever has met Vale, or looks for the modulator, they begin like the goal does.
+- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the signal is being explained, so that nobody has to read about both at once.
 - **After the choice** it is over: there is nowhere left to lead to. While somebody looks for the modulator (section 1, "The choice") it leads to that.
 - **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way, unless they are close already.
 
@@ -824,3 +827,4 @@ Not to be said by anything before the fight is over: that Vale would die with th
 First full playthrough 3–5 hours, which is about 25–45 days when most nights are slept through. Expected: first shelter night 1;
 Tidewell day 3–4; Rootcellar day 9–12; Sump day 17–22; Choir day 25+.
 Key gear, needs and night limits create the pacing. Do not pad.
+What was measured of it, and what is only assumed, is in `docs/BALANCE.md`.

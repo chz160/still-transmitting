@@ -1,4 +1,5 @@
 import { ENDS } from '../data/after.ts';
+import { STAGES, type Stage } from '../data/attention.ts';
 import { CAVE_AIMS, STYLES } from '../data/bot.ts';
 import { ANIMALS } from '../data/animals.ts';
 import { CLUE_COUNT } from '../data/clues.ts';
@@ -7,6 +8,7 @@ import { ITEM_IDS, TOOL_IDS } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { NEED_IDS } from '../sim/systems/needs.ts';
+import type { Pastime } from './diary.ts';
 import type { Result } from './play.ts';
 
 /** Turns results into text for people. All of it can be pasted into an issue. */
@@ -86,6 +88,20 @@ const STORY: readonly [string, (r: Result) => string | number][] = [
   ['hits with', (r) => list(r.hitWith)],
 ];
 
+const PASTIMES: Record<Pastime, string> = { walks: 'walking', searches: 'looking for the way', gathers: 'gathering', builds: 'building', eats: 'eating and dressing wounds', fights: 'fighting outside', caves: 'in caves', waits: 'standing' };
+
+/** What the minutes went into, and how interested the Kept were. Means of all games, for `docs/BALANCE.md`. */
+export function habits(results: readonly Result[]): string[] {
+  const mean = (of: (r: Result) => number) => results.reduce((a, r) => a + of(r), 0) / (results.length || 1);
+  const dusks = results.flatMap((r) => r.evenings);
+  const first = results.flatMap((r) => r.raided[0]?.day ?? []);
+  return [
+    `- Minutes in a game, mean of ${mean((r) => r.played).toFixed(0)}: ${(Object.keys(PASTIMES) as Pastime[]).map((id) => `${PASTIMES[id]} ${mean((r) => r.spent[id] ?? 0).toFixed(1)}`).join(', ')}. In the open and awake at night: ${mean((r) => r.dark).toFixed(1)}. The bag was opened ${mean((r) => r.pages).toFixed(0)} times.`,
+    `- What the Kept made of ${dusks.length} evenings: ${(Object.keys(STAGES) as Stage[]).map((id) => `${id} ${dusks.filter((d) => d.stage === id).length}`).join(', ')}. The most interested at any dusk, middle of all games: ${middle(results.map((r) => Math.max(0, ...r.evenings.map((d) => d.value))))} of 100. Trees felled: ${mean((r) => r.gone.chop ?? 0).toFixed(0)}, rocks broken: ${mean((r) => r.gone.mine ?? 0).toFixed(0)}.`,
+    `- Raids: ${results.reduce((a, r) => a + r.raids, 0)} in ${results.length} games, ${first.length} of which had one${first.length ? `; the first on day ${middle(first)} (${Math.min(...first)} to ${Math.max(...first)})` : ''}. Pieces broken by others: ${mean((r) => r.broke).toFixed(1)}.`,
+  ];
+}
+
 /** The whole games of #35, and what #40 wants to know of them. */
 export function story(results: readonly Result[], title: string): string {
   const done = results.filter((r) => r.finished && !r.broken);
@@ -97,6 +113,7 @@ export function story(results: readonly Result[], title: string): string {
     '',
     `- A cave has the day on which somebody first went in, and after a dash the day on which they had what lies there, or in the Choir the day on which the Warden sat down. A question mark: never.`,
     `- To the end, middle of all that got there: day ${spread((r) => r.finished!.day)}, ${spread((r) => r.finished!.minute)} minutes of play, nights that were slept through not counted. That is a bot that knows what to do and reads nothing. A person needs longer.`,
+    ...habits(results),
     `- ${MEETS.map(([what, all, of]) => `${what}: ${all.map((id) => `${id} ${results.filter((r) => of(r).includes(id)).length}`).join(', ')}`).join('. ')}.`,
   ].join('\n');
 }
@@ -145,6 +162,7 @@ export function summary(results: readonly Result[], title: string): string {
     `- Survivors that it took, mean: ${mean((r) => r.survivors)}, most ${Math.max(...results.map((r) => r.survivors))}. All that follows is about all of them.`,
     `- Lowest need, middle of all seeds: ${NEED_IDS.map((need) => `${need} ${middle(results.map((r) => r.lowest[need])).toFixed(0)}`).join(', ')}.`,
     `- Fights, mean: ${mean((r) => r.fights)}, blows taken ${mean((r) => r.hitBy)}, Kept put down ${mean((r) => r.beaten)}. Charges of boars ${mean((r) => r.charged)}, of which hit ${mean((r) => r.gored)}. Animals killed ${mean((r) => r.hunted)}. Nights slept: ${mean((r) => r.nights)}.`,
+    ...habits(results),
     `- Seeds that built: ${built.join(', ') || 'nothing'}.`,
     `- Seeds that made: ${made.join(', ') || 'nothing'}.`,
     `- Went into a cave: ${count((r) => r.visits > 0)}. Have what is there: ${ITEM_IDS.filter((id) => results.some((r) => r.gear.includes(id))).map((id) => `${id} ${count((r) => r.gear.includes(id))}`).join(', ') || 'nobody'}. Read ${mean((r) => r.clues)} of the ${CLUE_COUNT} notes in there, mean; the most is ${Math.max(0, ...results.map((r) => r.clues))}.`,
