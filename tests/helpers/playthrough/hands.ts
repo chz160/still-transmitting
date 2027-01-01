@@ -358,11 +358,25 @@ export class Hands {
       if (name === 'bag' || name === 'box') await this.tap('[data-do="close"]');
       // Somebody talks for some pages.
       else if (name === 'talk') await this.tap((await this.page.locator('.talk [data-act="on"]').count()) ? '.talk [data-act="on"]' : '.talk [data-act="leave"]');
+      else if (name === 'station' && !act) await this.answer();
       else if (act || on[name]) await this.tap(`[data-act="${act ?? on[name]!}"]`);
       else throw new Error(`Nobody has said how to leave the page "${name}"`);
       // What was tapped may wait until the world is ready.
       await this.frames(1);
     }
+  }
+
+  /** One page further at a screen: reads on, turns the dials if they have counted, and goes away otherwise. */
+  private async answer(): Promise<void> {
+    const on = '.station [data-act="on"]';
+    if (await this.page.locator(on).count()) return this.tap(on);
+    const count = (await this.page.locator('.station.count').count()) ? await this.page.evaluate(() => window.__agent.counted()) : null;
+    if (!count) return this.tap('.station [data-act="back"]');
+    for (const [i, n] of count.entries()) {
+      const shows = () => this.page.evaluate((i) => Number(document.querySelectorAll('.dial output')[i]!.textContent), i);
+      for (let now = await shows(); now !== n; now = await shows()) await this.tap(`.dial [data-room="${i}"][data-turn="${n > now ? 1 : -1}"]`);
+    }
+    await this.tap('.station [data-act="report"]');
   }
 
   /** To the end of a scene, or by its button once it has gone on for so long. */

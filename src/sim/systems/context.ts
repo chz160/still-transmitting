@@ -9,6 +9,7 @@ import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/t
 import { angleDiff, moveBody } from '../move.ts';
 import { fits, has, keepsOut, keyTo } from '../pack.ts';
 import type { ClueId } from '../../data/clues.ts';
+import { STATION, STATION_IDS, STATIONS, type StationId } from '../../data/puzzles.ts';
 import type { PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
@@ -16,6 +17,7 @@ import type { Aim, Animal, Drop, Fallen, LostPack, Obstacle, Player, Structure, 
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
+import { isCaged, openStations } from './puzzles.ts';
 import { staysThere } from './capture.ts';
 import { inFight, isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
@@ -40,6 +42,7 @@ export type Target = Common &
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
     | { verb: 'read'; of: Fallen }
     | { verb: 'talk' } | { verb: 'start'; index: number } | { verb: 'decide' }
+    | { verb: 'station'; station: StationId; index: number }
   );
 
 /**
@@ -70,7 +73,7 @@ const isShed = (t: Target): boolean => t.verb === 'pickup' && t.drop.shed === tr
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, finish off a Kept, or take back what was just put down. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'station' && STATIONS[t.station].press === true) || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
@@ -93,7 +96,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays, root];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays, root, stations];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -129,6 +132,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'talk') return { on: 'vale', id: 0 };
   if (t.verb === 'decide') return { on: 'root', id: 0 };
   if (t.verb === 'start') return { on: 'relay', id: t.index };
+  if (t.verb === 'station') return { on: 'station', id: STATION_IDS.indexOf(t.station) };
   if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
@@ -225,7 +229,7 @@ const busyThumb = (p: Player) => p.pressed !== null && !['attack', 'nothing', 'r
  * What is there for ever, and is not waited for: a way in or out, a box, water, a bag out of which nothing more fits, a page that has been read. It is no work that is done some time, so what was put down right in a mouth or in the
  * corner behind a box could never be taken up again if these always came first.
  */
-const isLasting = ({ rank, target: { verb } }: Choice): boolean => verb === 'enter' || verb === 'store' || verb === 'fill' || (rank === RANK.tend && (verb === 'look' || verb === 'read' || verb === 'recover'));
+const isLasting = ({ rank, target: { verb } }: Choice): boolean => verb === 'enter' || verb === 'store' || verb === 'fill' || (rank === RANK.tend && (verb === 'look' || verb === 'read' || verb === 'station' || verb === 'recover'));
 
 /** How far off the player looks. What the button is on gets a little for free, so that a thumb that trembles or a deer that walks changes nothing. */
 const aside = (c: Choice) => c.off - (c.kept ? TARGET.steady : 0);
@@ -306,7 +310,7 @@ function looseItems(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
-    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, drop)) continue;
+    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || isCaged(sim, drop) || !inArmsWay(sim, sim.area, p, drop)) continue;
     // A thumb that comes down while it is still falling, or in a fight between two blows, was not meant for it.
     if (drop.shed && !drop.wanted && (drop.delay > 0 || inFight(sim))) continue;
     const why = keepsOut(p, drop.item, drop.wear);
@@ -317,7 +321,7 @@ function looseItems(sim: Sim, offer: Offer): void {
 }
 
 /** What lies in reach and has to stay there, because there is no room for it. Nobody has to be told that of what they have put down themselves. */
-export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !isCaged(sim, d) && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
@@ -474,6 +478,15 @@ function root(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   const d = Math.hypot(at.x - p.x, at.y - p.y);
   if (d < ROOT.reach + TARGET.linger) offer(RANK.story, d, d - ROOT.reach, { verb: 'decide', ...at });
+}
+
+/** The stations of the puzzles. Where there is nothing new, everything else in reach comes first. */
+function stations(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  for (const { id, index, x, y, idle } of openStations(sim)) {
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index });
+  }
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */

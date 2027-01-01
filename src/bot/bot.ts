@@ -6,6 +6,7 @@ import { exploring } from './layers/explore.ts';
 import { Fight } from './layers/fight.ts';
 import { goals } from './layers/goals.ts';
 import { Hunt } from './layers/hunt.ts';
+import { Puzzles } from './layers/puzzles.ts';
 import { needs } from './layers/needs.ts';
 import { sleeping } from './layers/sleep.ts';
 import { Ending } from './layers/ending.ts';
@@ -20,7 +21,8 @@ import { Mind, type BotOptions, type Layer } from './mind.ts';
 export class Bot {
   readonly mind: Mind;
   private fight = new Fight();
-  readonly layers: readonly Layer[] = [new Ending(), new Escape(this.fight), this.fight, needs, tidy, sleeping, loot, new Hunt(), goals, exploring];
+  private puzzles = new Puzzles();
+  readonly layers: readonly Layer[] = [new Ending(), new Escape(this.fight, this.puzzles), this.fight, needs, tidy, sleeping, loot, this.puzzles, new Hunt(), goals, exploring];
   private nth = 1;
   /** The one whom it plays is dead. */
   private over = false;
@@ -34,6 +36,7 @@ export class Bot {
   think(sim: Sim): Input {
     const m = this.mind;
     m.perceive(sim);
+    this.puzzles.notice(m.view);
     if (m.view.me.nth !== this.nth) {
       this.nth = m.view.me.nth;
       m.forget();

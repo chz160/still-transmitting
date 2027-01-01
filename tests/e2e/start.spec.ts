@@ -719,7 +719,7 @@ for (const map of ['island', 'test'] as const) {
           ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'collector' && { water: 0, since: 0 }), ...(kind === 'snare' && { next: 1e9 }), ...(kind === 'storage' && { box: [] }),
         })));
         s.fallen = (['ruin', 'grave'] as const).map((left, i): Fallen => ({
-          nth: i + 1, name: 'Ada Moss', look: p.look, ashore: p.ashore, until: s.tick, cause: 'thirst', area: p.area, x: p.x - 3 + i * 6, y: p.y + 2, bags: [], shore: null, region: null, dwellers: [], left,
+          nth: i + 1, name: 'Ada Moss', look: p.look, ashore: p.ashore, until: s.tick, cause: 'thirst', area: p.area, x: p.x - 3 + i * 6, y: p.y + 2, bags: [], shore: null, region: null, dwellers: [], ring: [], left,
           home: { area: p.area, x: p.x, y: p.y - 3, r: 6, region: 'coast', kinds: ['wall'] }, journal: { area: p.area, x: p.x - 3 + i * 6, y: p.y + 4, read: false }, deeds: p.deeds,
         }));
         s.player.nth = 3;

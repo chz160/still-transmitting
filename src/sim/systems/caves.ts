@@ -8,6 +8,7 @@ import type { AreaId, CaveState } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { sendOff, spawnKept } from './keptArrive.ts';
 import { enter } from './keptBrain.ts';
+import { litRooms } from './puzzles.ts';
 
 /**
  * What has become of the caves. All of it belongs to the world and not to the survivor: which rooms somebody has been in, and what has been laid out. A cave that nobody
@@ -15,12 +16,15 @@ import { enter } from './keptBrain.ts';
  */
 export const caveState = (sim: Sim, id: CaveId): CaveState => (sim.state.caves[id] ??= { rooms: 0, laid: [] });
 
-/** Whether somebody has been in the room that a point is in, or it is no room at all. Under the open sky there are none. A doorway belongs to both of its rooms. */
+/** The rooms of a cave that are not black, as bits: those that somebody has been in, and those in which lamps have come on. The map knows only the first. */
+export const shownRooms = (sim: Sim, id: CaveId): number => (sim.state.caves[id]?.rooms ?? 0) | litRooms(sim, id);
+
+/** Whether the room that a point is in is not black, or it is no room at all. Under the open sky there are none. A doorway belongs to both of its rooms. */
 export function isOpen(sim: Sim, x: number, y: number): boolean {
   const { cave, w } = sim.area;
   if (!cave) return true;
   const bits = cave.rooms[Math.floor(y) * w + Math.floor(x)] ?? 0;
-  return !bits || (bits & (sim.state.caves[cave.id]?.rooms ?? 0)) !== 0;
+  return !bits || (bits & shownRooms(sim, cave.id)) !== 0;
 }
 
 /** Opens the room that the player has come into. The whole of it, so that nothing that is there can be missed by where one stands. */

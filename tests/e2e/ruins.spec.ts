@@ -318,7 +318,7 @@ test('five ruins close together, with everything that lies in them, stay inside 
       const at = { area: 'island' as const, x: X + dx + 1.5, y: Y + dy + 1.5 };
       state.structures.push(...model.filter((_, i) => i % 9 < 5).map((o) => ({ ...o, id: sim.id(), x: o.x + dx, y: o.y + dy, hp: 20, ruin: n })));
       state.fallen.push({
-        nth: n, name: `N ${n}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept', ...at, bags: [], shore: 'coast', region: 'fen', home: { area: 'island', x: X + dx, y: Y + dy, r: 8, region: 'fen', kinds: ['wall'] }, left: 'ruin', dwellers: [],
+        nth: n, name: `N ${n}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept', ...at, bags: [], shore: 'coast', region: 'fen', home: { area: 'island', x: X + dx, y: Y + dy, r: 8, region: 'fen', kinds: ['wall'] }, left: 'ruin', dwellers: [], ring: [],
         journal: { ...at, x: at.x - 1.5, read: false }, deeds: p.deeds,
       });
       state.packs.push({ id: sim.id(), ...at, y: at.y + 0.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null });

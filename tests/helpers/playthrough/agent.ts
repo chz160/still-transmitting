@@ -80,7 +80,7 @@ const [ANYWHERE, GIVES_UP] = [4, 14];
 const NOISE: ReadonlySet<string> = new Set(['step', 'swing', 'crack', 'rummage', 'signal', 'breath', 'swell']);
 
 /** What is said on a page of its own that comes up when it is time. */
-const PAGES: ReadonlySet<Command['type']> = new Set(['next', 'choose', 'seek', 'left', 'return'] as const);
+const PAGES: ReadonlySet<Command['type']> = new Set(['next', 'choose', 'seek', 'left', 'return', 'report'] as const);
 
 export class Agent {
   person: Person;
@@ -108,6 +108,12 @@ export class Agent {
   set wish(to: Wish) {
     this.person.wish = to;
     this.thought = -1;
+  }
+
+  /** What the picture in the journal says about the lamps that the screen asks for, once they have looked at all of them. */
+  counted(): number[] | null {
+    const noted = this.person.bot.mind.view.round();
+    return noted?.every((room) => room.every((burns) => burns !== null)) ? noted.map((room) => room.filter(Boolean).length) : null;
   }
 
   look(): Look {

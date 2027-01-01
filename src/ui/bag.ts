@@ -11,6 +11,7 @@ import { make, refusal } from './hud.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
 import { justCarry, useVerb } from './recipes.ts';
+import { ringOf } from './ring.ts';
 import { Roll } from './roll.ts';
 
 /** Tells the style how many rows so many places take. It chooses how many are beside each other: five, or on a small phone as many as are large enough for a thumb. */
@@ -61,6 +62,8 @@ export class ItemsTab implements Tab {
   readonly icon = 'bag';
   private roll = new Roll('places');
   readonly list = this.roll.root;
+  /** What takes none of the places. Not there at all while there is nothing on it. */
+  private ring = make('<div class="parts" hidden></div>');
   private tiles = make('<div class="tiles"></div>');
   readonly panel = make('<div class="about"></div>');
   private chosen: Stack | null = null;
@@ -68,7 +71,7 @@ export class ItemsTab implements Tab {
   private told: Stack | null = null;
 
   constructor(private shell: Shell) {
-    this.roll.scroller.append(this.tiles);
+    this.roll.scroller.append(this.ring, this.tiles);
   }
 
   caption(): string {
@@ -97,6 +100,8 @@ export class ItemsTab implements Tab {
     const p = this.shell.sim.state.player;
     // Gone from its place: more of the same is the next best thing.
     if (this.chosen && !p.pack.includes(this.chosen)) this.chosen = p.pack.findLast((s) => s.item === this.chosen!.item) ?? null;
+    this.ring.innerHTML = ringOf(this.shell.sim);
+    this.ring.hidden = !this.ring.childElementCount;
     const size = Math.max(packSize(p), p.pack.length);
     setRows(this.tiles, size);
     this.tiles.innerHTML = p.pack.map((s, i) => this.tile(p, s, i)).join('') + '<i class="tile"></i>'.repeat(size - p.pack.length);

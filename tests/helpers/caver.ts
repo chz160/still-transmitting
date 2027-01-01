@@ -59,7 +59,9 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as St
   const bot = new Bot({ seed, style, ears, ...(log && { log }) });
   // It is on its way already, and does not begin a camp first.
   const { step } = GOALS.find((g) => g.name === id)!;
-  (bot.layers as Layer[]).splice(bot.layers.findIndex((l) => l.name === 'bag'), 0, { name: 'goals', think: step });
+  const layers = bot.layers as Layer[];
+  const at = (name: string) => layers.findIndex((l) => l.name === name);
+  layers.splice(at('bag'), 0, ...layers.splice(at('puzzles'), 1), { name: 'goals', think: step });
   const p = sim.state.player;
   const from = sim.seconds;
   let [was, wrong, least] = [false, null as string | null, p.hp];
@@ -69,7 +71,8 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as St
     least = Math.min(least, p.hp);
     if (sim.state.tick % 15 === 0) wrong = wrongWith(sim);
     if (p.area === id) was = true;
-    else back = was;
+    // What is left to do at the mouth belongs to it.
+    else back = was && bot.doing.layer !== 'puzzles' && bot.doing.layer !== 'escape';
   }
   const rooms = sim.state.caves[id]?.rooms ?? 0;
   return { gear: p.pack.map((o) => o.item), clues: sim.state.known.clues.length, rooms: rooms.toString(2).split('1').length - 1, seconds: Math.round(sim.seconds - from), back, taken: p.defeated, hp: Math.round(least), wrong };

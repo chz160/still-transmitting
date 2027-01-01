@@ -217,6 +217,37 @@ test('a name that has to wait its turn does not come up once the player has left
   expect(said).toEqual([`Found${at.name}`, REGIONS.fen.name]);
 });
 
+test('a name makes way for what comes onto the ring, and has the rest of its time afterwards', async ({ page }) => {
+  await start(page);
+  await greeted(page);
+  await visit(page, ...land('fen'));
+  const [banner, ring] = [page.locator('.banner'), page.locator('.ring')];
+  await expect(banner).toHaveText(REGIONS.fen.name);
+  const shown = () => page.evaluate(() => {
+    let n = 0;
+    for (; n < 300 && !document.querySelector<HTMLElement>('.banner')!.hidden; n++) window.__frames(1);
+    return n;
+  });
+  await page.evaluate(() => {
+    const { sim, hud } = window.__game;
+    sim.state.parts = { handle: 'held' };
+    hud.onEvents([{ type: 'part', part: 'handle', to: 'held' }]);
+    document.querySelector('.ring')!.getAnimations({ subtree: true }).forEach((a) => a.pause());
+    // Longer than any name stays.
+    window.__frames(200);
+  });
+  await expect(ring).toBeVisible();
+  await expect(banner).toBeHidden();
+  await page.evaluate(() => document.querySelector('.ring')!.getAnimations({ subtree: true }).forEach((a) => a.finish()));
+  await expect(ring).toBeHidden();
+  await page.evaluate(() => window.__frames(2));
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveText(REGIONS.fen.name);
+  // 3 s less the moment before the part came.
+  expect(await shown()).toBeGreaterThan(60);
+  await expect(banner).toBeHidden();
+});
+
 test('a ruined base far away costs nothing to draw', async ({ page }) => {
   await start(page);
   const site = SITES.find((s) => s.region === 'ridge')!;

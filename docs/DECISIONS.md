@@ -573,6 +573,8 @@ Small choices made without asking. Newest last.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The dark never gets lighter on its way to darker.** Whoever falls or lies down within the 0.8 or 2 s in which the dark of a cave or a night still goes stays in it until the new one is as dark. To begin again at the light was one flash, with the setting and without.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+- **It also waits for what comes onto the ring (#205), and both stand in the same place.** The ring first stood above the name. But one name in five takes two lines beside the largest buttons, and on the narrowest phones most do, so the two lay on
+  each other. The name has no hurry. Below 860 px of width only the part that is new is shown, because all of them together reached over the Dodge button; the rest are in the bag.
 
 ## Gear (#28)
 
@@ -1091,15 +1093,24 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **No id for the phone or the player.** Two games on one phone cannot be told to be from the same person. That is a pity for the reader and the point of the word anonymous.
 - **The copy of a backup knows the day and the caves of its game too,** so somebody with both databases could compare them. Nothing in either leads to the other, and neither has a name.
 
+## Puzzles (#205)
+- **What the puzzles are stands only in `docs/PUZZLES.md`.** All other pages, commits and pull requests say how they are built and not how they go, because Noah wants to be surprised. What was changed while building is in section 15 there.
+- **A puzzle belongs to the world and not to the survivor.** Otherwise each death would ask for the same work again, and the second time it is no puzzle.
+- **Games from before the puzzles keep what they had** (save version 18). Whoever has ever had the machete in their hands, wherever it is now, or has opened the cave behind it finds its cage open. So does whoever had been told that there is no room for it, and whoever had saved within reach of it. Whoever had only been in the cave finds it shut: nothing that they had is taken from them.
+- **The camera draws back once in the Tidewell,** because what happens there is larger than the picture. Not with "less shaking", and it comes back as soon as the thumb is on the stick.
+- **After something large has happened the button rests for 1.2 s.** A thumb that taps twice used to do the next thing beside it, and missed what it had just done.
+- **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.
+- **Sounds that are heard a few times in a game are made when they are wanted** (`LIVE` in `data/sounds.ts`) and take no memory.
+
 ## Shut in (#221)
 - **Whoever has no way out on foot can always take a piece down.** Anything built can be taken down with bare hands, also what is damaged, what somebody has left behind and the wall under one's own feet. But that alone was not enough:
   Take down makes room while one of the Kept is near, and one that cannot get at somebody behind walls may go round outside for as long as it likes, as those of a ruin do. Then the button never came, until they died of thirst.
 - **So around somebody who is shut in only a blow counts** (`awayFor` in `systems/danger.ts`): the tools make room while an arm is up or a charge comes, and when something has hit. For everybody else nothing has changed, and the Dodge button is back at once.
 - **There the 2.5 s run from the first blow on, and the next ones do not begin them anew.** Behind low pieces several Watchers can strike one after the other. Tried with somebody who stands at the edge of a ring of boxes and holds the button
-  whenever it is there, 10 games each: with the time begun anew at every blow 5 of 10 died before they got out with three Watchers around them and 8 of 10 with four. As it is now it was none and one.
+  whenever it is there, 10 games each: with the time begun anew at every blow 4 of 10 died before they got out with three Watchers around them and 7 of 10 with four. As it is now it was none and one.
 - **Shut in means that only what is built keeps the player from most of the island** (`Paths.shutIn`). Their own gate is a way out. A trunk in a gap counts as closed, as it does for the Kept, also where somebody might just squeeze past. It is worked out
   anew only when a piece or a tree comes or goes (about 1 ms for the whole island on a desktop computer), and is otherwise a look at one tile.
 - **The screen says so once each time it happens:** "Shut in? Take down a piece: bag, Build", with or without somebody near. "Placing waits: danger" does not come there.
 - **The bot goes by the same answer**, so it takes nothing down when a person could not.
-- **The one exception was an old save on a map that has changed:** it could put somebody into a hollow between cliffs. Now they are put where the rest of the island can be walked to.
+- **An old save on a map that has changed** could put somebody into a hollow between cliffs. Now they are put where the rest of the island can be walked to.
 - **The bot takes down only what it has marked out itself.** Shut in by anything else it still stands there and counts as stuck, so that a mistake in the game shows.

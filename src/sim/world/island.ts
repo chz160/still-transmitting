@@ -4,6 +4,7 @@ import {
 import type { Region } from '../../data/needs.ts';
 import { MOUTH_NODES, NODES, type NodeKind } from '../../data/nodes.ts';
 import { PLACE_IDS, PLACES } from '../../data/places.ts';
+import { STATION_IDS, STATIONS } from '../../data/puzzles.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { addNode, createArea, G, regionAt, SEA, shutCracks, solidGround, type Area, type Ground } from './area.ts';
 import { fbm, hash2 } from './noise.ts';
@@ -39,6 +40,11 @@ export function* islandInSteps(): Generator<void, Area> {
   raisePlaces(a);
   shutMouths(a);
   a.landings = Object.values(LANDINGS).map(({ x, y }) => ({ region: regionAt(a, x, y), x: x + 0.5, y: y + 0.5 }));
+  for (const id of STATION_IDS) {
+    const { outside } = STATIONS[id];
+    const at = a.places.find((p) => p.id === outside?.place);
+    if (outside && at) a.stations.push({ id, x: at.x + outside.dx, y: at.y + outside.dy });
+  }
   a.doors = [...a.places.flatMap((p) => p.mouth ?? []), ...a.landings.map(({ x, y }) => ({ x, y }))];
   a.spawn = { x: LANDINGS.coast.x + 0.5, y: LANDINGS.coast.y + 0.5 };
   yield;

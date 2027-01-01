@@ -13,8 +13,10 @@ import { incoming } from '../sim/systems/foes.ts';
 import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
+import { isCaged, isDone, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
 import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
+import { ROUND, STATIONS, type StationId } from '../data/puzzles.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
 import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
 
@@ -41,7 +43,19 @@ export interface View {
   /** The living ones. */
   animals: SeenAnimal[];
   heard: Heard[];
+  /** What lies in sight and can be taken. And whether something does that is behind wire. */
   drops: Readonly<Drop>[];
+  caged: boolean;
+  /** The stations of the puzzles that are in sight. */
+  stations: SeenStation[];
+  /** The lamps of the expedition in sight. `room`: which of the drawings on the screen shows the room that it is in, or -1. `sure`: there is light, and it stands close enough in the same room to tell. */
+  lamps: (Point & { room: number; sure: boolean })[];
+  /** What has just come of a hand on a station: which one it was laid on, a lever that dropped back, a cage that opened. */
+  hands: { laid: StationId | null; dropped: boolean; opened: boolean };
+  /** Something has just begun to hum, which is said in words too. */
+  hum: boolean;
+  /** The picture in the journal: for each room that is asked about whether its lamps burn, or null for one that nobody has looked at. Null before the question. */
+  round: () => (boolean | null)[][] | null;
   /** Packs that were lost and lie in sight, the nearest first. */
   packs: Readonly<LostPack>[];
   /** Journals in sight that nobody has read yet, the nearest first. */
@@ -58,6 +72,15 @@ export interface View {
   signal: number | null;
   /** What the journal says is to be done now. */
   goal: () => string;
+}
+
+/** A station as it looks from a few steps away. */
+export interface SeenStation extends Point {
+  id: StationId;
+  /** It shows that there is something to do: a screen or a button that glows, a needle that trembles, panels under a crust. */
+  wants: boolean;
+  /** A lever that is up. */
+  on: boolean;
 }
 
 /** A Kept in plain view: where it is and what it can be seen to do. Not what it is about to do. */
@@ -130,6 +153,24 @@ export const exposed = (sim: Sim, at: Point): boolean => onScreen(at.x - sim.sta
 /** All that is built on this map, seen or not. Only for `Memory`, which sorts out what may be known. */
 export const piecesNow = (sim: Sim): Readonly<Structure>[] => sim.state.structures.filter((s) => s.area === sim.state.player.area);
 
+const stationsNow = (sim: Sim): SeenStation[] =>
+  sim.area.stations.filter((s) => visible(sim, s.x, s.y)).map(({ id, x, y }) => {
+    const on = poweredAt(sim, 'tidewell') !== undefined;
+    const step = STATIONS[id].step;
+    const wants = id === 'tideScreen' || id === 'cellButton' ? on : id === 'tideBox' ? !on && isDone(sim, 'tideSun') : step !== undefined && !isDone(sim, step);
+    return { id, x, y, wants, on: id === 'tideBox' && on };
+  });
+const lampsNow = (sim: Sim): View['lamps'] => {
+  const { area: { cave, w }, state: { player: p } } = sim;
+  if (!cave?.round.length) return [];
+  const turns = turnsGone(sim, cave.id);
+  const roomAt = (at: Point) => cave.rooms[Math.floor(at.y) * w + Math.floor(at.x)]!;
+  return cave.round.flatMap(({ x, y }, k) => {
+    const room = roomAt({ x, y });
+    return visible(sim, x, y) ? [{ x, y, room: ROUND.rooms.findIndex((digit) => room === 1 << digit), sure: k < turns && (room & roomAt(p)) !== 0 && Math.hypot(x - p.x, y - p.y) < BOT.reads }] : [];
+  });
+};
+
 const signalNow = ({ events, state: { player: p } }: Sim): number | null => {
   const e = events.find((o) => o.type === 'signal');
   return e?.type === 'signal' ? Math.atan2(e.y - p.y, e.x - p.x) : null;
@@ -165,7 +206,13 @@ export class Senses {
         .sort((a, b) => a.d - b.d),
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
-      drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
+      drops: state.drops.filter((d) => d.area === p.area && !isCaged(sim, d) && visible(sim, d.x, d.y)),
+      caged: state.drops.some((d) => d.area === p.area && isCaged(sim, d) && visible(sim, d.x, d.y)),
+      stations: stationsNow(sim), lamps: lampsNow(sim), round: () => (sim.area.cave ? roundSeen(sim, sim.area.cave.id) : null), hum: sim.events.some((e) => e.type === 'hum'),
+      hands: {
+        laid: sim.events.flatMap((e) => (e.type === 'station' ? [e.station] : []))[0] ?? null,
+        dropped: sim.events.some((e) => e.type === 'lever' && !e.holds), opened: sim.events.some((e) => e.type === 'gate'),
+      },
       packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
       journals: state.fallen.filter(({ journal: j }) => !j.read && j.area === p.area && visible(sim, j.x, j.y)).map(({ nth, journal: { x, y } }) => ({ nth, x, y })).sort((a, b) => away(a) - away(b)),
       clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),

@@ -1,7 +1,9 @@
 import { Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3, type Quaternion } from 'three';
 import { ITEMS } from '../data/items.ts';
+import { STATIONS } from '../data/puzzles.ts';
 import type { Sim } from '../sim/sim.ts';
 import { inSight } from '../sim/systems/light.ts';
+import { openStations } from '../sim/systems/puzzles.ts';
 import { groundY } from './actors.ts';
 import { flashes } from './flashes.ts';
 
@@ -12,6 +14,7 @@ const LASTS = 0.6;
 const STEADY = 0.7;
 /** Metres above the ground, then from there to the right and towards the camera, so that it sits on the edge of the thing and is not lost in it. */
 const UP = 0.5;
+const STATION_UP = 1;
 const BESIDE = new Vector3(0.2, 0, 0.4);
 /** From the middle to a tip, and to the notch between two tips. Drawn with four long thin tips, because a plain cross looks like a sign for healing. */
 const TIP = 0.34;
@@ -28,7 +31,7 @@ function star(): ShapeGeometry {
 }
 
 /**
- * A small star that shows now and then on what there is only one of in the world, so that it stands out from salvage and furniture. Only where the player sees the
+ * A small star that shows now and then on what there is only one of in the world, and where something can be done at a puzzle, so that it stands out from salvage and furniture. Only where the player sees the
  * thing itself: it gives nothing away about a black room.
  */
 export class GlintView {
@@ -46,13 +49,26 @@ export class GlintView {
       if (d.area !== sim.area.id || !ITEMS[d.item].required) continue;
       const t = ((time + d.id * 0.7) % EVERY) / LASTS;
       if ((t >= 1 && !flashes.steady) || !inSight(sim, d.x, d.y)) continue;
-      const s = (this.stars[n++] ??= this.add());
-      s.position.set(d.x, groundY(sim.area, d.x, d.y) + UP, d.y).add(this.beside.copy(BESIDE).applyQuaternion(facing));
-      s.quaternion.copy(facing);
-      s.scale.setScalar(flashes.steady ? STEADY : Math.sin(t * Math.PI));
-      s.visible = true;
+      this.shine(n++, d.x, groundY(sim.area, d.x, d.y) + UP, d.y, t, facing);
     }
+    // One for all that is still to be done at a place where several things are done alike.
+    const marks = new Set<string>();
+    openStations(sim).forEach(({ id, x, y, idle }, i) => {
+      const t = ((time + 1.1 + i * 0.5) % EVERY) / LASTS;
+      const { mark = id } = STATIONS[id];
+      if (idle || marks.has(mark) || !inSight(sim, x, y)) return;
+      marks.add(mark);
+      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + STATION_UP, y, t, facing);
+    });
     for (; n < this.stars.length; n++) this.stars[n]!.visible = false;
+  }
+
+  private shine(n: number, x: number, y: number, z: number, t: number, facing: Quaternion): void {
+    const s = (this.stars[n] ??= this.add());
+    s.position.set(x, y, z).add(this.beside.copy(BESIDE).applyQuaternion(facing));
+    s.quaternion.copy(facing);
+    s.scale.setScalar(flashes.steady ? STEADY : Math.sin(t * Math.PI));
+    s.visible = true;
   }
 
   private add(): Mesh {

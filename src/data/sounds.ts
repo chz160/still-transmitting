@@ -1,6 +1,6 @@
 import type { G } from '../sim/world/area.ts';
 import type { AnimalKind } from './animals.ts';
-import type { MarkLook } from './cues.ts';
+import type { MarkLook, SoundName } from './cues.ts';
 import type { ItemId } from './items.ts';
 import type { NodeKind } from './nodes.ts';
 import type { StructureKind } from './structures.ts';
@@ -76,7 +76,7 @@ export const VOICES = {
   vary: 0.05,
 };
 /** Which one stops when there are too many. The marks have the same order. */
-export const URGENCY: Record<MarkLook, number> = { bird: 1, beast: 1, beacon: 2, voice: 2, sign: 3, alarm: 4, call: 4, threat: 5 };
+export const URGENCY: Record<MarkLook, number> = { bird: 1, beast: 1, beacon: 2, thin: 2, voice: 2, sign: 3, alarm: 4, call: 4, threat: 5 };
 /** Of what the player does, and of what has no direction. */
 export const OWN_URGENCY = 2;
 
@@ -103,6 +103,9 @@ export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200, feet: 0.6
  * `tests/e2e/feet.spec.ts` measures what is heard. How far the Kept hear a step has nothing to do with it: that is `PLAYER.noise`.
  */
 export const FEET_UNDER: Partial<Record<Part, number>> = { 'step/cave': 0.65, 'step/roots': 0.6, 'step/water': 0.44, 'step/wood': 0.78, 'step/growth': 0.83 };
+
+/** What is heard only a few times in a whole game. It is made when it is wanted, which costs a phone a few voices for a moment, and not kept in its memory all the time. */
+export const LIVE: ReadonlySet<string> = new Set<SoundName>(['mains', 'thin', 'clack', 'drops', 'cage', 'slides']);
 
 /** What is always there. Nothing in them is alive: a cricket that sang on beside one of the Kept would lie, and one that stopped would be a sign that nobody can see. */
 export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir';

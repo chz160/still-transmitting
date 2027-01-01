@@ -121,7 +121,7 @@ export interface Result {
 
 /** Seconds in one place, while it wants to go somewhere or get something done, that count as a broken game or a broken bot. */
 const STUCK = 60;
-const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'goals', 'explore']);
+const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'puzzles', 'goals', 'explore']);
 /** The same for one that is busy and gets nothing done. That is longer than a night, in which somebody may keep it from its bed. And how long it minds what was. */
 const RUT = { limit: 300, minds: 900 };
 /** Seconds between two saves that are tried, and for how long the copy is compared. */
@@ -146,7 +146,7 @@ export class Rut {
     this.now++;
     // Not food and drink. Whoever lives eats, and every meal would look like progress.
     const pack = state.player.pack.filter((s) => ITEMS[s.item].kind !== 'food').map((s) => s.item + s.n).sort();
-    const key = JSON.stringify([seen, pack, state.structures]);
+    const key = JSON.stringify([seen, pack, state.structures, Object.values(state.puzzles).map((o) => [o.steps, o.lamps])]);
     if (rests || !this.met.has(key)) this.since = this.now;
     this.met.delete(key);
     this.met.set(key, this.now);

@@ -26,7 +26,7 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Eight looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
+/** Nine looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
 export const MARKS = {
   /** Only a bird. Nobody has to look there. */
   bird: { ms: 900, size: 18 },
@@ -34,6 +34,8 @@ export const MARKS = {
   beast: { ms: 1000, size: 22 },
   /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: an arrow with waves behind it, because it is there to be followed. */
   beacon: { ms: 3000, size: 38 },
+  /** The beacon again, while somebody takes power from it: only the waves, thin and broken. Nobody is to follow that, so there is no arrow. */
+  thin: { ms: 3000, size: 38 },
   /** The beacon says its warning, over there. Nobody is to follow that, so it is no arrow: a point with waves around it. */
   voice: { ms: 3000, size: 38 },
   /** Somebody is there. */
@@ -46,6 +48,9 @@ export const MARKS = {
   threat: { ms: 900, size: 38 },
 } as const;
 export type MarkLook = keyof typeof MARKS;
+
+/** How long the mark for something that has power again stays, in ms. There is a line to read first. */
+export const HUM_CUE = 5000;
 
 /** Of more marks than this the least urgent goes, then the oldest. */
 export const MOST_MARKS = 5;
@@ -139,6 +144,23 @@ export const SOUND_CUES = {
   tap: { told: 'the button changes' },
   defeat: { told: 'the fall and a page' },
   signal: { mark: 'beacon', far: true },
+  /** Its note while somebody takes power from it. */
+  thin: { told: 'the two waves of the mark of the beacon, thin and broken, for as long as it lasts, and the Kept lift their heads' },
+  /* The stations of the puzzles. All of them are right where the player has a hand on them, so none has a mark, which would say that somebody is there. */
+  /** The big lever stays up, or falls back on its stop. */
+  clack: { told: 'the lever that stays up, and the lamps that come on' },
+  drops: { told: 'the lever that falls back, and a line' },
+  /** Something outside has power again. Heard from wherever the player is. */
+  mains: { told: 'a line on the screen, a mark at the edge on the side where it is, and a needle that moves' },
+  wipe: { told: 'the button that fills up, dust, and a clean panel' },
+  /** A lamp of the expedition comes on. */
+  lampOn: { told: 'the lamp itself and its light. One that is outside of the picture is not heard' },
+  cage: { told: 'the door of wire that stands open' },
+  /** The door of the cell goes up by itself. */
+  slides: { told: 'the door that is gone' },
+  /** The screen has heard what it wanted, or not. */
+  agrees: { told: 'another page' },
+  denied: { told: 'a line in the place of the question, and a frame around it' },
 } as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 
@@ -175,6 +197,7 @@ export const EARSHOT = {
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
   'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
+  'rubs', 'lever', 'lampOn', 'gate', 'slides',
 ]);
 
 /**

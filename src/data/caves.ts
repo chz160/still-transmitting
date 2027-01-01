@@ -6,6 +6,7 @@ import type { LightKind } from './light.ts';
 import type { Mood } from './music.ts';
 import type { NodeKind } from './nodes.ts';
 import type { CaveId } from './places.ts';
+import type { StationId } from './puzzles.ts';
 import type { Bed } from './sounds.ts';
 
 /**
@@ -20,6 +21,9 @@ export interface CavePlan {
   gear: Readonly<Record<string, ItemId>>;
   /** What can be looked at there and is remembered, by its letter. */
   clues: Readonly<Record<string, ClueId>>;
+  /** Where its puzzle is worked on, by its letter, and the line that joins that up: points in the plan, from tile to tile. */
+  stations?: Readonly<Record<string, StationId>>;
+  cable?: readonly (readonly [x: number, y: number])[];
   look: CaveLook;
   /** The music in there, and what is always heard. Neither says anything about who else is there. */
   sound: { mood: Mood; bed: Bed };
@@ -53,8 +57,13 @@ export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q:
 /** Where Vale stands and the Warden before somebody wakes him, and a place that is kept free: behind it is the way out, which only the endings show. */
 export type LaterId = 'vale' | 'warden' | 'wayOut';
 export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 'wayOut' };
-/** Lights that nobody carries. The first is a lamp of the Kept, the second belongs to the root, the third is the sky at the mouth of the cave. */
-export const CAVE_LIGHTS: Record<string, LightKind> = { L: 'cageLamp', l: 'rootLight', X: 'mouth' };
+/**
+ * Lights that nobody carries. The first is a lamp of the Kept, the second a tin of embers, which is what they have where lamps are counted, the third belongs to the root, the fourth is the sky at the
+ * mouth of the cave.
+ */
+export const CAVE_LIGHTS: Record<string, LightKind> = { L: 'cageLamp', e: 'embers', l: 'rootLight', X: 'mouth' };
+/** A lamp of the expedition. It hangs out from the rock beside it, above everybody's head, and burns only once the cave has power (`ROUND`). */
+export const CAVE_LAMP = 'i';
 /**
  * Where one room ends and the next begins. `:` is open, a door, a boulder and a barrier (`G`, `R`, `S`) have to be got out of the way first. Whoever stands in it is in both rooms. Each room
  * has a digit somewhere on its floor, which is its name in saved games: it must stay when the plan changes.
@@ -72,32 +81,38 @@ export const CAVES: Record<CaveId, CavePlan> = {
   tidewell: {
     rows: [
       '##############################################',
-      '#L..###...#################......L.###########',
-      '#.@1#...C...s.########..o#............########',
-      '#...D............L.###....#...c....M..########',
-      '#...##...........P.##...5.:.......h...########',
-      '######.............###....:...6......#########',
-      '#..s##.....2..........:...##.........#########',
+      '#L..###...#################..i...L.###########',
+      '#.@1#.i.C...s.########.io#............########',
+      '#...D............e.###....#...c...EM..########',
+      '#..k##...........P.##...5.:...........########',
+      '######.............###i...:...6h.....#########',
+      '#..s##.....2........i.:...##.........#########',
       '#w3##.......~.........:....##......s##########',
-      '#...O......~~~........:....###..A..###########',
+      '#...O......~~~........:...i###..A..###########',
       '#...#.H...~~~~~....###.....####...############',
-      '#####....~~~~~~.H..####...o###################',
-      '#####.....~~~~~....####..#####################',
-      '######.....~~~....#####::#####################',
-      '#######.o........#####....~~....w#############',
-      '########L.......#####...~~~~~.....d###########',
+      '#####i...~~~~~~.H..####...o###################',
+      '#####.....~~~~~....####i.#####################',
+      '######.....~~~...i#####::#####################',
+      '#######.o........#####i...~~...iw#############',
+      '########e.......#####...~~~~~.....d###########',
       '##########.....######..7~~~~~~......##########',
-      '###########:::#######...~~~~~~~.h.L..#########',
+      '###########:::#######...~~~~~~~.h.e..#########',
       '##########o...#######....~~~~~~......#########',
-      '##########...#########...~~~~~...T..##########',
-      '##########.4.o####...:......~~~......#########',
-      '##########....:......:.......~~...B.##########',
-      '###########...:....8..####..........##########',
-      '###########.X.############.......#############',
+      '##########i..#########...~~~~~...T..##########',
+      '#########..4.o####...:......~~~.....i#########',
+      '#########.J...:.i....:.......~~...B.##########',
+      '#########.....:....8..####..........##########',
+      '###########.X.############i......#############',
       '##############################################',
     ],
     gear: { M: 'machete', T: 'lantern' },
     clues: { A: 'marks', B: 'chart', C: 'logbook' },
+    stations: { E: 'tideScreen', J: 'tideBox', k: 'cellButton' },
+    // From the screen through the gallery, the drowned room and the passage to the box, and out.
+    cable: [
+      [34.5, 4], [34.3, 4.6], [31, 4.9], [27.5, 4.7], [25.5, 4.9], [24.6, 6.5], [24.8, 9.5], [24, 11.6], [23.9, 13], [23.3, 15], [23, 18], [22.6, 20.3], [20.5, 21], [15.5, 21.1], [12.6, 20.8],
+      [11.3, 21.1], [10.7, 21], [10.9, 21.6], [11.9, 22], [12.4, 23],
+    ],
     // Wet, with the green of what grows below the tide line.
     look: {
       floor: { top: [0x56625f, 0x4d5957, 0x616d69], side: 0x434d4c, worn: 0x93a19a }, rock: { top: [0x262b2e, 0x23282b, 0x2c3235], side: 0x46524f },

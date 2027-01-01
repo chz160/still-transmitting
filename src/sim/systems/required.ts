@@ -2,6 +2,7 @@ import { CAVES } from '../../data/caves.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
+import { GATES, STATION_IDS, STATIONS } from '../../data/puzzles.ts';
 import { PICKUP, PLAYER } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Point } from '../path.ts';
@@ -10,6 +11,7 @@ import type { AreaId, Stack } from '../types.ts';
 import { solidGround, type Area } from '../world/area.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { inArmsWay } from './context.ts';
+import { gateOpen, leftFor } from './puzzles.ts';
 import { middleOf, tilesAround } from './structures.ts';
 import { leftInside, shutBy } from './ways.ts';
 
@@ -104,6 +106,31 @@ export function isAtHand(sim: Sim, reach: Uint8Array, o: Whereabouts): boolean {
   return reach[t] === 1 || [t - 1, t + 1, t - a.w, t + a.w].some((n) => reach[n] === 1 && Math.abs(a.height[n]! - a.height[t]!) <= 1);
 }
 
+/**
+ * Whether what a puzzle guards can still be had: every step that is left is done by itself or at a station that somebody gets to. Nothing on the island shuts a station off, but a map may be
+ * changed some day, and then this has to say so. Of a map that nobody can walk to from here nothing is known.
+ */
+function canBeOpened(sim: Sim, id: CaveId, maps: ReadonlyMap<AreaId, Uint8Array>): boolean {
+  if (gateOpen(sim, id)) return true;
+  return leftFor(sim, GATES[id]!.step).every((step) => {
+    const at = STATION_IDS.filter((s) => STATIONS[s].step === step);
+    return at.every((s) => {
+      const { outside } = STATIONS[s];
+      const area = outside ? mouthOf(id).area : id;
+      const reach = maps.get(area);
+      const o = getArea(area).stations.find((k) => k.id === s)!;
+      return reach ? isAtHand(sim, reach, { in: 'loose', area, x: o.x, y: o.y }) : outside !== undefined;
+    });
+  });
+}
+
+/** Whether it lies where a puzzle guards it, open or not. */
+function isGuarded(o: Whereabouts): boolean {
+  const gate = GATES[o.area as CaveId];
+  const at = gate && sourceOf(gate.gear);
+  return at?.x === o.x && at.y === o.y;
+}
+
 /** Where on a tile somebody may stand who presses the button right before spores, from one side of it to the other. */
 const SPOTS = [0, 0.25, 0.5, 0.75, 1];
 
@@ -128,6 +155,7 @@ export function withinReach(sim: Sim): (o: Whereabouts) => boolean {
   const keys: Stack[] = [];
   const maps = new Map<AreaId, Uint8Array>([[land.area, reachFrom(sim, getArea(land.area), land, keys)]]);
   const gets = (o: Whereabouts): boolean => {
+    if (o.in === 'source' && isGuarded(o) && !canBeOpened(sim, o.area as CaveId, maps)) return false;
     // Nothing leads to an open map that is not above the caves.
     const reach = maps.get(o.area);
     return o.in === 'bag' || (reach !== undefined && (isAtHand(sim, reach, o) || (o.in !== 'box' && overSpores(sim, reach, o))));

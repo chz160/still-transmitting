@@ -13,7 +13,7 @@ import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
 import type { ClueId } from './data/clues.ts';
-import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues.ts';
+import { HEARING, HUM_CUE, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
@@ -30,6 +30,7 @@ import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
+import { ROUND } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { AFTER_SCENE, LINES, SHUT_IN, SKIPPED, type CardId } from './data/teaching.ts';
@@ -57,10 +58,12 @@ import { canChoose, outside, tellWhere } from './sim/systems/ending.ts';
 import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
+import { isOpen } from './sim/systems/caves.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed, shutIn } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
-import { findOf, signalHour } from './sim/systems/signal.ts';
+import { isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
+import { findOf, heardFrom, signalHour, withoutRadio } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
@@ -92,6 +95,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
+import { countPage, relieved, relievedPage, sayWrong, screenPage } from './ui/station.ts';
 import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
@@ -398,7 +402,7 @@ class Game {
       if (this.backupPages.loading) return;
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note or the settings behind the credits.
       if (this.pages.name === 'credits' && this.shutCredits) return hearsBack() ? undefined : this.shutCredits();
-      if (this.pages.name === 'clue' || this.pages.name === 'talk' || this.choosing) return hearsBack() ? undefined : this.shutNote();
+      if (this.pages.name === 'clue' || this.pages.name === 'talk' || this.pages.name === 'station' || this.choosing) return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
@@ -1028,6 +1032,68 @@ class Game {
     this.autosave();
   }
 
+  /** What somebody has dialled at the screen and not told it yet, or told it wrongly. For as long as the game is open. */
+  private told: { of: Sim | null; count: number[] } = { of: null, count: [] };
+
+  /** At the screen in the Tidewell. The world stands still for it like for a note. `first` if nobody has read it before: then what it says comes before what it asks. */
+  private useScreen(first: boolean): void {
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
+    if (poweredAt(this.sim, 'tidewell') === undefined) return;
+    this.halt();
+    this.wire.clear();
+    /** The cage opens when they look up again, so that nobody misses it. */
+    let opens: Extract<SimEvent, { type: 'gate' }> | undefined;
+    this.shutNote = () => {
+      if (this.pages.name !== 'station') return;
+      this.resume();
+      if (opens) this.playAt('cage', opens.x, opens.y, 1, 1, true);
+      opens = undefined;
+    };
+    const back = () => this.shutNote();
+    const open = (html: string, actions: Record<string, () => void>) => this.pages.open('station', html, { back, ...actions }, true);
+    const by = () => this.sim.state.puzzles.tidewell?.by;
+    const last = () => open(screenPage('rennPower', { does: 'older', says: 'Older' }, by() ? relieved(by()!) : ''), { older: () => open(screenPage('agnesKeys', { does: 'newer', says: 'Newer' }), { newer: last }) });
+    if (this.told.of !== this.sim) this.told = { of: this.sim, count: ROUND.rooms.map(() => 0) };
+    const { count } = this.told;
+    const asks = () => {
+      const page = countPage(count, {
+        back,
+        again: () => page1(),
+        turned: (on) => this.sound.play('tap', on ? {} : { as: ['ui/no'] }),
+        report: () => {
+          const events = applyNow(this.sim, [{ type: 'report', count }]);
+          opens = events.find((e) => e.type === 'gate');
+          // What the cage does is heard once it can be seen.
+          this.react(events.filter((e) => e !== opens));
+          if (!opens) return sayWrong(page);
+          this.sound.play('agrees');
+          open(relievedPage(by() ?? ''), { on: () => open(screenPage('rennPower'), {}) });
+          this.autosave();
+        },
+      });
+      this.pages.show('station', page, true);
+    };
+    const page1 = () => open(screenPage('agnesKeys', { does: 'on', says: 'Go on' }), { on: asks });
+    if (isDone(this.sim, 'tideCount')) last();
+    else if (first) page1();
+    else asks();
+    this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.shutNote();
+      return this.pages.name !== 'station';
+    });
+    this.autosave();
+  }
+
+  /** The beacon has less for a while. It is heard in the radio, so whoever has none only sees what the Kept do. */
+  private hearThin(seconds: number): void {
+    const from = heardFrom(this.sim);
+    if (!from || withoutRadio(this.sim)) return;
+    const b = this.engine.bearing(from.x, from.y);
+    this.hud.cue(b.right, b.up, 'thin', seconds * 1000);
+    this.sound.play('thin', { pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
+  }
+
   /** One of the two pages of the choice is open. */
   private get choosing(): boolean {
     return this.pages.name === 'choice' || this.pages.name === 'surely';
@@ -1541,8 +1607,8 @@ class Game {
     this.hud.showPlacing(this.sim, this.placing);
     const tag = tagFor(this.sim, this.placing, target);
     if (!tag) {
-      this.banner.waits = false;
-      return this.hud.showTag(null);
+      this.hud.showTag(null);
+      return this.makeWay();
     }
     const p = this.sim.state.player;
     // On the side that is away from the player, so that it covers neither them nor the piece.
@@ -1556,14 +1622,18 @@ class Game {
     // The name of a place stands under the player for a moment.
     else if (this.banner.box) at.y = Math.min(at.y, this.banner.box.top - 36);
     this.hud.showTag(tag, at, below);
-    // On a low phone there is not always room for both. The name can come later.
-    this.banner.waits = !!this.banner.box && this.hud.tagCovers(this.banner.box);
-    if (this.banner.waits) this.banner.root.hidden = true;
+    this.makeWay();
     if (!this.placing.refused || p.defeated) return;
     this.placing.refused = false;
     this.hud.shakeTag();
     this.sound.play('tap', { as: ['ui/no'] });
     vibrate('refused');
+  }
+
+  /** There is not always room for a name below the words about a piece or a part, least of all for one of two lines. The name can come later. */
+  private makeWay(): void {
+    this.banner.waits = !!this.banner.box && this.hud.covers(this.banner.box);
+    if (this.banner.waits) this.banner.root.hidden = true;
   }
 
   /**
@@ -1689,8 +1759,12 @@ class Game {
   /** Whether what happens there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
   private unseen(x: number, y: number, hidden: boolean): boolean {
     if (hidden && (!seesPlace(this.sim, { x, y }) || this.engine.covered(x, y))) return true;
+    return !this.onScreen(x, y);
+  }
+
+  private onScreen(x: number, y: number): boolean {
     head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
-    return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
+    return Math.max(Math.abs(head.x), Math.abs(head.y)) <= 0.96;
   }
 
   private brush = (b: Brushed) => this.engine.brush(b.tile, b.tree, b.dx, b.dy);
@@ -1865,6 +1939,45 @@ class Game {
         case 'root':
           this.choose();
           break;
+        case 'station':
+          if (e.station === 'tideScreen') this.useScreen(events.some((o) => o.type === 'solved' && o.step === 'tideAsk'));
+          break;
+        // A step that is done is not lost by closing the game.
+        case 'solved':
+          this.autosave();
+          break;
+        case 'rubs':
+          at('wipe', e.x, e.y);
+          vibrate('weakStroke');
+          break;
+        // It goes for as long as the note is thin. Not through `playAt`, like the signal itself.
+        case 'thin':
+          this.hearThin(e.seconds);
+          break;
+        case 'lever':
+          at(e.holds ? 'clack' : 'drops', e.x, e.y);
+          vibrate(e.holds ? 'treeDown' : 'refused');
+          break;
+        case 'lampOn':
+          // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
+          if (this.onScreen(e.x, e.y) && isOpen(this.sim, e.x, e.y)) at('lampOn', e.x, e.y);
+          break;
+        case 'hum': {
+          const b = e.at && this.engine.bearing(e.at.x, e.at.y);
+          if (b && b.dist > HEARING.own) this.hud.cue(b.right, b.up, 'call', HUM_CUE);
+          this.sound.play('mains', { pan: b ? (b.right / (b.dist || 1)) * SIGNAL.aside : 0 });
+          break;
+        }
+        case 'wrong':
+          this.sound.play('denied');
+          break;
+        case 'gate':
+          at('cage', e.x, e.y);
+          break;
+        case 'slides':
+          at('slides', e.x, e.y);
+          vibrate('placed');
+          break;
         // The words are the same thing for whoever does not hear it.
         case 'warning':
           at('warning', e.x, e.y);
@@ -1955,7 +2068,7 @@ class Game {
         case 'signal': {
           const b = this.engine.bearing(e.x, e.y);
           this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined, e.first);
-          this.sound.play('signal', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
+          this.sound.play(thinness(this.sim) === null ? 'signal' : 'thin', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
           break;
         }
         case 'captured':

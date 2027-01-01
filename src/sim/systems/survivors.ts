@@ -17,6 +17,7 @@ import { getArea, mouthOf } from '../world/world.ts';
 import { calm } from './animals.ts';
 import { stageFor } from './attention.ts';
 import { alike, throwDown } from './capture.ts';
+import { loseParts } from './puzzles.ts';
 import { postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
@@ -93,7 +94,7 @@ function bury(sim: Sim, landing: Point): void {
     nth: p.nth, name: p.name, look: p.look, ashore: p.ashore, until: s.tick, cause: p.cause ?? 'kept', area: p.area, ...at, bags,
     shore: regionAt(land, p.ashore.x, p.ashore.y), region: fell.cave ? null : regionAt(fell, p.x, p.y),
     // `leaveRuin` fills these in.
-    home: null, left: null, dwellers: [], journal: { area: p.area, ...at, read: false }, deeds: p.deeds,
+    home: null, left: null, dwellers: [], journal: { area: p.area, ...at, read: false }, ring: loseParts(sim), deeds: p.deeds,
   });
   leaveRuin(sim, s.fallen.at(-1)!);
   while (s.fallen.length > REMEMBERED) forget(sim, s.fallen.shift()!);
