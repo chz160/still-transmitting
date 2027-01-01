@@ -28,7 +28,7 @@ export const RACK = { x: PANELS.reduce((n, o) => n + o.dx, 0) / PANELS.length, y
 const made = new Map<PlaceId, { key: string; geometry: BufferGeometry }>();
 let cable: BufferGeometry | undefined;
 const cableOut = () => (cable ??= cableGeometry(CABLE.map(([x, y]) => ({ x, y })), () => 0.25));
-/** What goes with the landmarks into a queue, one at a time. Putting it together is quick then. */
+/** All that goes with the landmark into the first picture, one at a time. Putting it together is quick then, and so is the cable, so the queue for later does without that. */
 export const outsideModels: readonly (() => void)[] = [...rackModels, () => void cableOut()];
 
 /** A landmark with whatever stands there. */
