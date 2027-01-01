@@ -2,7 +2,7 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive), 3 (Fear), 4 (Island) and 5 (Legacy) are built. Of 6 (Story) the notes, the journal and the signal (#32) are there, and of 7 (Release) the settings (#37).
+**Milestone:** 1 to 5 are built and Noah has played them. 6 (Story) is built and waits for Noah's playtest (#49). Of 7 (Release) everything is there but the release (#43). Before it come puzzles in all four caves (#203): two are in, two are to be built.
 What is due is under "What comes next", and only there.
 **Preview:** https://stilltransmitting.com, the one address for players. The same build is at https://still-transmitting-preview.chz160.workers.dev, which has saves of its own.
 **Production:** not deployed. That is #43, at the end.
@@ -41,7 +41,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
   as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, small ones can be moved for free within the base (#131), and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
-- Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it.
+- Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it. Visitors whom a fire or closed walls keep out give up after about 40 s and go away (#216), so a bed is not refused all evening. Those who give up at a fire tell the others.
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
@@ -301,16 +301,15 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next
-1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
-2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. So are the choice and both endings (#34). The automated player finishes the story, on every merge (#35). Next is the playtest (#49).
-3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40, see `docs/BALANCE.md`), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
-4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160), a captive without the mask (#173).
+1. **Noah plays:** the Tidewell puzzle (#223), the Rootcellar puzzle (#225) and the story to its end (#49). Noah answers in the session or on the issue. More questions are at the end of this page.
+2. **The puzzles of the Sump (#207) and the Choir (#208).** They wait for what Noah says about the first two, because they are longer still. The design is in `docs/PUZZLES.md`, which gives everything away. #203 closes with them.
+3. **The release (#43),** last: bot tables measured again, an independent comparison with every requirement in `PROMPT.md`, production, and the final playtest. Notes for it are in a comment on the issue.
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
 ## Known limits
 - The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave, and to the modulator for whoever has asked for it at the root: nothing points to a lantern in such a place.
-- The Pixel 9 holds 60 at the highest quality in the three worst scenes (`docs/BUDGETS.md`). **#41 still waits for one number:** what its graphics chip has left, which the end of each scene shows now. Three addresses open the three worst scenes on the phone, play each for a minute and show one page of numbers for a
+- The Pixel 9 holds 60 at the highest quality in the three worst scenes (`docs/BUDGETS.md`). Three addresses open the three worst scenes on the phone, play each for a minute and show one page of numbers for a
   screenshot: https://stilltransmitting.com/?scene=raid, `?scene=forest` and `?scene=warden` there, or "Measure this phone" on the pause page. A phone that has the game from before may show the ordinary title the first time: close the page and open the address again. Counts, sizes, growth and loading are measured in `docs/BUDGETS.md`. Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
@@ -450,7 +449,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   Safari really not come along to the home screen?
 - Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
   keyboard leave the field and the buttons free, and does the long press for "Paste" work?
-- Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
+- Visitors at the edge of the light go away after about 40 s, and then one can sleep (#216). Did you wait for it, go out and fight, or give up on sleep? Did "Others will hear of your fire" mean anything to you?
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different
