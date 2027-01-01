@@ -912,6 +912,8 @@ export class Engine {
     const fz = this.focus.z + look.z + this.bump.y + Math.sin(this.time * 83) * j;
     this.aimAt(fx, this.focus.y + look.y, fz, this.yaw + (shot ? numberAt(shot.shot.camera.turn ?? 0, shot.t) : 0));
     this.glints.update(sim, this.time, this.camera.quaternion);
+    // Nor does a look into the dark of a cave tell what there is to lay a hand on.
+    this.glints.group.visible = !about;
 
     this.models.enter(a);
     // From here on whatever is still missing is made by those who need it.
