@@ -196,9 +196,11 @@ export class Hud {
   }
 
   /** `felt` is what the rain and a fire do to the player, for whoever has found that already. */
-  update(sim: Sim, target: Target | null, dt: number, felt?: Comfort): void {
+  update(sim: Sim, offered: Target | null, dt: number, felt?: Comfort): void {
     this.sim = sim;
     const p = sim.state.player;
+    // What has just been done at a station is to be seen before the next thing is offered.
+    const target = p.act?.kind === 'station' && p.act.done ? null : offered;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
     // At a pack that nothing fits out of it does something: it opens the page to swap things on.
@@ -211,8 +213,8 @@ export class Hud {
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
     // It goes on by itself once it is begun, so the button says what it is and how far.
-    const works = p.act?.kind === 'station';
-    const at = p.act?.kind === 'station' ? p.act.station : target?.verb === 'station' ? target.station : null;
+    const works = p.act?.kind === 'station' && !p.act.done;
+    const at = works ? (p.act as { station: StationId }).station : target?.verb === 'station' ? target.station : null;
     const station = at && STATIONS[at].label;
     this.main.classList.toggle('works', works);
     if (works) this.main.style.setProperty('--held', (p.act!.t / p.act!.dur).toFixed(3));

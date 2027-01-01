@@ -1,5 +1,6 @@
 import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
 import type { EndId } from '../data/after.ts';
+import { STATIONS } from '../data/puzzles.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
@@ -238,7 +239,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'pickup' && t.drop.shed);
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'station' && STATIONS[t.station].press === true) || (t.verb === 'pickup' && t.drop.shed);
     const { act, pressed } = this.view.me;
     // It has come through the mouth of a cave with the thumb down. Nothing happens here before that has come up.
     if (pressed?.verb === 'moved') return { why };

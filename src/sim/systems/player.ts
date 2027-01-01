@@ -65,6 +65,7 @@ export function stepPlayer(sim: Sim, input: Input): void {
     let foe: Foe | null = null;
     // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
     if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
+    if (p.act?.kind === 'station' && p.act.done && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);
@@ -373,7 +374,8 @@ function stepAct(sim: Sim, p: Player): Foe | null {
     else if (act.kind === 'station') useStation(sim, act.station);
     else hitNode(sim, act.node, act.kind);
   }
-  if (act.t >= act.dur) p.act = null;
+  // A thumb that goes on tapping after the lever has been thrown would be on the way out of the cave by then.
+  if (act.t >= act.dur + (act.kind === 'station' && STATIONS[act.station].press ? STATION.settles : 0)) p.act = null;
   return act.done ? null : foe;
 }
 

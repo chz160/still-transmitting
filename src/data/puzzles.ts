@@ -78,6 +78,8 @@ export const STATION_IDS = Object.keys(STATIONS) as StationId[];
 export const STATION = {
   /** Seconds from one stroke of the cloth to the next. */
   stroke: 0.6,
+  /** Seconds after the lever was thrown in which a press does nothing, unless the player walks on. */
+  settles: 1.2,
   /** Metres from its middle within which the button gets it. */
   reach: 1.7,
   /** With one of the Kept this near and after the player none is offered. */

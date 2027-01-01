@@ -18,8 +18,7 @@ import { makeRoom } from '../work.ts';
 import { fitForHim } from './ending.ts';
 import type { Fight } from './fight.ts';
 import { treat } from './needs.ts';
-
-type Go = (key: string, to: Point, near: number, why: string) => Act | null;
+import { buttonIn, Puzzles, type Go } from './puzzles.ts';
 
 /**
  * Under the ground. Out of a cell: breaks the door, looks for the pack, and leaves by the light of day, softly and with a berth around every guard that it has seen or heard.
@@ -41,14 +40,14 @@ export class Escape implements Layer {
   /** What it has seen lying or standing there and means to go to, wherever it has got to since. */
   private spotted = new Map<string, Point & { why: string }>();
 
-  constructor(private fight: Fight) {}
+  constructor(private fight: Fight, private puzzles = new Puzzles()) {}
 
   think(m: Mind): Act | null {
     const { view: v, memory } = m;
     const { cave, spawn } = memory.area;
     if (!cave) {
       // Whoever did not find everything has had enough of it for a day.
-      if (this.inside) memory.avoid(this.inside, TIME.day);
+      if (this.inside && !this.puzzles.outside) memory.avoid(this.inside, TIME.day);
       this.inside = null;
       this.guards = [];
       this.spotted.clear();
@@ -58,7 +57,7 @@ export class Escape implements Layer {
     if (!this.inside) {
       [this.since, m.fought] = [v.tick, 0];
       // It has been everywhere, perhaps as a captive who only wanted to get out, and something must still lie here. So it goes through the rooms again.
-      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !unlit(m, [])) {
+      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !this.puzzles.knows && !unlit(m, [])) {
         memory.lookAgain();
         return { why: 'goes through the rooms again' };
       }
@@ -113,6 +112,17 @@ export class Escape implements Layer {
       const act = go('room', m.room, 1, 'goes to the last room');
       if (act) return act;
     }
+    // What is left to do outside may be right before the mouth.
+    const wants = !p.held && this.wants(m, spent);
+    const step = wants ? this.puzzles.within(m, go, (o) => this.fight.think(o)) : null;
+    if (step) return step;
+    const button = p.held ? buttonIn(v) : undefined;
+    if (button && !memory.avoided('button')) {
+      if (v.target?.verb === 'station' && v.target.station === button.id) return m.press(v.target, 'presses what glows on the wall');
+      const act = go('button', button, 1, 'goes to what glows on the wall');
+      if (act) return act;
+      memory.avoid('button');
+    }
     // A door that is still whole is in the way of everything else.
     const door = !p.held ? undefined : [...memory.standing()].find((n) => n.kind === 'cellDoor' && !memory.avoided(`door ${n.tile}`));
     if (door && Math.hypot(door.x - p.x, door.y - p.y) < BOT.cell) {
@@ -123,7 +133,7 @@ export class Escape implements Layer {
     // The light can be seen from far off, over ground that it does not know yet.
     const out = memory.isKnown(spawn.x, spawn.y) && memory.route(p, spawn, 0) !== null;
     // Whoever was taken with nothing on them looks around for it before they give that up.
-    if (!out || (p.held ? !p.pack.length && spent < BOT.misses : this.wants(m, spent))) {
+    if (!out || (p.held ? !p.pack.length && spent < BOT.misses : wants && !this.puzzles.outside)) {
       const act = this.search(m, go) ?? (p.held ? null : this.clear(m, go));
       if (act) return act;
       if (!p.held) m.through.add(cave.id);
@@ -160,7 +170,8 @@ export class Escape implements Layer {
       // It has been there, and it is not there any more: taken, or looked at.
       if (away(at) < 2 && ![...v.drops, ...v.clues].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
       else if (!memory.avoided(key)) {
-        const act = go(key, at, key.startsWith('clue') ? 1 : 0, at.why);
+        // What was behind wire still stands in it, and is reached for from beside.
+        const act = (key.startsWith('clue') ? null : go(key, at, 0, at.why)) ?? go(key, at, 1, at.why);
         if (act) return act;
         // It may not know the way yet.
         memory.avoid(key, BOT.fumbles);
