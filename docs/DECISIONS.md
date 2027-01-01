@@ -1120,6 +1120,10 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Whether somebody is in danger is asked the same way everywhere (#206).** Fights, building, sleep, the radio and the marks at the edge all go by the mode that one of the Kept is in, and not by who it is. What came of that for the puzzles is in `docs/PUZZLES.md`.
 - **Sounds of surroundings that nobody can hear are let go of (#206).** They were nearly all of the memory that sounds may take. The limit stays where it is. What is heard is never let go of, and the next is fetched before it can be heard.
 - **What the world hears of a page counts when the page is closed (#206).** The world stands still behind a page, so a noise made on it waits for the first moment after.
+- **Nothing that belongs to a puzzle stands where people come past for the first time (#235),** and nothing of it can be done before there is a reason for it that somebody in this world has met. Otherwise it is done because it is there, and the puzzle is over
+  before it has begun. What counts as a reason is worked out from what the saved game holds already, so the saves are as they were. The rule for the caves to come is in `docs/PUZZLES.md`.
+- **What moves in the plan of a cave keeps its place in the order by which saved games know it (#235).** So nobody has to look at anything twice, and the answers stay what they are.
+- **One word for one thing (#235).** The button, the line on the screen, the journal and the bag call the same thing by the same name, and two things in one box have two names.
 - **Sounds of things under the player's own hand have no mark at the edge.** A mark says that somebody is there. What they say is seen on the thing itself.
 - **Sounds that are heard a few times in a game are made when they are wanted** (`LIVE` in `data/sounds.ts`) and take no memory.
 

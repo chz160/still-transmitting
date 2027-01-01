@@ -86,6 +86,22 @@ async function goOut(page: Page): Promise<void> {
   await press(page);
 }
 
+test('somebody who has not been in the cave can look at the panels outside, and no more', async ({ page }) => {
+  await holdFrames(page);
+  await toMouth(page, 'tidewell', []);
+  await beside(page, 'tidePanel2', 'Look');
+  await thumb(page, true);
+  await frames(page, 300);
+  await thumb(page, false);
+  await expect(toast(page)).toHaveText(SAID.panels);
+  expect(await page.evaluate(() => window.__game.sim.state.puzzles)).toEqual({});
+  await page.locator('[data-b=bag]').tap();
+  await frames(page, 2);
+  await page.locator('[data-tab=map]').tap();
+  await frames(page, 2);
+  await expect(page.locator('.map .worked')).toHaveCount(0);
+});
+
 test('from the first look to the machete, with one thumb', async ({ page }) => {
   await begin(page);
   await goIn(page);

@@ -26,12 +26,18 @@ describe('the bot solves the first puzzle', () => {
         step.call(sim, input);
         all.push(...sim.events);
       };
-      const o = outing(sim, 'tidewell', { seed, ears: ears() });
+      const did: string[] = [];
+      const o = outing(sim, 'tidewell', { seed, ears: ears(), log: (line) => void did.push(line) });
       expect(o, `seed ${seed}: ${JSON.stringify(o)}`).toMatchObject({ back: true, taken: false, wrong: null });
       expect(o.gear).toContain('machete');
       // It is told at the first try, because the picture in the journal is right, and never before the question.
       expect(pressed, `seed ${seed}`).toEqual([rightCount(seed, 'tidewell').join()]);
       answers.add(pressed[0]!);
+      // Nobody has told it where the panels are. It comes out, sees the cable and walks along it, until it sees them.
+      const [out, along, cleans] = ['goes out', 'follows the cable', 'cleans what stands outside'].map((what) => did.findIndex((line) => line.includes(what)));
+      expect(out, `seed ${seed}`).toBeGreaterThan(0);
+      expect(along, `seed ${seed}`).toBeGreaterThan(out!);
+      expect(cleans, `seed ${seed}`).toBeGreaterThan(along!);
       // It did not know beforehand that the lever would not hold.
       expect(all.filter((e) => e.type === 'lever').map((e) => e.type === 'lever' && e.holds), `seed ${seed}`).toEqual([false, true]);
     }
