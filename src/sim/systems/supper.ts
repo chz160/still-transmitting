@@ -31,7 +31,7 @@ export interface Seat extends Point {
   facing: number;
 }
 const seats = new WeakMap<Area, { head: Seat; free: Seat; sides: Seat[] }>();
-/** The places at the long table: the head of it, the one that is left for the player, and the others, the nearest to the head first. */
+/** The places at the long table: the head of it, the one that is left for the player, and the others in the order in which they fill up: first with a gap between any two, from the head on, or a few of them would sit there as one heap. */
 export function seatsOf(a: Area): { head: Seat; free: Seat; sides: Seat[] } {
   let known = seats.get(a);
   if (known) return known;
@@ -39,7 +39,9 @@ export function seatsOf(a: Area): { head: Seat; free: Seat; sides: Seat[] } {
   const end = table.at(-1)!;
   const chair = a.stations.find((s) => s.id === 'rootSeat')!;
   const at = (x: number, side: 1 | -1): Seat => ({ x, y: end.y + side * SUPPER.aside, facing: (-side * Math.PI) / 2 });
-  const sides = [...table].reverse().flatMap(({ x }) => [at(x, -1), at(x, 1)]).filter((s) => Math.hypot(s.x - chair.x, s.y - chair.y) > 0.5);
+  const far = [...table].reverse();
+  const order = [...far.filter((_, i) => i % 2 === 0), ...far.filter((_, i) => i % 2 === 1).reverse()];
+  const sides = order.flatMap(({ x }) => [at(x, -1), at(x, 1)]).filter((s) => Math.hypot(s.x - chair.x, s.y - chair.y) > 0.5);
   seats.set(a, (known = { head: { x: end.x + SUPPER.head, y: end.y, facing: Math.PI }, free: at(chair.x, 1), sides }));
   return known;
 }

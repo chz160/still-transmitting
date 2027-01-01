@@ -214,7 +214,8 @@ svg {
 .btn.main[data-verb='none'] {
   color: #ffffff66;
 }
-.btn.main[data-verb='attack'] {
+/* Red is for whoever is a danger, and not for somebody who means no harm. */
+.btn.main[data-verb='attack']:not(.calm) {
   /* Two rings, for those who see no red. */
   border: 7px double;
   border-color: var(--bad);
@@ -222,7 +223,7 @@ svg {
   /* Red all over, because an axe that strikes at someone looks much like one that fells a tree. */
   background: #45201cd9;
 }
-.btn.main:not([data-verb='none'], [data-verb='attack']) {
+.btn.main:not([data-verb='none'], [data-verb='attack']:not(.calm)) {
   border-color: #fff1c4b0;
 }
 /* Nearby, but a press would only say why not, or has been noted already. */

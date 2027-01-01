@@ -218,8 +218,8 @@ export const chairGeometry = (): BufferGeometry => once('free chair', () => {
 /** What he passes. */
 export const saltGeometry = (): BufferGeometry => once('salt', () => {
   const v = new Vox(3, 5, 3);
-  v.box(0, 0, 0, 3, 3, 3, 0xe9f2f4).box(0, 3, 0, 3, 1, 3, 0xaeb9ba).box(1, 4, 1, 1, 1, 1, 0xaeb9ba);
-  return build(v, { size: 0.05 });
+  v.box(0, 0, 0, 3, 3, 3, 0xe9f2f4).box(0, 1, 0, 3, 1, 3, 0x3f78ad).box(0, 3, 0, 3, 1, 3, 0xaeb9ba).box(1, 4, 1, 1, 1, 1, 0xaeb9ba);
+  return build(v, { size: 0.07 });
 });
 
 /** A crank with a square hole, hung up by its bend: of bright steel with a red grip, which no hook has. Its blocks are smaller than those of the coats beside it. */

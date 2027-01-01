@@ -265,6 +265,8 @@ function threats(sim: Sim, offer: Offer): void {
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
     if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe || !canStrike(sim, w, foe)) continue;
+    // Whoever is on the way to a table is let pass.
+    if (foe.mode === 'comes') continue;
     offer(lies(foe) ? RANK.finish : isPeaceful(foe) ? RANK.guest : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }

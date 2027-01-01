@@ -11,7 +11,7 @@ import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { WARDEN } from '../data/warden.ts';
 import { isStopped, opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
-import { incoming, mustDodge } from '../sim/systems/foes.ts';
+import { incoming, isPeaceful, mustDodge } from '../sim/systems/foes.ts';
 import { isOpenWarden } from '../sim/systems/warden.ts';
 import { comfort, NEED_IDS, needLevel, staminaCap, type Comfort } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
@@ -367,6 +367,7 @@ export class Hud {
     // Nothing else helps against this one.
     this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
+    this.main.classList.toggle('calm', target?.verb === 'attack' && isPeaceful(target.foe));
     this.main.classList.toggle('now', target?.verb === 'attack' && (target.foe.mode === 'recover' || ('type' in target.foe && target.foe.type === 'warden' && isOpenWarden(sim, target.foe))));
   }
 
