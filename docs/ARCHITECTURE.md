@@ -371,7 +371,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - **Animals** go by the same rule: `view.animals` has those in plain view, and a boar is heard when it grunts or scrapes the ground. `memory.boars` keeps for a minute where one was. `Legs`
   goes around those places and finds no way to anything beside one, so every layer looks for something else. The fight layer backs off from one that comes near, waits for the lit Dodge button when
   one charges, and hits it while it pants. Other animals change nothing, but one that has the button in front of a plant is hit.
-- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: ending, escape, fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
+- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: ending, escape, fight, needs, bag, sleep, loot, hunt, goals, explore. Each works on its own,
   and has a test that lets it play alone.
 - **Escape** (`layers/escape.ts`) has the thumbs for as long as the bot is under the ground: it breaks the door, looks for the pack, creeps around guards that it has seen or heard, and leaves. If it
   went in by itself, it looks around for what lies there and for clues, and leaves with the machete and the lantern, when it is hurt, after `BOT.visit` seconds or at dusk. The memory keeps each map by itself.
@@ -384,10 +384,12 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   fetches it from the box at home. The hands on the phone stay the same when somebody else comes ashore, so `Mind` keeps the map, where the last one fell (`bags`), and what somebody has had already (`had`). The next one builds a camp, goes for that bag,
   also into a cave, then looks into the boxes of the old camp, and if it is in neither reads the journal and follows the signal.
 - **Styles and numbers** are in `data/bot.ts`: careful, careless, wakeful, who is careful but never sleeps, and reckless, who sees no blow coming and treats no wound until somebody has died of it, and plays carefully from then on.
+  Two are there for the balance (#40): the settler puts up a ring of stone before any cave (`settles`), hunts (`hunts`, `layers/hunt.ts`) and sits by the fire in the evening (`sitsUp`), and the newcomer does the same with wood and is slower and less careful in everything.
 - **Whole games.** `npm run bot -- --story --seeds 20` plays until the story has ended and two days on, one ending by odd and the other by even seeds. A game counts as broken if it is not there in 40 days (`--days`), if the clock stands still, or if a
   process takes longer than `--patience`. At the end `play` puts all inputs into a new game once more, without the bot and without loading anything, and the two states have to be the same: whatever the bot had done by another way would be missing.
-  `diary.ts` keeps what the table and `--json` say of each game: days and minutes to each cave and to the end, deaths, raids, health lost by cause, meals, hits by weapon, and who was met. The job `story` of CI plays 26 of them on every merge, and `tests/sim/story.test.ts` two, which also have to meet all
+  `diary.ts` keeps what the table and `--json` say of each game: days and minutes to each cave and to the end, deaths, raids, health lost by cause, meals, hits by weapon, who was met, what the minutes went into (`spent`), and how interested the Kept were at each dusk (`evenings`). The job `story` of CI plays 26 of them on every merge, and `tests/sim/story.test.ts` two, which also have to meet all
   that the game is said to have. Whoever adds a kind of Kept, an animal, a weather or a cave has to see to it that it turns up there.
+- **Scales.** `npx tsx scripts/scales.ts` puts every weapon into the same fights, every base under the same raid, and works out what a minute spent on each food brings. `tests/helpers/scales.ts` has the parts, `tests/sim/scales.test.ts` holds what `docs/BALANCE.md` says each is for.
 - **`keygear.ts` says whether the game can still be finished** (`gearWrong`). It is the only check of that, for the tests, for `npm run ordeal` and for every game of the bot: every 10 s, and at every defeat,
   capture and landing. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
   - It goes through the whole state for anything that is `{ item, n }`. A thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it.

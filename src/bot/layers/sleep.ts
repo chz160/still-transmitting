@@ -40,6 +40,7 @@ export const sleeping: Layer = {
     }
     if (!late) return { why: 'waits for dusk', rest: true };
     if (!style.sleeps) return { why: 'stays up', rest: true };
+    if (style.sitsUp && v.time < TIME.nightStarts + style.sitsUp) return { why: 'sits by the fire', rest: true };
     return bed(m, shelter);
   },
 };

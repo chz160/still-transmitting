@@ -234,13 +234,14 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 
 | Raises | | Lowers | |
 |---|---|---|---|
-| Chop hit / tree falls | 0.25 / 1.5 | Time | −3.5 per minute |
-| Mine hit | 0.3 | Over 60 m from the base and last noise | −3.5 per minute more |
-| Burning fire at night | 2 per minute | After a raid ends | set to 30 |
-| Killing a Kept | 9 | Sleep | −8 |
+| Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
+| Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
+| Burning fire at night | 8 per minute | After a raid ends | set to 25 |
+| Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
+Meant to come out of it: it is the fire at night that draws them. Whoever sleeps at night beside one fire and is away by day is mostly only watched. More fires that burn through the night bring raids to sleepers too. Somebody who sits up by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
 
 | Stage | Attention | What they do | How the player can tell |
 |---|---|---|---|
@@ -368,8 +369,8 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
    40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
    past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
    in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
-   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−28), and the stage turns at each dusk and dawn that lies in it.
-   - **A raid that gets the player has what it came for.** It is over, and attention is 30 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
+   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−16), and the stage turns at each dusk and dawn that lies in it.
+   - **A raid that gets the player has what it came for.** It is over, and attention is 25 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
@@ -465,7 +466,7 @@ built can be taken down by hand, by whoever stands beside it, on either side. Ea
 | Stone wall | 1 | 3 wood, 6 stone | 380 | Blocks |
 | Gate | 1 | 5 wood, 1 rope | 180 | Opens for the player only |
 | Storage box | 1 | 8 wood | 100 | 16 stacks |
-| Spike trap | 1 | 4 wood, 2 rope | 60 | 35 damage to Kept, 5 uses, repairable |
+| Spike trap | 1 | 4 wood, 2 rope | 60 | 30 damage to Kept, 5 uses, repairable |
 | Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day, 5 times, repairable |
 | Water collector | 1 | 5 wood, 3 leaves | 60 | Fills 1 water per 60 s; 1 per 8 s in rain; holds 5 |
 | Drying rack | 1 | 5 wood, 1 rope | 60 | Dries up to 3 meat, 120 s each |
@@ -499,7 +500,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 | Stone axe | craft | 16 | Chops: 5 hits per pine |
 | Stone pick | craft | 12 | Mines stone |
 | Spear | craft | 22 | Longer reach 2.4 m |
-| Bow | craft | 26 | 11 m, uses arrows |
+| Bow | craft | 26 | 11 m, uses arrows, one shot in 1.3 s |
 | Torch | craft | 8 | Light 7 m, burns 180 s |
 | Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
 | Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast, also from the bag |
@@ -514,7 +515,7 @@ what the blow will come from; a bow without arrows is fists.
 | Thing | Effect |
 |---|---|
 | Berries / herbs | hunger +10, thirst +5 / hunger +2, health +2 |
-| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +30, thirst −5 |
+| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +50, thirst −5 |
 | Dirty / clean water | thirst +25, health −8 / thirst +40 |
 | Herb tea | thirst +35, warmth +30, health +8, and all stamina at once |
 | Stew | hunger +60, thirst +15, warmth +20, health +10 |
@@ -823,3 +824,4 @@ Not to be said by anything before the fight is over: that Vale would die with th
 First full playthrough 3–5 hours, which is about 25–45 days when most nights are slept through. Expected: first shelter night 1;
 Tidewell day 3–4; Rootcellar day 9–12; Sump day 17–22; Choir day 25+.
 Key gear, needs and night limits create the pacing. Do not pad.
+What was measured of it, and what is only assumed, is in `docs/BALANCE.md`.

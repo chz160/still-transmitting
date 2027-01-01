@@ -155,7 +155,7 @@ Small choices made without asking. Newest last.
 - **Splinters and the jolt of a piece that is hit show only if a side of it can be seen.** Otherwise they would give away in the dark where the Breaker stands, more
   exactly than the mark does. Its slam on the ground is still felt within 8 m, seen or not. The corner of a closed ring counts as seen from inside, though it
   turns no side to the player: they see the edge where its neighbours meet, and its top is in the picture.
-- **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
+- **A trap does 30 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
   trap also does not count as the player's doing: it does not turn a Breaker on them or tell a Hollow where they are.
 - **Building can be heard.** Hammering carries 8 m, a trap 10, a blow against a wall 14 and one that breaks 20 (`data/noise.ts`). Hollows go there, and attention
   counts the place of the last loud noise.
@@ -263,7 +263,7 @@ Small choices made without asking. Newest last.
   due while the player was in the cave is not refused: nobody has met it yet, and it is in for the luck of the night like that of anybody who goes to bed at dusk.
 - **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
   (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
-- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
+- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to what every raid leaves (`ATTENTION.afterRaid`).
 - **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
 - **Hunting counts as fight noise and no more.** The table has 0.3 for a hit, and a blow at a boar is as loud as one at a Kept. The 9 points are for killing a Kept. An arrow into a deer therefore costs 0.3.
 - **An alarm of the animals stays by day and is missing on the night of a raid.** Running deer are how a player learns that a Kept is near, so a Kept nearby does not silence them. In a raid everybody
@@ -465,9 +465,9 @@ Small choices made without asking. Newest last.
 - **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
 - **A pack that was left behind keeps its cave open** until it has been fetched, whatever bars it. For the Tidewell that no longer matters: since #24 it is always open.
 - **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
-- **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
+- **A raid ends when it takes the player,** and attention is 25 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
   would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
-- **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
+- **The half day counts as time far from the base for attention** (−16), without the 8 points off for sleep: nobody has rested. With the raid's own 25 that leaves about 9, so the night after a defeat is a calm one.
 - **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. That stays so for
   those who walk in (#24): the noise in there already has its price, because the Hollows hunt by it.
 - **A raid that finds nobody because the player lies in the cell** is over for the night, attention stays as it is, and the base has the signs of an unseen night.
@@ -1026,6 +1026,19 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
 - **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
 - **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
+
+## The balance (#40)
+- **All numbers and tables are in `docs/BALANCE.md`,** with what is measured and what is only assumed. What was not changed has its reason there too.
+- **The Kept remember for longer, and a fire at night is what draws them.** A bot that builds a ring, hunts, fights and sits by a fire was only watched, on 145 of 145 evenings. More points for trees and fights would have hit the quiet as well, who work too. Fires at night and long evenings are what the quiet do not have.
+- **Nobody careless pays for that.** The first round made interest fade so slowly that work and fights by day were enough for scouts and probes. 14 of 26 careless bots lived for ten days then, and 23 on main. Now a fire counts for more and time takes off more, and 43 of 52 live, as on main. CI plays 20 of those games on every merge. The price is that whoever goes to bed at dark sees scouts now and then and no raid.
+- **A kill counts for 4 and not 9.** Otherwise each raid that was beaten brought the next one, and somebody who defends well was punished for it, with up to three nights in a row.
+- **A raid leaves 25 behind, not 0.** 0 would be calmer, but the next survivor begins with up to 24, and a death must not be a way to get rid of them (see "One survivor after another").
+- **A fire at night counts 8 a minute and not 10.** With 8 there is a raid in 5 of 12 first playthroughs of a bot that stays up, and none for the careful one. 10 was no safer for the reckless and would hit those hardest who burn two or three.
+- **Nothing was made longer.** The estimate for a person is about 2.6 hours, and the brief says 3 to 5. What is too short is the way from the Rootcellar to the Choir, and numbers could only stretch it. chz160 was asked in #198 and decided for new content, #203.
+- **A step on spikes takes 30 and not 35.** 35 killed a Caller at once, and the raid lost its nerve with it: a player who did nothing was safe behind ten traps. 30 is the largest round number that brings nobody down and does not make a Watcher limp. Spikes stay the best thing to add to a ring. What they cost speaks against them, and not what they do.
+- **The bow shoots less often and hits as hard.** Less damage would have cost the hunt an arrow more for each deer. A shot that takes longer also leaves the bow later, by 0.17 s.
+- **Two new styles of the bot instead of a slower careful one.** The careful one is the yardstick of all tables since #16, and CI compares with it.
+- **The newcomer builds a ring before it looks for a cave.** Nobody knows whether people do. It is said beside each number that comes out of it.
 
 ## Measuring on a phone, no growth, and loading in smaller pieces (#41)
 - **The page opens the scene, not the player.** Nobody can wait for a raid in the rain on a phone, and a scene that each finds for themselves cannot be compared. So an address opens it, plays it with a scripted player for a minute and ends on one page for one screenshot. Only in preview builds.
