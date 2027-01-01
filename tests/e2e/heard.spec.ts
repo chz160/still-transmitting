@@ -23,7 +23,8 @@ declare const window: HeardWindow;
 const expect = strict.configure({ timeout: 30_000 });
 test.describe.configure({ timeout: 240_000 });
 
-const plain = (sim: Sim) => JSON.parse(JSON.stringify(sim.state)) as GameState;
+/** On Easy, where everything that is heard is seen and nothing is duller from behind. `difficulty.spec.ts` and `listen.spec.ts` are about the other two. */
+const plain = (sim: Sim) => ({ ...JSON.parse(JSON.stringify(sim.state)), difficulty: 'easy' }) as GameState;
 const names = (all: readonly Heard[], prefix = '') => [...new Set(all.map((h) => h.name))].filter((n) => n.startsWith(prefix)).sort();
 const told = (page: Page) => page.evaluate(() => window.__told);
 const bed = (page: Page, name: Bed) => page.evaluate((name) => window.__bed(name).gain, name);
