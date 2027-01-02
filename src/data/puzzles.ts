@@ -141,8 +141,8 @@ export const ROUND = {
   noted: 8,
 };
 
-/** How the safe opens, in seconds: the bolt, then the door, which goes round to so many degrees, and when it is said what is in there, which stays for so many milliseconds. */
-export const SAFE = { bolt: 0.35, swings: 1.3, to: 172, said: 1.3, reads: 6500 };
+/** How the safe opens, in seconds: the bolt, then the door, which goes round to so many degrees. Until it has, there is nothing to do at it: a thumb that taps on would have all of it behind them unseen. */
+export const SAFE = { bolt: 0.35, swings: 1.3, to: 172 };
 
 /** The beacon's note gets thin when somebody takes power from it. */
 export const THIN = {
@@ -222,11 +222,11 @@ export const HINT_AFTER = 480;
 export const SAID = {
   dead: 'Dead. A cable runs from it into the dark.',
   drops: 'You flip the breaker. Nothing happens.',
-  /** The safe, without power, with it, as it opens, and whenever somebody looks at it after that. */
+  /** The safe, without power and with it. Then what is in it, on its page, and what is left once somebody has taken the one thing. */
   safe: 'A gun safe. Its lock is dead.',
   safeShut: 'A gun safe. Its lock has power, and stays shut.',
-  safeOpens: 'Three rifles, rusted solid. And a machete that somebody has kept oiled.',
-  safeOpen: 'Three rifles, rusted solid. The list in the door: Boars only. Oil the machete. H. Lomax.',
+  safeFull: 'Three rifles, rusted solid. And a machete that somebody has kept oiled.',
+  safeLeft: 'Three rifles, rusted solid. The list in the door: Boars only. Oil the machete. H. Lomax.',
   /** The panels, to whoever has no reason yet to touch them. Nothing in it may sound as if there were one. */
   panels: 'Old solar panels, thick with dirt.',
   night: 'Clean. Now they want a sun.',

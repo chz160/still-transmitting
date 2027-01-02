@@ -1,4 +1,4 @@
-import { STATIONS, type StationId } from '../../src/data/puzzles.ts';
+import { SAFE, STATIONS, type StationId } from '../../src/data/puzzles.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { CaveId } from '../../src/data/places.ts';
@@ -74,6 +74,13 @@ export function wait(sim: Sim, seconds: number): SimEvent[] {
 export function work(sim: Sim, id: StationId): SimEvent[] {
   goTo(sim, id);
   return hold(sim, stationJob(sim, id)!.seconds + 0.2);
+}
+/** Waits until the door of the safe has gone round, opens its page and takes what is in there, as somebody does who stands at it. */
+export function takeOut(sim: Sim): SimEvent[] {
+  wait(sim, SAFE.bolt + SAFE.swings);
+  const seen = work(sim, 'tideSafe');
+  sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
+  return [...seen, ...sim.events];
 }
 export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): SimEvent[] {
   sim.step({ ...idleInput(), commands: [{ type: 'report', count }] });

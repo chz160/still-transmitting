@@ -14,14 +14,14 @@ import { caveLamps, inSight } from '../../src/sim/systems/light.ts';
 import { spawnKept } from '../../src/sim/systems/keptArrive.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, withinReach } from '../../src/sim/systems/required.ts';
-import { canDo, canDoIn, doIn, gateOpen, isDone, isDoneIn, isFinished, loseIn, openStations, partBack, progress, puzzleLine, rightCount, roundSeen, turnsGone, wholeLamps, type Progress, type Steps } from '../../src/sim/systems/puzzles.ts';
+import { canDo, canDoIn, doIn, gateOpen, isDone, isDoneIn, isFinished, loseIn, openStations, partBack, progress, puzzleLine, rightCount, roundSeen, turnsGone, wholeLamps, type Progress, type Steps, inOpenSafe } from '../../src/sim/systems/puzzles.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { G, solidGround } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { armed, breakOut, captive, untilCell } from '../helpers/captive.ts';
 import { standAt } from '../helpers/build.ts';
-import { atMouth, clean, DAY, goTo, hold, MIDNIGHT, NOON, setClock, solve, tell, wait, work } from '../helpers/puzzler.ts';
+import { atMouth, clean, DAY, goTo, hold, MIDNIGHT, NOON, setClock, solve, tell, wait, work, takeOut } from '../helpers/puzzler.ts';
 import { die, next, reload } from '../helpers/ruins.ts';
 
 const cave = getArea('tidewell');
@@ -30,7 +30,7 @@ const machete = own.gear.find((g) => g.item === 'machete')!;
 const PANELS = ['tidePanel1', 'tidePanel2', 'tidePanel3'] as const;
 const types = (all: { type: string }[]) => all.map((e) => e.type);
 const has = (sim: Sim, item: string) => sim.state.player.pack.some((s) => s.item === item);
-/** Reaches for the machete, wherever the player is. */
+/** Reaches for the machete, wherever the player is: with the button from every side, and with what the page of the safe sends. */
 function reach(sim: Sim): boolean {
   if (sim.state.player.area !== 'tidewell') goThrough(sim, 'tidewell');
   for (const [dx, dy] of [[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const) {
@@ -38,6 +38,7 @@ function reach(sim: Sim): boolean {
     standAt(sim, machete.x + dx, machete.y + dy);
     hold(sim, 0.3);
     wait(sim, 0.5);
+    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
   }
   return has(sim, 'machete');
 }
@@ -373,7 +374,7 @@ describe('the note of the beacon, when somebody takes power from it', () => {
 });
 
 describe('a closed safe', () => {
-  it('has nothing in it that a full bag would be marked for, and an open one has', () => {
+  it('has nothing in it that a full bag would be marked for, and nor has an open one, which says so on its page', () => {
     const sim = atMouth();
     const [dx, dy] = ([[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const).find(([x, y]) => !solidGround(cave, Math.floor(machete.x + x), Math.floor(machete.y + y)))!;
     goThrough(sim, 'tidewell');
@@ -383,7 +384,13 @@ describe('a closed safe', () => {
     expect(leftLying(sim)).toEqual([]);
     solve(sim);
     standAt(sim, machete.x + dx, machete.y + dy);
-    expect(leftLying(sim).map((d) => d.item)).toEqual(['machete']);
+    expect(leftLying(sim)).toEqual([]);
+    expect(takeOut(sim)).toContainEqual({ type: 'refused', why: 'bagFull' });
+    expect(has(sim, 'machete')).toBe(false);
+    expect(inOpenSafe(sim, 'tidewell')?.item).toBe('machete');
+    sim.state.player.pack.pop();
+    takeOut(sim);
+    expect(has(sim, 'machete')).toBe(true);
   });
 });
 

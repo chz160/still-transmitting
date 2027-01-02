@@ -11,7 +11,7 @@ import { goInto, toMouth } from '../helpers/underground.ts';
 
 /** The puzzles from the first look to what they guard, with a thumb on the glass: what the button says, what the pages do, and what is still there after a reload. How they look is in screens.spec.ts and small.spec.ts. */
 
-declare const window: Window & TestWindow;
+declare const window: Window & TestWindow & { __settings: { set(to: { lessFlash: boolean }): void } };
 test.use(ON_ISLAND);
 test.setTimeout(240_000);
 
@@ -223,9 +223,8 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   }, 'machete');
   expect(await door()).toBe(0);
   expect(await heard(page)).not.toContain('safe');
-  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(0);
 
-  // It opens when they look up, where they see it: the bolt, then the door, and only then is it said what there is.
+  // It opens when they look up, where they see it: the bolt, then the door. Until that has gone round there is nothing to do at it, also for a thumb that taps on.
   await tapOn(page, 'back');
   await frames(page, 3);
   expect(await heard(page)).toContain('safe');
@@ -233,23 +232,45 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await frames(page, 24);
   const halfway = await door();
   expect(halfway).toBeGreaterThan(0.1);
-  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(0);
+  await press(page);
+  await press(page);
+  await expect(page.locator('.station')).toHaveCount(0);
+  await expect(action(page)).not.toHaveAttribute('aria-label', /Pick up|Look/);
   await frames(page, 40);
   expect(await door()).toBeCloseTo((SAFE.to * Math.PI) / 180, 3);
-  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(1);
   expect(await inThere()).toBe(true);
+  // What is in there is for its page. No line of it comes by itself.
+  await expect(page.locator('.toast', { hasText: 'rifles' })).toHaveCount(0);
 
+  const pack = () => page.evaluate(() => window.__game.sim.state.player.pack.map((s) => s.item));
+  await beside(page, 'tideSafe', 'Look');
+  await press(page);
+  await expect(page.locator('.station.safe')).toContainText(SAID.safeFull);
+  // The press that has opened the page, and a thumb that taps on right away, take nothing.
+  await frames(page, 1);
+  await page.locator('.station [data-act="take"]').tap();
+  expect(await pack()).not.toContain('machete');
+  await expect(page.locator('.station.safe')).toBeVisible();
+  // With a full bag the page says so and stays.
   await page.evaluate(() => {
-    const { sim } = window.__game;
-    const d = sim.state.drops.find((o) => o.item === 'machete')!;
-    Object.assign(sim.state.player, { x: d.x - 0.3, y: d.y + 1.1, prevX: d.x - 0.3, prevY: d.y + 1.1, aim: null });
-    window.__frames(4);
+    const p = window.__game.sim.state.player;
+    (window as unknown as { __had: unknown }).__had = p.pack;
+    p.pack = Array.from({ length: 24 }, () => ({ item: 'stoneAxe' as const, n: 1 }));
   });
-  if (!(await page.evaluate(() => window.__game.sim.state.player.pack.some((s) => s.item === 'machete')))) {
-    await expect(action(page)).toHaveAttribute('aria-label', 'Pick up');
-    await press(page);
-  }
-  expect(await page.evaluate(() => window.__game.sim.state.player.pack.map((s) => s.item))).toContain('machete');
+  await tapOn(page, 'take');
+  await expect(page.locator('.station.safe .note')).toHaveText('Your bag is full');
+  await page.evaluate(() => void (window.__game.sim.state.player.pack = (window as unknown as { __had: typeof window.__game.sim.state.player.pack }).__had));
+  await tapOn(page, 'take');
+  await expect(page.locator('.station')).toHaveCount(0);
+  expect(await pack()).toContain('machete');
+  await frames(page, 5);
+  await expect(page.locator('.toast', { hasText: 'Machete' })).toHaveCount(1);
+  // The rest stays to be looked at.
+  await beside(page, 'tideSafe', 'Look');
+  await press(page);
+  await expect(page.locator('.station.safe')).toContainText(SAID.safeLeft);
+  await expect(page.locator('.station [data-act="take"]')).toHaveCount(0);
+  await tapOn(page, 'back');
 });
 
 test('the way back of the phone leaves the screen, and a reload in the middle loses nothing', async ({ page }) => {
@@ -278,6 +299,120 @@ test('the way back of the phone leaves the screen, and a reload in the middle lo
   // And can be read again from there.
   await tapOn(page, 'again');
   await expect(page.locator('.station.read')).toContainText(TERMINALS.agnesKeys.text[1]!);
+});
+
+/** At the last question, with the right answer given. */
+async function answer(page: Page): Promise<void> {
+  await begin(page);
+  await page.evaluate(() => {
+    const t = window.__game.sim.state.tick;
+    window.__game.sim.state.puzzles.tidewell = { steps: { tideWipe1: t, tideWipe2: t, tideWipe3: t, tideSun: t, tideLever: t, tideAsk: t }, seen: ['tideBox', 'tideScreen', 'tidePanel2'], idle: 0, day: 0, noted: 0, open: false, by: null };
+  });
+  await goIn(page);
+  await beside(page, 'tideScreen', 'Look');
+  await press(page);
+  await awake(page);
+  for (const [i, n] of rightCount(await seed(page), 'tidewell').entries()) for (let k = 0; k < n; k++) await page.locator(`.dial [data-room="${i}"][data-turn="1"]`).tap();
+  await tapOn(page, 'report');
+  await expect(page.locator('.station.read')).toContainText('Relieved by');
+}
+for (const [when, moved] of [['while the last page is still open', false], ['while the door moves', true]] as const) test(`whoever closes the browser ${when} finds the safe open, with everything in it`, async ({ page }) => {
+  await answer(page);
+  const door = () => page.evaluate(() => (window.__game.engine.stations as unknown as { things: Map<string, { rotation: { y: number } }> }).things.get('door')!.rotation.y);
+  if (moved) {
+    await tapOn(page, 'on');
+    await expect(page.locator('.station.read')).toContainText(TERMINALS.rennPower.text[0]!);
+    await tapOn(page, 'back');
+    await frames(page, 24);
+    expect(await door()).toBeGreaterThan(0.1);
+    expect(await door()).toBeLessThan(3);
+  }
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+  await frames(page, 4);
+  expect(await door()).toBeCloseTo((SAFE.to * Math.PI) / 180, 3);
+  expect(await heard(page)).not.toContain('safe');
+  await frames(page, 50);
+  await beside(page, 'tideSafe', 'Look');
+  await press(page);
+  await expect(page.locator('.station.safe')).toContainText(SAID.safeFull);
+  await tapOn(page, 'take');
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack.map((s) => s.item))).toContain('machete');
+});
+
+test('no picture tells what is in the safe while it is shut', async ({ page }) => {
+  await page.setViewportSize({ width: 458, height: 206 });
+  // Unlike the others here it needs the pictures themselves.
+  await countGl(page, true);
+  await holdFrames(page);
+  await goInto(page, 'tidewell');
+  const { pairs, shown, differ, open } = await page.evaluate(() => {
+    const g = window.__game;
+    const { sim, engine } = g;
+    const { area, state } = sim;
+    g.mode = 'held';
+    // Every star is there all the time then, and not only now and then.
+    window.__settings.set({ lessFlash: true });
+    state.kept = [];
+    state.caves.tidewell!.rooms = 0xffff;
+    const all = state.drops;
+    const it = all.find((d) => d.item === 'machete')!;
+    const { drops } = engine as unknown as { drops: Map<number, { visible: boolean }> };
+    const gl = engine.renderer.getContext();
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const picture = () => {
+      engine.render(1, 0, null);
+      const into = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, into);
+      return into;
+    };
+    const t = state.tick;
+    const clean = { tideWipe1: t, tideWipe2: t, tideWipe3: t, tideSun: t, tideLever: t };
+    const out = { pairs: 0, shown: 0, differ: [] as string[], open: 0 };
+    /** How many pixels are others without it. */
+    const compare = () => {
+      engine.render(1, 10, null);
+      const there = picture();
+      if (drops.get(it.id)?.visible) out.shown++;
+      state.drops = all.filter((d) => d !== it);
+      const gone = picture();
+      state.drops = all;
+      let n = 0;
+      for (let i = 0; i < there.length; i += 4) if (there[i] !== gone[i] || there[i + 1] !== gone[i + 1] || there[i + 2] !== gone[i + 2]) n++;
+      return n;
+    };
+    // The first pictures are still being put together. It begins when two in a row are the same.
+    Object.assign(state.player, { x: it.x, y: it.y + 1.1, prevX: it.x, prevY: it.y + 1.1 });
+    for (let i = 0; i < 20; i++) {
+      engine.render(1, 10, null);
+      const [a, b] = [picture(), picture()];
+      if (i > 2 && a.every((v, k) => v === b[k])) break;
+    }
+    for (const [name, steps, open] of [['dead', {}, false], ['with power', clean, false], ['asked', { ...clean, tideAsk: t }, false], ['open', {}, true]] as const) {
+      state.puzzles.tidewell = { steps: { ...steps }, seen: ['tideBox', 'tideScreen', 'tideSafe'], idle: 0, day: 0, noted: 0, open, by: null };
+      for (let turn = 0; turn < 4; turn++) {
+        for (const [dx, dy] of [[0, 1.1], [-1.5, 1.2], [1.5, 1.2], [0, 2.5]] as const) {
+          const [x, y] = [it.x + dx, it.y + dy];
+          if (area.solid[Math.floor(y) * area.w + Math.floor(x)]) continue;
+          Object.assign(state.player, { x, y, prevX: x, prevY: y });
+          const n = compare();
+          if (open) {
+            out.open = Math.max(out.open, n);
+            continue;
+          }
+          out.pairs++;
+          if (n) out.differ.push(`${name}, turn ${turn}, from ${dx},${dy}: ${n}`);
+        }
+        engine.rotate(1);
+      }
+    }
+    return out;
+  });
+  expect(pairs).toBeGreaterThanOrEqual(36);
+  expect(differ).toEqual([]);
+  // The comparison can see it at all, once there is something to be seen.
+  expect(open).toBeGreaterThan(40);
+  expect(shown).toBeGreaterThan(0);
 });
 
 const parts = (page: Page) => page.evaluate(() => window.__game.sim.state.parts);

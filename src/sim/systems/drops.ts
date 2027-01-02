@@ -1,11 +1,12 @@
 import type { ItemId } from '../../data/items.ts';
-import { DT, PICKUP } from '../../data/tuning.ts';
+import { GATES, STATION } from '../../data/puzzles.ts';
+import { DT, PICKUP, PLACE } from '../../data/tuning.ts';
 import { canStand } from '../move.ts';
 import { fits, keepsOut, stow } from '../pack.ts';
 import { lineClear } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Drop, Stack } from '../types.ts';
-import { inSafe, isLocked } from './puzzles.ts';
+import { inOpenSafe, inSafe } from './puzzles.ts';
 import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
@@ -54,14 +55,23 @@ export function collect(sim: Sim, d: Drop): boolean {
   return true;
 }
 
+/** Takes what is in the safe that the player stands at. */
+export function takeOut(sim: Sim): void {
+  const p = sim.state.player;
+  const at = sim.area.cave && sim.area.stations.find((s) => s.id === GATES[sim.area.cave!.id]?.safe);
+  const d = at && inOpenSafe(sim, sim.area.cave!.id);
+  if (!d || Math.hypot(at.x - p.x, at.y - p.y) > STATION.reach + PLACE.enterReach) return;
+  if (!collect(sim, d)) sim.emit({ type: 'refused', why: keepsOut(p, d.item, d.wear)! });
+}
+
 /**
- * Walking over a loose item picks it up, unless the player has put it down there themselves, and so does a press while it was still in the air, wherever the player has gone since. What is in a safe takes a
- * press as well: whoever has just opened it would have it in their bag before they had seen it.
+ * Walking over a loose item picks it up, unless the player has put it down there themselves, and so does a press while it was still in the air, wherever the player has gone since. What is in a safe is taken
+ * on its page (`takeOut`): whoever has just opened it would have it in their bag before they had seen it.
  */
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
-    if (isLocked(sim, d)) continue;
+    if (inSafe(d)) continue;
     // There has been room for it since, so if it has to stay behind again, that is worth saying again.
     if (d.left && fits(p, d.item, d.wear)) delete d.left;
     if (d.delay > 0) {
@@ -69,6 +79,6 @@ export function stepDrops(sim: Sim): void {
       if (d.delay > 0 || !d.wanted) continue;
       delete d.wanted;
       if (d.area === p.area && !collect(sim, d)) sim.emit({ type: 'refused', why: keepsOut(p, d.item, d.wear)! });
-    } else if (!d.shed && !inSafe(d) && d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
+    } else if (!d.shed && d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
   }
 }

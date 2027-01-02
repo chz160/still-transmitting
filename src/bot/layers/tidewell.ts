@@ -25,9 +25,9 @@ export class Tidewell extends Solver {
 
   override notice(v: View): void {
     super.notice(v);
-    const { locked, drops, lamps, hands, hum, cable } = v;
+    const { locked, lamps, hands, hum, cable } = v;
     if (locked) this.shut = true;
-    else if (drops.some((d) => d.item === this.gear)) this.shut = false;
+    else if (this.seen.get('tideSafe')?.wants) this.shut = false;
     if (hum || this.seen.get('tideBox')?.wants) this.hums = true;
     for (const l of lamps) {
       const key = `${l.x},${l.y}`;

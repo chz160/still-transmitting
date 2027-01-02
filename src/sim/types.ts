@@ -52,6 +52,8 @@ export type Command =
   | { type: 'report'; count: number[] }
   /** The bell on the long table, by the four strokes that somebody has given it: long or short. */
   | { type: 'ring'; rhythm: boolean[] }
+  /** Takes what is in the safe that they stand at. */
+  | { type: 'takeOut' }
   /** The choice at the root, which is made once in a game (`ending.ts`). */
   | { type: 'choose'; end: EndId }
   /** They want to be led to the modulator. */

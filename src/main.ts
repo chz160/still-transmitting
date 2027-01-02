@@ -31,7 +31,7 @@ import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
-import { ROUND, SAFE, SAID, SPOON } from './data/puzzles.ts';
+import { ROUND, SAID, SPOON } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { AFTER_SCENE, LINES, SHUT_IN, SKIPPED, type CardId } from './data/teaching.ts';
@@ -64,7 +64,7 @@ import { isOpen } from './sim/systems/caves.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed, shutIn } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
-import { isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
+import { gateOpen, inOpenSafe, isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
 import { findOf, heardFrom, signalHour, withoutRadio } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
@@ -85,7 +85,7 @@ import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
 import { difficultyPage } from './ui/difficulty.ts';
 import { GatheringGlow } from './ui/gathering.ts';
-import { Hud, make, PHASES } from './ui/hud.ts';
+import { Hud, make, PHASES, refusal } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { dress } from './ui/dress.ts';
@@ -98,7 +98,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
-import { bellPage, countPage, lidPage, relieved, relievedPage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
+import { bellPage, countPage, lidPage, relieved, relievedPage, safePage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
 import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
@@ -1073,9 +1073,6 @@ class Game {
     this.autosave();
   }
 
-  /** Seconds until it is said what is in the safe whose door is swinging open. Before they can see it that would be too early. */
-  private opening: number | null = null;
-
   /** What somebody has dialled at the screen and not told it yet, or told it wrongly. For as long as the game is open. */
   private told: { of: Sim | null; count: number[] } = { of: null, count: [] };
 
@@ -1146,6 +1143,22 @@ class Game {
       return this.pages.name !== 'station';
     });
     this.autosave();
+  }
+  /** What is in the safe. It is taken from here and nowhere else, so nobody has it before they have seen what else is in there. */
+  private openSafe(): void {
+    this.useStation((open) => open(safePage(inOpenSafe(this.sim, 'tidewell')?.item), {
+      take: () => {
+        const events = applyNow(this.sim, [{ type: 'takeOut' }]);
+        const no = events.find((e) => e.type === 'refused');
+        if (no) return this.pages.note(refusal(no.why));
+        // It goes into the bag where that is seen and heard.
+        this.shutNote();
+        this.engine.onEvents(events);
+        this.hud.onEvents(events, findOf(this.sim));
+        this.react(events);
+        this.autosave();
+      },
+    }));
   }
   /** The desk of the stores, where the newer of two pages is on top. */
   private readDesk(open: (page: string, actions: Record<string, () => void>) => void): void {
@@ -1482,7 +1495,6 @@ class Game {
     this.gathering.update(null, 0, 0);
     this.wire.clear();
     this.loudness.clear();
-    this.opening = null;
     this.hud.leaveMap();
   }
 
@@ -1583,7 +1595,6 @@ class Game {
     this.outline();
     this.loudness.shows = tells(this.sim.state.difficulty, 'ring');
     if (this.mode === 'playing') this.loudness.update(dt);
-    if (this.mode === 'playing') this.looksInside(dt);
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
@@ -1904,13 +1915,6 @@ class Game {
 
   private brush = (b: Brushed) => this.engine.brush(b.tile, b.tree, b.dx, b.dy);
 
-  /** Says what is in the safe as soon as its door is out of the way. */
-  private looksInside(dt: number): void {
-    if (this.opening === null || (this.opening -= dt) > 0) return;
-    this.opening = null;
-    this.hud.toast(SAID.safeOpens, false, SAFE.reads);
-  }
-
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     this.steps.onEvents(events);
@@ -2088,6 +2092,7 @@ class Game {
         case 'station':
           if (e.station === 'tideScreen') this.useScreen(events.some((o) => o.type === 'solved' && o.step === 'tideAsk'));
           else if (e.station === 'rootBox' && e.job === 'Look') this.useStation((open) => open(lidPage()));
+          else if (e.station === 'tideSafe' && gateOpen(this.sim, 'tidewell')) this.openSafe();
           else if (e.station === 'rootDesk') this.useStation((open) => this.readDesk(open));
           else if (e.station === 'rootTable' && e.job === 'Ring' && !isDone(this.sim, 'rootBell')) this.useBell();
           break;
@@ -2125,7 +2130,6 @@ class Game {
           // In the Rootcellar it is somebody who walks away.
           if (e.puzzle === 'rootcellar' || e.before) break;
           at('safe', e.x, e.y);
-          this.opening = SAFE.bolt + SAFE.said;
           break;
         // Only from somebody in the picture, or it would need a mark, and that would say that he is a danger.
         case 'tap':

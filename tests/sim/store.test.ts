@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { Senses } from '../../src/bot/view.ts';
 import { CAVE_DECOR, CAVES, DECOR } from '../../src/data/caves.ts';
-import { PUZZLE_LINES, SAID, STATIONS } from '../../src/data/puzzles.ts';
+import { PUZZLE_LINES, SAID, STATIONS, SAFE } from '../../src/data/puzzles.ts';
 import { PLAYER } from '../../src/data/tuning.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { openSave, seal, sumOf } from '../../src/sim/save.ts';
+import { idleInput } from '../../src/sim/types.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { leftLying, pickTarget } from '../../src/sim/systems/context.ts';
 import { packSize } from '../../src/sim/pack.ts';
-import { gateOpen, puzzleLine, rightCount, stationJob, wholeLamps } from '../../src/sim/systems/puzzles.ts';
+import { gateOpen, puzzleLine, rightCount, stationJob, wholeLamps, inOpenSafe, openStations, safeMoves } from '../../src/sim/systems/puzzles.ts';
+import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { standAt } from '../helpers/build.ts';
-import { atMouth, hold, openSafe, solve, tell, wait, work } from '../helpers/puzzler.ts';
+import { die, next, reload } from '../helpers/ruins.ts';
+import { atMouth, hold, openSafe, solve, tell, wait, work, takeOut } from '../helpers/puzzler.ts';
 
 /** The store of the expedition in the Tidewell, and the safe in it. */
 
@@ -82,7 +85,7 @@ describe('the store', () => {
 
 describe('the safe', () => {
   it('is not said to have anything in it until it is open', () => {
-    const before = [...Object.entries(SAID).filter(([k]) => k !== 'safeOpens' && k !== 'safeOpen'), ...Object.entries(PUZZLE_LINES)].map(([k, v]) => `${k}: ${[v].flat().join(' ')}`);
+    const before = [...Object.entries(SAID).filter(([k]) => k !== 'safeFull' && k !== 'safeLeft'), ...Object.entries(PUZZLE_LINES)].map(([k, v]) => `${k}: ${[v].flat().join(' ')}`);
     for (const line of before) expect(line.replace(/gun safe/g, 'safe')).not.toMatch(/machete|blade|knife|rifle|gun|weapon|rust/i);
     // Nor by whatever the button says.
     expect(STATIONS.tideSafe.label).toBe('Look');
@@ -109,15 +112,112 @@ describe('the safe', () => {
     solve(sim);
     expect(gateOpen(sim, 'tidewell')).toBe(true);
     standAt(sim, home.x, home.y + 0.95);
-    // Nobody has it in their bag before they have seen it.
+    // Nobody has it in their bag before they have seen it, neither by standing there nor by the press that opens the page.
     wait(sim, 2);
     expect(has(sim)).toBe(false);
-    expect(pickTarget(sim)).toMatchObject({ verb: 'pickup', drop: { item: 'machete' } });
-    hold(sim, 0.4);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe' });
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: false });
+    for (let i = 0; i < 5; i++) hold(sim, 0.2);
+    expect(has(sim)).toBe(false);
+    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
+    expect(sim.events).toContainEqual(expect.objectContaining({ type: 'pickup', item: 'machete', n: 1 }));
     expect(has(sim)).toBe(true);
     wait(sim, 0.5);
     expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe' });
-    expect(stationJob(sim, 'tideSafe')?.label).toBe('Look');
+    // There is still something to be seen in it, which nobody waits for, and nothing more to take.
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: true });
+    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
+    expect(sim.state.player.pack.filter((s) => s.item === 'machete')).toHaveLength(1);
+    // Whoever puts it down has it on the ground like everything else.
+    sim.step({ ...idleInput(), commands: [{ type: 'drop', item: 'machete', count: 1 }] });
+    wait(sim, 1);
+    expect(inOpenSafe(sim, 'tidewell')).toBeUndefined();
+    expect(sim.state.drops.find((d) => d.item === 'machete')).toMatchObject({ shed: true });
+  });
+
+  it('has nothing to offer until its door has gone round, however fast somebody taps, and a game that is loaded in the middle waits for the rest of it', () => {
+    const sim = atMouth();
+    for (const id of ['tideBox', 'tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
+    const ticks = Math.round((SAFE.bolt + SAFE.swings) * 30);
+    tell(sim);
+    standAt(sim, home.x, home.y + 0.95);
+    for (let i = 1; i < ticks; i++) {
+      const s = i === 20 ? reload(sim) : sim;
+      expect(s.state.tick, `tick ${i}`).toBe(sim.state.tick);
+      expect(stationJob(s, 'tideSafe')).toBeNull();
+      // Nor does the screen beside it, whose page would hide the door.
+      expect(stationJob(s, 'tideScreen')).toBeNull();
+      expect(s.area.stations.some((o) => o.id === 'tideSafe' && openStations(s).some((j) => j.id === o.id))).toBe(false);
+      expect(pickTarget(s)).not.toMatchObject({ verb: 'pickup' });
+      sim.step({ ...idleInput(), action: i % 6 < 3, commands: [{ type: 'takeOut' }] });
+      expect(has(sim), `tick ${i}`).toBe(false);
+    }
+    wait(sim, 0.2);
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ idle: false });
+    expect(stationJob(sim, 'tideScreen')).toMatchObject({ label: 'Look' });
+    takeOut(sim);
+    expect(has(sim)).toBe(true);
+  });
+
+  it('is as solid as it looks, shut and open', () => {
+    const sim = inFront();
+    const free = () => canStand(sim, cave, safe.x, safe.y, PLAYER.radius, heightAt(cave, Math.floor(safe.x), Math.floor(safe.y)), 'player');
+    const push = () => {
+      standAt(sim, safe.x, safe.y + 1.2);
+      for (let i = 0; i < 45; i++) sim.step({ ...idleInput(), move: { x: 0, y: -1 } });
+      return sim.state.player.y;
+    };
+    expect(free()).toBe(false);
+    // Whoever walks at it stays before it.
+    expect(push()).toBeGreaterThan(safe.y + 0.5);
+    openSafe(sim);
+    expect(free()).toBe(false);
+    expect(push()).toBeGreaterThan(safe.y + 0.5);
+  });
+
+  const answered = () => {
+    const sim = atMouth();
+    for (const id of ['tideBox', 'tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
+    tell(sim);
+    standAt(sim, home.x, home.y + 0.95);
+    wait(sim, 0.5);
+    expect(safeMoves(sim, 'tidewell')).toBe(true);
+    return sim;
+  };
+  it('goes on opening while somebody is hit in front of it', () => {
+    const sim = answered();
+    const { hp } = sim.state.player;
+    expect(hurtPlayer(sim, 20, 0, 1)).toBe(true);
+    expect(sim.state.player.hp).toBeLessThan(hp);
+    wait(sim, SAFE.bolt + SAFE.swings - 0.5);
+    expect(safeMoves(sim, 'tidewell')).toBe(false);
+    expect(inOpenSafe(sim, 'tidewell')?.item).toBe('machete');
+    standAt(sim, home.x, home.y + 0.95);
+    takeOut(sim);
+    expect(has(sim)).toBe(true);
+  });
+  it('stands open with everything in it for the next survivor if somebody dies while its door moves', () => {
+    const sim = answered();
+    die(sim);
+    expect(has(sim)).toBe(false);
+    next(sim);
+    goThrough(sim, 'tidewell');
+    // The way from the beach takes far longer than the door.
+    wait(sim, SAFE.bolt + SAFE.swings);
+    standAt(sim, home.x, home.y + 0.95);
+    wait(sim, 0.1);
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: false });
+    takeOut(sim);
+    expect(has(sim)).toBe(true);
+  });
+
+  it('gives nothing to anybody who is not there', () => {
+    const sim = atMouth();
+    solve(sim);
+    wait(sim, 3);
+    standAt(sim, home.x - 5, home.y + 2);
+    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
+    expect(has(sim)).toBe(false);
   });
 
   it('opens before somebody\'s eyes only once: not for whoever found it open', () => {

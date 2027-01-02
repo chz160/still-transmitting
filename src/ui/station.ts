@@ -1,7 +1,8 @@
+import { ITEMS, type ItemId } from '../data/items.ts';
 import { ROUND, SAID } from '../data/puzzles.ts';
 import { ago, PEOPLE } from '../data/story.ts';
 import { TERMINALS, type TerminalId } from '../data/terminals.ts';
-import { lampDrawing, LID_DRAWING, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
+import { lampDrawing, LID_DRAWING, ROOM_DRAWINGS, safeDrawing, strokesDrawing } from './drawings.ts';
 import { make } from './make.ts';
 import { behindName } from './people.ts';
 import { onTap } from './tap.ts';
@@ -68,6 +69,10 @@ export function sayWrong(page: HTMLElement): void {
 
 /** What is drawn inside the lid of the box: the one thing on the island that looks like that, and what is up there. */
 export const lidPage = (): string => frame('lid', `<p class="asks">${SAID.burnt}</p><div class="inside" role="img" aria-label="A drawing of something with four legs and a ladder, and beside it three small fuses">${LID_DRAWING}</div><p>${SAID.lid}</p>`, BACK);
+
+/** What is in the safe once it is open. The rifles stay in there, whatever becomes of the rest. */
+export const safePage = (holds?: ItemId): string => frame('safe', `<p class="asks">${holds ? SAID.safeFull : SAID.safeLeft}</p><div class="inside" role="img" aria-label="A drawing of an open safe with three rusted rifles in it, one of them in pieces${holds ? ', and a clean machete on a cloth' : ''}">${safeDrawing(holds !== undefined)}</div>`,
+  `${holds ? `<button class="go" data-act="take">Take the ${ITEMS[holds].name.toLowerCase()}</button>` : ''}${BACK}`);
 
 /**
  * The page of the supper bell. Each ring is done at once and takes the next place, and the last one tells. `rung` is called with each of them, `told` with all. What tells the two buttons apart is their shape, as it was
