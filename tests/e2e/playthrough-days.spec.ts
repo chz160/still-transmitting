@@ -30,6 +30,10 @@ test('a new game, the first day and night, save and reload', async ({ page }, in
   await hands.frames(1);
   await hands.picture('title');
   await hands.tap('[data-act="play"]');
+  await hands.frames(1);
+  await hands.picture('how hard');
+  // What is suggested to somebody new.
+  await hands.tap('[data-act="normal"]');
   await hands.frames(2);
   expect((await hands.opens()).mode).toBe('scene');
   await hands.frames(30, 100);

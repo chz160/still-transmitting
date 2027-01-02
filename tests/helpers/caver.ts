@@ -3,6 +3,7 @@ import { wrongWith } from '../../src/bot/check.ts';
 import { GOALS } from '../../src/bot/layers/goals.ts';
 import type { Layer } from '../../src/bot/mind.ts';
 import type { StyleId } from '../../src/data/bot.ts';
+import type { Difficulty } from '../../src/data/difficulty.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { CaveId, PlaceId } from '../../src/data/places.ts';
@@ -33,8 +34,8 @@ export function setOut({ state: s }: Sim, id: CaveId): void {
 }
 
 /** A new game that stands on a morning before the mouth of a cave, with what a real one could have by then. */
-export function before(id: CaveId, seed: number): Sim {
-  const sim = newGame({ seed, area: 'island' });
+export function before(id: CaveId, seed: number, difficulty: Difficulty = 'easy'): Sim {
+  const sim = newGame({ seed, area: 'island', difficulty });
   const { state: s } = sim;
   const { gear } = READY[id];
   setOut(sim, id);
@@ -68,8 +69,9 @@ export interface Outing {
   wrong: string | null;
 }
 
-/** Lets the bot go into one cave and out again, with nothing but its inputs. `past`: what it has come past on the days before, so that it knows where that is. */
-export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, past = READY[id].long ?? [], log = undefined as ((line: string) => void) | undefined } = {}): Outing {
+/** Lets the bot go into one cave and out again, with nothing but its inputs. `past`: what it has come past on the days before, so that it knows where that is. `until`: what it
+ * came for, if it may see to something else in between and go in again, as in a whole game. */
+export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful', ears = [], limit = 480, until = () => true, past = READY[id].long ?? [], log }: { seed?: number; style?: StyleId; ears?: readonly Ears[]; limit?: number; until?: () => boolean; past?: readonly PlaceId[]; log?: ((line: string) => void) | undefined } = {}): Outing {
   const bot = new Bot({ seed, style, ears, ...(log && { log }) });
   // It is on its way already, and does not begin a camp first.
   const { step } = GOALS.find((g) => g.name === id)!;
@@ -94,7 +96,7 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as St
     if (p.area === id) was = true;
     // What is left to do outside belongs to it. It may think about the way there for a moment, and eat what grows beside it.
     else idle = was && !['puzzles', 'escape', 'needs'].includes(bot.doing.layer) ? idle + 1 : 0;
-    back = idle > PONDERS;
+    back = idle > PONDERS && until();
   }
   const rooms = sim.state.caves[id]?.rooms ?? 0;
   return { gear: p.pack.map((o) => o.item), clues: sim.state.known.clues.length, rooms: rooms.toString(2).split('1').length - 1, seconds: Math.round(sim.seconds - from), back, taken: p.defeated, hp: Math.round(least), wrong };

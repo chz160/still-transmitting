@@ -3,7 +3,8 @@ import {
   Vector3, WebGLRenderer, type Object3D, type RenderTarget, type Texture, type BufferGeometry
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
-import { GLIMPSE, SWAY } from '../data/cues.ts';
+import { GLIMPSE, STIRS, SWAY } from '../data/cues.ts';
+import { tells } from '../data/difficulty.ts';
 import { END } from '../data/endScene.ts';
 import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
@@ -42,8 +43,10 @@ import { cavernModels, CavernsView, swollen } from './caverns.ts';
 import { fittingModels, FittingsView } from './fittings.ts';
 import { ROUND, SUPPER } from '../data/puzzles.ts';
 import { TICK_RATE } from '../data/tuning.ts';
+import { BLOWS } from '../data/warden.ts';
 import { inSafe, isLocked, poweredAt } from '../sim/systems/puzzles.ts';
 import { isSeated, supperOn } from '../sim/systems/supper.ts';
+import { blowDue, wardenOf } from '../sim/systems/warden.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -99,6 +102,9 @@ function elsewhere(shot: { shot: Shot; t: number } | null, p: { x: number; y: nu
 }
 
 const onStage = (an: Animal, p: Player) => an.area === p.area && Math.hypot(an.x - p.x, an.y - p.y) <= STAGE;
+
+/** Where something is, seen from the player and as the picture is turned: to the right and up, and how far off. In metres. */
+export interface Bearing { right: number; up: number; dist: number }
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -243,6 +249,7 @@ export class Engine {
   private refillAt = 0;
   private time = 0;
   private dripping = 0;
+  private stirring = 0;
   private comfort: Comfort = { byFire: false, chilled: false };
   private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
@@ -573,7 +580,7 @@ export class Engine {
     const a = this.sim!.area;
     const y = (x: number, z: number) => groundY(a, x, z);
     for (const e of events) {
-      if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
+      if (GLIMPSE.at.includes(e.type) && 'id' in e && tells(this.sim!.state.difficulty, 'glimpse')) this.glimpse(e.id);
       this.chamber.onEvent(e, this.sim!);
       this.stations.onEvent(e);
       this.strokes.onEvent(e);
@@ -837,6 +844,31 @@ export class Engine {
     }
   }
 
+  /**
+   * What the world itself shows of a blow before it comes, on every difficulty, where the body alone does not: the ground that stirs under the player's feet when the root comes up through it, the more
+   * the nearer it is, and the earth that a boar throws up while it scrapes in the dark and comes running, where it could not be seen in time.
+   */
+  private stir(sim: Sim, dt: number): void {
+    this.stirring -= dt;
+    if (this.stirring > 0 || dt <= 0) return;
+    this.stirring = STIRS.every;
+    const w = wardenOf(sim);
+    if (w?.mode === 'burst' && w.heard) {
+      const due = blowDue(w, 'burst');
+      const { x, y } = w.heard;
+      if (isOpen(sim, x, y)) for (let i = 0; i < 1 + due * STIRS.most; i++) {
+        const [turn, far] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * BLOWS.burst.reach];
+        const at = { x: x + Math.cos(turn) * far, y: y + Math.sin(turn) * far };
+        this.particles.burst(at.x, groundY(sim.area, at.x, at.y) + 0.12, at.y, { n: 1, speed: 0.3, up: 1 + due * 1.6, gravity: 6, life: 0.55, size: 0.1 + due * 0.09, drop: 0.14, colors: ROOTS });
+      }
+    }
+    for (const an of sim.state.animals) {
+      if (an.area !== sim.area.id || (an.mode !== 'strike' && an.mode !== 'charge') || !ANIMALS[an.kind].fights || this.shows(an.id)) continue;
+      // Only the dark hides it. Behind a rock or beyond the fog there is nothing to see of it.
+      if (this.bearing(an.x, an.y).dist < Math.min(STIRS.within, sim.clearFor) && isOpen(sim, an.x, an.y) && inTheOpen(sim, an)) this.dust(an.x, groundY(sim.area, an.x, an.y), an.y, 3);
+    }
+  }
+
   /** Water runs off whoever stands in the rain, and beside a fire they steam until they are dry. */
   private drip(steams: boolean, dt: number): void {
     const { wet } = this.player;
@@ -983,6 +1015,7 @@ export class Engine {
     this.caverns.update(sim, about ? { x: about.x, y: about.z } : p, breath);
     this.traces.update(sim, this.view);
     this.smoke(sim, dt);
+    if (!shot) this.stir(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     this.earshot.show(at, this.loud, (this.camera.top - this.camera.bottom) / window.innerHeight);
@@ -1451,7 +1484,7 @@ export class Engine {
   }
 
   /** Screen direction of a map point from the player, for edge cues and stereo. */
-  bearing(x: number, y: number): { right: number; up: number; dist: number } {
+  bearing(x: number, y: number): Bearing {
     const p = this.sim!.state.player;
     const d = Math.hypot(x - p.x, y - p.y);
     return { ...worldToScreen(x - p.x, y - p.y, this.cameraYaw), dist: d };

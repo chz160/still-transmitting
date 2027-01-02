@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Material } from 'three';
+import { tells } from '../data/difficulty.ts';
 import { DECOY } from '../data/gear.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -115,7 +116,7 @@ export class DecoysView {
         lean = Math.sin((beat / SHAKE.of) * Math.PI * (calm ? 1 : SHAKE.times * 2)) * SHAKE.lean * (calm ? 0.5 : 1) * k;
         pos.set(d.x, y + (calm ? 0 : Math.abs(Math.sin((beat / SHAKE.of) * Math.PI * SHAKE.times)) * SHAKE.hop * k), d.y);
         // Out of the player's sight it would shine through the dark. There a mark at the edge says it.
-        if (sees(sim, d)) {
+        if (sees(sim, d) && tells(sim.state.difficulty, 'decoy')) {
           const { steady } = flashes;
           this.rings.add(d.x, y + 0.05, d.y, steady ? RING.still : RING.from + (RING.to - RING.from) * Math.sqrt(beat), RING.bright * (steady ? 0.7 : 1 - beat));
         }

@@ -129,6 +129,14 @@ export const BOT = {
   look: 1 / 6,
   /** Seconds for which it keeps what a goal had need of. */
   needed: 20,
+  /**
+   * What is not marked it knows by ear alone (`data/difficulty.ts`). Nobody has measured how well people do that, so these are guesses: one of so many directions, and how far off it seems to be, in metres. For the
+   * signal, which comes again and for which one can turn the picture, the directions are finer. `same`: what it hears so near to somebody whom it sees is them. `room`: so much more room it keeps from a blow of
+   * the Warden whose edge it cannot see.
+   */
+  ears: { ways: 8, turning: 16, far: [3, 6, 10, 16], same: 3.5, room: 0.35 },
+  /** It takes so many times as long to notice a blow that only the body tells of. */
+  unwarned: 1.25,
   /** Seconds for which it remembers a sound. */
   hears: 1.5,
   /** Tilt of the stick on a walk. */

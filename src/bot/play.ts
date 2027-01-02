@@ -1,6 +1,7 @@
 import type { EndId } from '../data/after.ts';
 import type { AnimalKind } from '../data/animals.ts';
 import type { StyleId } from '../data/bot.ts';
+import { SUGGESTED, type Difficulty } from '../data/difficulty.ts';
 import type { KeptType } from '../data/enemies.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
@@ -30,6 +31,8 @@ export interface PlayOptions {
   /** Whole days to live through. The game ends at the dawn after the last. */
   days?: number;
   area?: AreaId;
+  /** How hard the game is. The bot then sees only what is shown on it. */
+  difficulty?: Difficulty;
   style?: StyleId;
   ears?: readonly Ears[];
   /** What it chooses at the root, if it gets there. */
@@ -188,8 +191,8 @@ const MARK_EVERY = 30 * TICK_RATE;
  * The same inputs from the beginning, without the bot and without loading anything in between. Whatever it did to the game by any other way than its inputs is missing from this one. `marks` are the hashes of the
  * first game after every `MARK_EVERY` inputs and `last` is that of its end: something that was done and undone again shows only on the way. Returns what is wrong, or null.
  */
-function replay(seed: number, area: AreaId, inputs: readonly Input[], marks: readonly string[], last: string): string | null {
-  const sim = newGame({ seed, area });
+function replay(seed: number, area: AreaId, difficulty: Difficulty, inputs: readonly Input[], marks: readonly string[], last: string): string | null {
+  const sim = newGame({ seed, area, difficulty });
   const wrong = (n: number) => `the same inputs lead somewhere else without the bot, seen after ${n} of ${inputs.length}`;
   for (const [i, input] of inputs.entries()) {
     sim.step(input);
@@ -199,8 +202,8 @@ function replay(seed: number, area: AreaId, inputs: readonly Input[], marks: rea
   return hashState(sim.state) === last ? null : wrong(inputs.length);
 }
 
-export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], end, after, log, each }: PlayOptions): Result {
-  let sim = newGame({ seed, area });
+export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, style = 'careful', ears = [], end, after, log, each }: PlayOptions): Result {
+  let sim = newGame({ seed, area, difficulty });
   const bot = new Bot({ seed, style, ears, ...(end && { end }), ...(log && { log }) });
   const out = blank(seed, style);
   const first = dayNumber(sim);
@@ -319,7 +322,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       }
     }
     if (after !== undefined) {
-      const bad = replay(seed, area, inputs, marks, hashState(sim.state));
+      const bad = replay(seed, area, difficulty, inputs, marks, hashState(sim.state));
       if (bad) throw new Wrong(bad);
       if (enough === Infinity) throw new Stood(`did not finish the story in ${days} days, ${where(bot, sim)}`);
     }

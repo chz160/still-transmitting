@@ -7,7 +7,7 @@ import { outfitFor, personGeometry } from '../../src/render/models/people.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { compare } from '../helpers/page.ts';
 import { at, AWAY, becomes, button, frames, long, mode, open, running, state, until, type SceneWindow } from '../helpers/scenes.ts';
 
@@ -16,7 +16,7 @@ declare const window: SceneWindow;
 /** The opening and waking up on the shore, as a player comes to them. Every other test goes past them (`NO_SCENES`). */
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
@@ -313,7 +313,7 @@ test('the next survivor wakes up as the person that they are, and is told who an
 
 for (const map of ['island', 'test'] as const) {
   test.describe(`waking up on the ${map} map`, () => {
-    if (map === 'test') test.use({ storageState: stored({ map: 'test' }) });
+    if (map === 'test') test.use({ storageState: stored({ ...EASY, map: 'test' }) });
 
     test('works wherever somebody lands, by day and at night and in any weather, and ends in the picture that play goes on with', async ({ page }) => {
       await open(page);

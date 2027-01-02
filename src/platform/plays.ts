@@ -221,7 +221,7 @@ export class Plays {
         const began = s.tick === 0;
         const moments: Moment[] = began ? [['begun', '', 1, 1, 0]] : [];
         addFacts(moments, factsIn(s), began ? 0 : null);
-        this.now = { seed: s.seed, got: [0, 0], play: { v: PLAYS_VERSION, id: makeId(), n: 1, build: this.build, began, play: 0, pages: 0, day: 1, area: 'island', region: '', nth: 1, quality: 'auto', level: 'medium', fps: 0, moments } };
+        this.now = { seed: s.seed, got: [0, 0], play: { v: PLAYS_VERSION, id: makeId(), n: 1, build: this.build, began, play: 0, pages: 0, day: 1, area: 'island', region: '', nth: 1, difficulty: s.difficulty, quality: 'auto', level: 'medium', fps: 0, moments } };
         fresh = true;
       }
     }
@@ -229,7 +229,8 @@ export class Plays {
     this.count();
     fresh = addFacts(play.moments, factsIn(s), play.play) || fresh;
     const { n, ms } = this.frames;
-    Object.assign(play, { build: this.build, day: dayOf(s.tick), area: s.player.area, region: s.known.region ?? '', nth: s.player.nth, ...this.shown() });
+    // One that was begun before the update tells from now on how hard it is.
+    Object.assign(play, { v: PLAYS_VERSION, difficulty: s.difficulty, build: this.build, day: dayOf(s.tick), area: s.player.area, region: s.known.region ?? '', nth: s.player.nth, ...this.shown() });
     if (ms >= RULES.enough * 1000) play.fps = Math.round((1000 * n) / ms);
     if (keep || fresh) this.write(this.now!);
   }

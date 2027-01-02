@@ -1,4 +1,5 @@
 import { BY_DAY, BY_NIGHT, type Party } from '../../data/attention.ts';
+import { STAY_AWAY } from '../../data/difficulty.ts';
 import { VISITORS_LEAVE } from '../../data/enemies.ts';
 import { TIME } from '../../data/light.ts';
 import { LEFT_BEHIND, NIGHT_CROWD, QUIET_OUT, QUIET_START, REGIONS } from '../../data/regions.ts';
@@ -6,8 +7,9 @@ import { DT, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
 import { regionAt } from '../world/area.ts';
-import { isHaven } from './after.ts';
-import { homeHere } from './attention.ts';
+import { hash2 } from '../world/noise.ts';
+import { interest, isHaven } from './after.ts';
+import { homeHere, stir } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { giveErrand } from './keptErrands.ts';
 import { groupOf } from './keptGroup.ts';
@@ -21,6 +23,17 @@ function isLost(sim: Sim, k: Kept): boolean {
   if (k.area !== p.area || Math.hypot(k.x - p.x, k.y - p.y) < LEFT_BEHIND) return false;
   const home = homeHere(sim);
   return !(home && groupOf(sim, k)?.raid && Math.hypot(k.x - home.x, k.y - home.y) < home.r + LEFT_BEHIND / 2);
+}
+
+/**
+ * Whether these stay away, because the game is on easy, and what they would have stirred up if they do. Not by the dice of the world, or a game would be another one from there on. Those who come to try the
+ * walls always come.
+ */
+function staysAway(sim: Sim, { errand }: Party): boolean {
+  const { part, brings } = STAY_AWAY[sim.state.difficulty];
+  if (errand === 'probe' || hash2(sim.state.tick, 0, sim.state.seed) >= part) return false;
+  stir(sim, brings * interest(sim));
+  return true;
 }
 
 /**
@@ -46,7 +59,8 @@ export function stepIslandVisits(sim: Sim): void {
   const haven = isHaven(sim, p);
   visits.lull = about || planned || haven || isQuiet(sim) ? 0 : visits.lull + DT;
   if (visits.lull >= lull && sim.seconds > QUIET_START && tick >= quiet) {
-    come(BY_DAY[attention.stage] ?? { who: group });
+    const party = BY_DAY[attention.stage] ?? { who: group };
+    if (!staysAway(sim, party)) come(party);
     // Also if there was no place for them, so that the search is not repeated in every tick.
     visits.lull = 0;
   }
@@ -57,6 +71,6 @@ export function stepIslandVisits(sim: Sim): void {
   const waits = (at: number) => at < calm && at >= calm - QUIET_OUT * TICK_RATE;
   const passes = (at: number) => clock === (waits(at * TICK_RATE) ? calm : at * TICK_RATE);
   if (clock === VISITORS_LEAVE * TICK_RATE) for (const g of Object.values(groups)) g.broken = true;
-  if (phase(sim) === 'night' && !haven) for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);
+  if (phase(sim) === 'night' && !haven) for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD && !staysAway(sim, v)) come(v);
   stepRaid(sim);
 }

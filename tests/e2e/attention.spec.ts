@@ -51,7 +51,8 @@ async function open(page: Page, draw = true): Promise<void> {
     };
   });
 }
-const plain = (sim: Sim) => JSON.parse(JSON.stringify(sim.state)) as GameState;
+/** On Easy, where everything that is heard has a mark. `difficulty.spec.ts` is about the other two. */
+const plain = (sim: Sim) => ({ ...JSON.parse(JSON.stringify(sim.state)), difficulty: 'easy' }) as GameState;
 
 test('nothing on the screen gives away how interested they are, not even the word', async ({ page }) => {
   await open(page, false);

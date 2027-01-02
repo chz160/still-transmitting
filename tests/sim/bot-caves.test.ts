@@ -27,6 +27,18 @@ describe('the bot goes to the end of a cave with nothing but its Input', () => {
     expect(mean).toBeGreaterThan(getArea(id).cave!.clues.length / 2);
   }, 120_000);
 
+  // By ear it takes other ways and has to fight more often, so some come out for water or a tin and go in again.
+  it.each(CAVE_IDS.flatMap((id) => (['normal', 'hard'] as const).map((on) => [id, on] as const)))('%s on %s, without what is not shown there', (id, on) => {
+    for (const seed of [3, 4]) {
+      const sim = before(id, seed, on);
+      const has = () => CAVE_AIMS[id].gear.every((item) => sim.state.player.pack.some((o) => o.item === item));
+      const o = outing(sim, id, { seed, ears: ears(), limit: 1200, until: has });
+      const label = `${id} on ${on}, seed ${seed}: ${JSON.stringify(o)}`;
+      expect(o, label).toMatchObject({ back: true, taken: false, wrong: null });
+      expect(o.gear, label).toEqual(expect.arrayContaining([...CAVE_AIMS[id].gear]));
+    }
+  }, 120_000);
+
   it.each((Object.keys(STYLES) as StyleId[]).filter((s) => s !== 'careful' && !STYLES[s].learns && STYLES[s].cavesFrom !== null))('also in the style %s', (style) => {
     const o = outing(before('rootcellar', 11), 'rootcellar', { seed: 11, style, ears: ears() });
     expect(o, JSON.stringify(o)).toMatchObject({ back: true, wrong: null });

@@ -19,6 +19,8 @@ export const SIGNAL = {
   near: { land: 14, cave: 5 },
   /** How far to one side it is heard, from 0 to 1. With a phone on its side the other ear must not go without. */
   aside: 0.6,
+  /** The same where there is no arrow (`data/difficulty.ts`): then it takes ears to know the way. */
+  byEar: 0.95,
   /** Milliseconds that one with words stays, mark and words: there are two lines to read, and then to look which way that is. Every other is as `MARKS` says. */
   explained: 5000,
 } as const;
@@ -41,3 +43,7 @@ export const SIGNAL_TOLD = {
 
 /** What it is there for. It also says what the player is here for, because whoever skipped the opening has only read of a beacon. It does not say what is there. */
 export const SIGNAL_WORDS = 'Find Vale. Your radio picks up her signal. Follow the arrow.';
+/** The same where no arrow shows it. */
+export const SIGNAL_BY_EAR = 'Find Vale. Your radio picks up her signal. Listen which side it comes from.';
+/** Under the goal in the journal where there is no arrow, whenever reading it brings the signal again (`asked`). */
+export const SIGNAL_AGAIN = 'Close this to hear the signal again.';

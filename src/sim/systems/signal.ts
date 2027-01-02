@@ -125,6 +125,13 @@ export function stepSignal(sim: Sim): void {
   signalIn(sim, SIGNAL.every[signalHour(sim)]);
 }
 
+/** Whether the signal comes again for whoever has just read the goal. */
+export function comesAgain(sim: Sim): boolean {
+  if (sim.state.finale.end || withoutRadio(sim)) return false;
+  const at = heardFrom(sim);
+  return at !== null && !closeTo(sim, at);
+}
+
 /** In the cave where she is, with nothing more to fetch. */
 function atTheEnd({ state: { finale: { stage, met, talks } } }: Sim): string {
   if (!met.includes('vale')) return GOALS.end;

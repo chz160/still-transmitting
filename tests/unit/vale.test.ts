@@ -26,7 +26,7 @@ describe('what Vale says', () => {
   });
 
   it('names only people who were there, and says of nobody what the notes do not know', () => {
-    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), 'I']);
+    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...Object.values(BOATS).flatMap((b) => b.name.split(' ')), 'I']);
     for (const [where, text] of pages) for (const m of text.matchAll(/(?<=[\p{L},:;] )\p{Lu}\p{L}*/gu)) expect(known.has(m[0]), `${where}: ${m[0]}`).toBe(true);
     // Whoever is named without having been introduced is named in the notes.
     for (const { name } of Object.values(PEOPLE)) if (all.includes(name.split(' ')[0]!)) expect(CLUE_IDS.some((id) => CLUES[id].note.join(' ').includes(name.split(' ')[0]!)), name).toBe(true);

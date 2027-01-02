@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -9,6 +9,7 @@ import { blank, play, type PlayOptions, type Result } from '../src/bot/play.ts';
 import { failures, story, summary, table } from '../src/bot/report.ts';
 import { ENDS, type EndId } from '../src/data/after.ts';
 import { STYLES, type StyleId } from '../src/data/bot.ts';
+import { DIFFICULTIES, SUGGESTED, type Difficulty } from '../src/data/difficulty.ts';
 
 /**
  * The automated player on many seeds, on as many processes as there are cores. Prints a table and a summary, and exits with an error if a game broke,
@@ -21,10 +22,12 @@ const HELP = `npm run bot -- [options]
   --days 3           days to live through, at most 1000
   --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), reckless, settler (a ring of stone before any cave), newcomer (slower, and builds, hunts and sits up), or all
   --map island       island or test
+  --level normal     how hard the game is: easy, normal, hard. The bot sees only what is shown there
   --end              what it chooses at the root if it gets there: silence, transmit, or both for one after the other by seed; it leaves the root alone if left out
   --story            plays until the story has ended and some days on, and prints what #40 wants to know; --days is then the most that it may take, 40 if left out
   --after 2          the days that it goes on for after the end
   --json file        writes all results there as well
+  --read a.json      plays nothing, and judges by --need what other runs have written with --json, all of them together; with commas between the files
   --need 0.9         part of the games in which the bot has to do everything and live, rounded up; 0 to look only for a broken game. Left out, only the careful one has to, in 0.9 of them
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
@@ -32,8 +35,8 @@ const HELP = `npm run bot -- [options]
 
 const options = {
   seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string' }, style: { type: 'string', default: 'careful' },
-  map: { type: 'string', default: 'island' }, need: { type: 'string' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
-  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' },
+  map: { type: 'string', default: 'island' }, level: { type: 'string', default: SUGGESTED }, need: { type: 'string' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
+  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' }, read: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
 
@@ -68,7 +71,7 @@ const MOST_DAYS = 1000;
 /** Seconds. Node takes no longer time for a timer than 2^31 ms, and one that is asked for more goes off at once. */
 const MOST_PATIENCE = 2_000_000;
 
-type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style' | 'end' | 'after'>;
+type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'difficulty' | 'style' | 'end' | 'after'>;
 const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
 function number(name: 'seeds' | 'from' | 'days' | 'after' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
@@ -120,11 +123,34 @@ async function playAll(tasks: readonly Task[], jobs: number, patience: number): 
   return results.sort((a, b) => a.seed - b.seed);
 }
 
+/** One verdict for games that were played on several machines. Half of the games on each, judged on its own, would say less. */
+function judge(files: readonly string[], need: number): void {
+  const results = files.flatMap((file) => {
+    try {
+      const all = JSON.parse(readFileSync(file, 'utf8')) as Result[];
+      // A run without games must not pass for one in which nothing went wrong.
+      return Array.isArray(all) && all.length ? all : refuse(`there are no games in ${file}`);
+    } catch (e) {
+      return refuse(`${file} cannot be read: ${(e as Error).message}`);
+    }
+  }).sort((a, b) => a.seed - b.seed);
+  const twice = results.find((r, i) => results.slice(0, i).some((o) => o.seed === r.seed && o.style === r.style));
+  if (twice) return refuse(`seed ${twice.seed} is there twice`);
+  console.log(`\n${table(results)}\n\n${summary(results, `${results.length} games from ${files.join(' and ')}`)}`);
+  const wrong = failures(results, need);
+  if (!wrong.length) return;
+  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}`);
+  process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   if (values.help) return console.log(HELP);
+  if (values.read !== undefined) return values.need === undefined ? refuse('--read needs --need') : judge(values.read.split(','), number('need', 0, false));
   const area = values.map;
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);
+  const level = values.level as Difficulty;
+  if (!DIFFICULTIES.includes(level)) return refuse(`there is no level ${values.level}`);
   if (styles.some((s) => !Object.hasOwn(STYLES, s))) return refuse(`there is no style ${values.style}`);
   const end = values.end ?? (values.story ? 'both' : undefined);
   if (end !== undefined && end !== 'both' && !ENDS.includes(end as EndId)) return refuse(`there is no end ${end}`);
@@ -143,11 +169,11 @@ async function main(): Promise<void> {
     const began = Date.now();
     const tasks = Array.from({ length: seeds }, (_, i): Task => {
       const e = endFor(from + i);
-      return { seed: from + i, days, area, style, ...(e && { end: e }), ...(after !== undefined && { after }) };
+      return { seed: from + i, days, area, difficulty: level, style, ...(e && { end: e }), ...(after !== undefined && { after }) };
     });
     const results = one === null ? await playAll(tasks, jobs, patience) : tasks.map((task) => start(task, console.log));
     all.push(...results);
-    const title = `${after === undefined ? `${days} days` : 'The whole story'} on the ${area === 'test' ? 'test map' : 'island'}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
+    const title = `${after === undefined ? `${days} days` : 'The whole story'} on the ${area === 'test' ? 'test map' : 'island'}, ${level}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
     console.log(`\n${after === undefined ? `${table(results)}\n\n${summary(results, title)}` : story(results, title)}\n- ${((Date.now() - began) / 1000).toFixed(0)} s on ${jobs} processes.`);
     // Only the careful one is meant to live. The others are there to be compared with, unless somebody asks for more.
     const need = after === undefined ? (asked ?? (style === 'careful' ? 0.9 : 0)) : 0;
@@ -155,7 +181,7 @@ async function main(): Promise<void> {
   }
   if (values.json) writeFileSync(values.json, `${JSON.stringify(all, null, 1)}\n`);
   if (!wrong.length) return;
-  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}\nSee all that one of them did with: npm run bot --${values.story ? ' --story' : ''} --days ${days} --map ${area} --style ${styles.join(' or ')} --seed N`);
+  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}\nSee all that one of them did with: npm run bot --${values.story ? ' --story' : ''} --days ${days} --map ${area} --level ${level} --style ${styles.join(' or ')} --seed N`);
   process.exitCode = 1;
 }
 

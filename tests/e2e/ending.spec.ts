@@ -5,7 +5,7 @@ import { hashState } from '../../src/sim/save.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { ENDS, type End } from '../helpers/ends.ts';
 import { at, AWAY, button, frames, mode, open, running, state, until, type SceneWindow } from '../helpers/scenes.ts';
 
@@ -17,7 +17,7 @@ type Told = Omit<SceneWindow['__game'], 'engine'> & {
 declare const window: SceneWindow & { __asked: number };
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;

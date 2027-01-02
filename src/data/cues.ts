@@ -277,3 +277,9 @@ export const STRUCK = { lean: 0.07, time: 0.45, beats: 4, gives: 2.5 };
 
 /** And when it is broken: how quickly it comes down, in m/s², and how far it leans over by then, as a share of its height. */
 export const COLLAPSE = { gravity: 11, lean: 0.55 };
+
+/**
+ * The ground before a blow that the body alone does not show in time, on every difficulty. Seconds between two times that it stirs, how many more bits fly up each time when the blow is due, and from how far
+ * away a boar in the dark is given away by the earth that it throws up.
+ */
+export const STIRS = { every: 0.07, most: 4, within: 10 } as const;

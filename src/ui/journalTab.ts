@@ -1,10 +1,12 @@
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../data/clues.ts';
+import { tells } from '../data/difficulty.ts';
 import { PLACES } from '../data/places.ts';
 import { PEOPLE } from '../data/story.ts';
 import { ROUND } from '../data/puzzles.ts';
+import { SIGNAL_AGAIN } from '../data/signal.ts';
 import { isDone, partBack, puzzleLine, roundSeen } from '../sim/systems/puzzles.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
-import { goalOf } from '../sim/systems/signal.ts';
+import { comesAgain, goalOf } from '../sim/systems/signal.ts';
 import { lampDrawing, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
@@ -86,7 +88,7 @@ export class JournalTab implements Tab {
     scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
     scroller.scrollTop = at;
     this.roll.mark();
-    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}${this.strokes()}</div>`;
+    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${!tells(sim.state.difficulty, 'beacon') && comesAgain(sim) ? `<p class="again">${SIGNAL_AGAIN}</p>` : ''}${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}${this.strokes()}</div>`;
   }
 
   /** What they have been asked to count, as far as somebody has looked at it: one lamp for each that hangs there. Nobody has to write anything down, and whoever comes next has it as well. */

@@ -58,7 +58,7 @@ test.describe('asked to', () => {
     expect(net.sent).toEqual([]);
     await play(page);
     await expect.poll(() => net.server.games().length).toBe(1);
-    expect(net.sent[0]).toMatchObject({ v: 1, began: true, day: 1, area: 'island', nth: 1, quality: 'auto' });
+    expect(net.sent[0]).toMatchObject({ v: 2, difficulty: 'easy', began: true, day: 1, area: 'island', nth: 1, quality: 'auto' });
     expect(net.sent[0]!.build).toMatch(/^[0-9a-f]{7}\+?$/);
     expect(net.sent[0]!.moments[0]).toEqual(['begun', '', 1, 1, 0]);
     // The seed of the game stays on the phone.

@@ -5,10 +5,26 @@ import type { CaveId } from './places.ts';
  * the landing of the expedition. `kept` is the year in which somebody stopped being able to write.
  */
 export type PersonId = 'vale' | 'tobias' | 'judith' | 'stefan' | 'agnes' | 'hugh' | 'bette' | 'dan' | 'clara' | 'edmund' | 'peter' | 'joss';
+/** Boats that are named in the notes. Those of the player's own flotilla are places on the map. */
+export type BoatId = 'constance' | 'marigold' | 'goodIntent' | 'linnet';
+export interface Boat {
+  name: string;
+  /** What kind of boat it was. Only where "passenger on the" stands before the name can that be left out, because nobody could take it for anything else. */
+  kind: string;
+}
+export const BOATS: Record<BoatId, Boat> = {
+  constance: { name: 'Constance', kind: 'salvage boat' },
+  marigold: { name: 'Marigold', kind: '' },
+  goodIntent: { name: 'Good Intent', kind: 'cutter' },
+  linnet: { name: 'Linnet', kind: 'fishing boat' },
+};
+
 export interface Person {
   name: string;
-  /** What stands behind the name under a note. */
+  /** What they were: the job in the expedition, or on the boat. Empty if there is nothing to say but the boat. */
   as: string;
+  /** What they came with, if not with the expedition. The pages put the two into words (`ui/people.ts`). */
+  boat?: BoatId;
   came: number;
   kept: number;
 }
@@ -23,15 +39,13 @@ export const PEOPLE: Record<PersonId, Person> = {
   stefan: { name: 'Stefan Moll', as: 'radio', came: 1, kept: 3 },
   agnes: { name: 'Agnes Pell', as: 'doctor', came: 1, kept: 5 },
   hugh: { name: 'Hugh Lomax', as: 'stores', came: 1, kept: 4 },
-  bette: { name: 'Bette Harrow', as: 'salvage boat Constance', came: 3, kept: 4 },
-  dan: { name: 'Dan Sorley', as: 'salvage boat Constance', came: 3, kept: 3 },
-  clara: { name: 'Clara Wenning', as: 'passenger, the Marigold', came: 4, kept: 5 },
-  edmund: { name: 'Edmund Thole', as: 'cutter Good Intent', came: 6, kept: 6 },
-  peter: { name: 'Peter Lunn', as: 'the Linnet', came: 8, kept: 8 },
-  joss: { name: 'Joss Merrick', as: 'the Linnet', came: 8, kept: 8 },
+  bette: { name: 'Bette Harrow', as: '', boat: 'constance', came: 3, kept: 4 },
+  dan: { name: 'Dan Sorley', as: '', boat: 'constance', came: 3, kept: 3 },
+  clara: { name: 'Clara Wenning', as: 'passenger', boat: 'marigold', came: 4, kept: 5 },
+  edmund: { name: 'Edmund Thole', as: '', boat: 'goodIntent', came: 6, kept: 6 },
+  peter: { name: 'Peter Lunn', as: '', boat: 'linnet', came: 8, kept: 8 },
+  joss: { name: 'Joss Merrick', as: '', boat: 'linnet', came: 8, kept: 8 },
 };
-/** Boats that are named in the notes. Those of the player's own flotilla are places on the map. */
-export const BOATS = ['Constance', 'Good Intent', 'Marigold', 'Linnet'] as const;
 
 const TIMES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
 /** How long ago something was written, as the survivor would put it. */
