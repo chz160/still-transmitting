@@ -7,6 +7,7 @@ import { SIGNAL_AGAIN, SIGNAL_BY_EAR, SIGNAL_WORDS } from '../../src/data/signal
 import { seal } from '../../src/sim/save.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState, SimEvent } from '../../src/sim/types.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { DIFFICULTY_WORDS, FOR_NEW, SOUND_ANYWHERE } from '../../src/ui/difficulty.ts';
 import { stored } from '../helpers/address.ts';
@@ -26,12 +27,12 @@ interface Inner {
   react(events: Partial<SimEvent>[]): void;
   playAt(name: string, x: number, y: number): void;
   setDifficulty(to: Difficulty): void;
-  sound: { log: string[]; play(name: string, o?: { pan?: number; behind?: number }): void };
+  sound: { log: string[]; play(name: string, o?: { pan?: number; behind?: number; dull?: boolean }): void };
   hud: { onEvents(events: Partial<SimEvent>[]): void };
   players: { figure(name: string, gain?: number): void };
   wire: { root: HTMLElement; clear(): void };
 }
-declare const window: Window & TestWindow & { __buzzed: number };
+declare const window: Window & TestWindow & { __buzzed: number; __settings: PhoneSettings };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const level = (page: Page, d: Difficulty) => page.locator(`.levels [data-act=${d}]`);
@@ -43,7 +44,23 @@ const now = (page: Page) => page.evaluate(() => {
 async function open(page: Page): Promise<void> {
   await countGl(page, false);
   await holdFrames(page);
+  await page.addInitScript(() => {
+    // The first number that the game asks for is the seed of a new one: the same island every time. All others are as they come.
+    const real = crypto.getRandomValues.bind(crypto);
+    let first = true;
+    crypto.getRandomValues = ((into: Uint32Array<ArrayBuffer>) => {
+      real(into);
+      if (first && into instanceof Uint32Array) into[0] = 7;
+      first = false;
+      return into;
+    }) as typeof crypto.getRandomValues;
+  });
   await page.goto('/');
+}
+/** Begins a new game, and it stays clear. In fog a sound has no mark and no side, and the clock is put forward here to where a game may have it (#244). */
+async function play(page: Page): Promise<void> {
+  await button(page, 'Play').tap();
+  await page.evaluate(() => window.__game.setWeather('clear'));
 }
 const QUIET = { scenes: 'off', tips: 'off', map: 'test' };
 
@@ -252,7 +269,7 @@ test.describe('in the settings', () => {
     await page.locator('.settings [data-tab=sound]').tap();
     await expect(page.locator('.volumes .dim span')).toHaveText(SOUND_ANYWHERE);
     await page.locator('.settings [data-act=back]').tap();
-    await button(page, 'Play').tap();
+    await play(page);
     await expect.poll(async () => (await frames(page, 3), (await now(page)).mode)).toBe('playing');
     await page.evaluate(() => {
       const g = window.__game;
@@ -302,7 +319,7 @@ test.describe('what is shown', () => {
 
   test('every sound has its mark at the edge only where the table says so, and is heard all the same', async ({ page }) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     const names = Object.keys(SOUND_CUES) as SoundName[];
     const seen = await page.evaluate(([names, all]) => {
       const g = window.__game;
@@ -332,7 +349,7 @@ test.describe('what is shown', () => {
       Object.defineProperty(navigator, 'vibrate', { value: () => (window.__buzzed++, true) });
     });
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     await page.evaluate(() => void Object.assign(window.__game.sim.state, { animals: [], visits: null, tick: 200 * 30 }));
     const lit = await page.evaluate((all) => all.map((d) => {
       const g = window.__game;
@@ -393,7 +410,7 @@ test.describe('what is shown', () => {
       Object.defineProperty(navigator, 'vibrate', { value: () => (window.__buzzed++, true) });
     });
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     const buzzed = await page.evaluate((all) => all.map((d) => {
       const inner = window.__game as unknown as Inner;
       const { x, y } = window.__game.sim.state.player;
@@ -409,7 +426,7 @@ test.describe('what is shown', () => {
 
   test('the red flash of the mast is at the edge only where the table says so, and its lamps and its sound are there on all of them', async ({ page }) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     const seen = await page.evaluate((all) => all.map((d) => {
       const g = window.__game;
       const inner = g as unknown as Inner;
@@ -435,7 +452,7 @@ test.describe('what is shown', () => {
   /** Somebody with one speaker and somebody with two hear it. Without this what comes from behind would sound as if it were in front, and nothing would say so. */
   test('whatever comes from the lower half of the picture is duller where the player goes by ear, and never on Easy', async ({ page }) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     const seen = await page.evaluate((all) => all.map((d) => {
       const g = window.__game;
       const inner = g as unknown as Inner;
@@ -449,25 +466,31 @@ test.describe('what is shown', () => {
       const [low, high] = [around.reduce((a, b) => (up(b) < up(a) ? b : a)), around.reduce((a, b) => (up(b) > up(a) ? b : a))];
       const { play } = inner.sound;
       const from = (p: { x: number; y: number }) => {
-        const behind: Record<string, number> = {};
+        const how: Record<string, string> = {};
         inner.sound.play = function (name, o) {
-          behind[name] = o?.behind ?? 0;
+          how[name] = o?.dull ? 'lost in fog' : (o?.behind ?? 0) > 0.8 ? 'behind' : 'plain';
           play.call(this, name, o);
         };
         inner.playAt('tread', p.x, p.y);
         inner.react([{ type: 'raid', ...p }, { type: 'signal', ...p, first: false }, { type: 'hum', at: p }]);
         inner.sound.play = play;
-        return [behind.tread, behind.surge, behind.signal, behind.mains].map((n) => n! > 0.8);
+        return ['tread', 'surge', 'signal', 'mains'].map((name) => `${name}: ${how[name] ?? 'not played'}`);
       };
-      return { low: from(low), high: from(high) };
+      const clear = { low: from(low), high: from(high) };
+      g.setWeather('fog');
+      const [fog] = from(low);
+      g.setWeather('clear');
+      return { ...clear, fog };
     }), DIFFICULTIES);
     // What has power again is marked on Normal still, and is then heard as on Easy.
-    expect(seen).toEqual(DIFFICULTIES.map((d) => ({ low: [d !== 'easy', d !== 'easy', d !== 'easy', !SHOWN.landmark[d]], high: [false, false, false, false] })));
+    const heard = (tread: boolean, surge: boolean, signal: boolean, mains: boolean) => Object.entries({ tread, surge, signal, mains }).map(([name, behind]) => `${name}: ${behind ? 'behind' : 'plain'}`);
+    // Fog takes the side of it on all of them.
+    expect(seen).toEqual(DIFFICULTIES.map((d) => ({ low: heard(d !== 'easy', d !== 'easy', d !== 'easy', !SHOWN.landmark[d]), high: heard(false, false, false, false), fog: 'tread: lost in fog' })));
   });
 
   test('the journal says that reading the goal brings the signal again where there is no arrow to it, and it does', async ({ page }) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     for (const d of DIFFICULTIES) {
       await page.evaluate((d) => {
         const g = window.__game;
@@ -489,6 +512,23 @@ test.describe('what is shown', () => {
       });
       expect(heard, d).toBe(true);
     }
+    // On the night of a raid it keeps quiet until dawn, and without effects nobody would hear it.
+    const reads = async (raid: boolean, effects: number) => {
+      await page.evaluate(([raid, effects]) => {
+        const g = window.__game as unknown as Inner & { openBag(): void; resume(): void; sim: Sim };
+        g.resume();
+        const { state } = g.sim;
+        state.attention.raid = raid ? { since: state.tick, at: 1e9, from: 0, group: 0, over: false } : null;
+        window.__settings.set({ volumes: { ...window.__settings.now.volumes, effects } });
+        window.__frames(2);
+        g.openBag();
+      }, [raid, effects] as const);
+      await page.locator('.menu [data-tab=journal]').tap();
+      await expect(page.locator('.menu .goal')).toBeVisible();
+      return page.locator('.menu .again').count();
+    };
+    expect([await reads(false, 5), await reads(true, 5), await reads(false, 0), await reads(false, 5)]).toEqual([1, 0, 0, 1]);
+    await page.evaluate(() => (window.__game as unknown as { resume(): void }).resume());
     // At the end of its way the signal is silent, and nothing is promised.
     await page.evaluate(() => {
       const g = window.__game as unknown as Inner & { openBag(): void; sim: Sim };
@@ -503,7 +543,7 @@ test.describe('what is shown', () => {
 
   test('a change in the middle of a raised arm takes the marks away or brings them back at once, and the blow comes when it would have', async ({ page }) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await play(page);
     const seen = await page.evaluate(() => {
       const g = window.__game;
       const inner = g as unknown as Inner;
@@ -634,7 +674,7 @@ test.describe('what is shown', () => {
   for (const d of DIFFICULTIES) {
     test(`on ${d} the signal has its arrow, and the radio its trace, only where the table says so, and the words say what to do`, async ({ page }) => {
       await open(page);
-      await button(page, 'Play').tap();
+      await play(page);
       const seen = await page.evaluate((d) => {
         const g = window.__game;
         const inner = g as unknown as Inner;
