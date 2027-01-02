@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { test, type Page, type TestInfo } from '@playwright/test';
 
 /** One text as it is drawn: how strongly it stands out from what is behind and close around it. */
 export interface Drawn {
@@ -14,19 +14,29 @@ export const LEAST = 4.5;
 /** What is weak among them, in words. Only what was measured first counts. */
 export const weakOf = (all: readonly Drawn[]): string[] => all.filter((d) => d.ratio < LEAST).map(({ text, ratio, again = ratio }) => `"${text}" ${ratio.toFixed(2)}${Math.abs(again - ratio) < 0.3 ? '' : `, but ${again.toFixed(2)} when it was drawn again`}`);
 
+/** So many weak screens of a test have their pictures in the report. With nearly everything weak they came to 125 MB, and the first few say as much. */
+export const PICTURED = 10;
+const pictured = new WeakMap<TestInfo, Set<string>>();
+
 /**
  * Measures the contrast of all text on the screen by two pictures of it, one with the letters and one without. So it counts what is really drawn: see-through
  * panels, outlines and faded parts too. In place of the world there is one colour, because the worst that can lie behind is white or black.
  *
  * Once in many thousand pictures one line was weak on a page that had not changed (#243). Nobody could say why, because the pictures were gone. So whatever is weak is measured a second time, and all four
  * pictures go into the report. That is no second chance: it fails all the same.
+ *
+ * `screen` is its name in the report.
  */
-export async function contrasts(page: Page, behind: string): Promise<Drawn[]> {
+export async function contrasts(page: Page, behind: string, screen = 'the page'): Promise<Drawn[]> {
   const first = await measure(page, behind);
   if (first.drawn.every((d) => d.ratio >= LEAST)) return first.drawn;
   const second = await measure(page, behind);
-  for (const [when, { pictures }] of Object.entries({ first, second })) {
-    for (const [what, body] of Object.entries(pictures)) await test.info().attach(`weak over ${behind}, ${when} ${what}`, { body: Buffer.from(body, 'base64'), contentType: 'image/png' });
+  const info = test.info();
+  const kept = pictured.get(info) ?? new Set();
+  pictured.set(info, kept);
+  if (kept.size < PICTURED) kept.add(screen);
+  if (kept.has(screen)) for (const [when, { pictures }] of Object.entries({ first, second })) {
+    for (const [what, body] of Object.entries(pictures)) await info.attach(`weak: ${screen}, over ${behind}, ${when} ${what}`, { body: Buffer.from(body, 'base64'), contentType: 'image/png' });
   }
   // The same words in the same order, unless something has come or gone.
   return first.drawn.map((d, i) => (d.ratio < LEAST && second.drawn[i]?.text === d.text ? { ...d, again: second.drawn[i].ratio } : d));
