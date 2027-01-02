@@ -1,3 +1,4 @@
+import { isSunk } from '../render/sunk.ts';
 import { ITEM_PARTS, GROUND_STEPS, HIDES, NODE_PARTS, PIECE_PARTS, SWING_RATES, TOOL_PARTS, type Part } from '../data/sounds.ts';
 import { GEAR } from '../data/gear.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
@@ -22,7 +23,8 @@ function weapon(sim: Sim): Part {
 export function partsOf(sim: Sim, e: SimEvent): readonly Part[] | undefined {
   switch (e.type) {
     case 'step':
-      return [BY_GROUND[e.ground] ?? 'step/earth'];
+      // Feet sound like what is seen under them, also where the water is only drawn.
+      return [isSunk(sim.area, e.x, e.y) ? 'step/water' : (BY_GROUND[e.ground] ?? 'step/earth')];
     case 'nodeHit': {
       const job = NODES[e.kind].harvest;
       const { barrier } = NODES[e.kind];

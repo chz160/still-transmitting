@@ -73,7 +73,6 @@ import { comfort, type Comfort } from './sim/systems/needs.ts';
 import { lostInFog, setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
-import { isWater } from './sim/world/area.ts';
 import { prepareAnimals } from './sim/systems/animals.ts';
 import { prepareGround } from './sim/path.ts';
 import { areaInSteps, getArea } from './sim/world/world.ts';
@@ -1909,7 +1908,7 @@ class Game {
       const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as, THROUGH_FOG.has(e.type) || (e.type === 'keptHit' && e.trap));
       switch (e.type) {
         case 'step':
-          at(isWater(e.ground) ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
+          at(as![0] === 'step/water' ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
           break;
         case 'swing':
           at('swing', e.x, e.y, 1, swingRate(this.sim));

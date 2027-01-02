@@ -186,7 +186,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
           continue;
         }
-        const c = wet && ground === G.cave ? toLinear(WATER.thin) : waterColor(h, ground);
+        const c = wet ? toLinear(ground === G.cave ? WATER.thin : WATER.pool) : waterColor(h, ground);
         const f = (u: number, v: number) => {
           const sx = u === 0 ? -1 : u === 2 ? 1 : 0;
           const sy = v === 0 ? -1 : v === 2 ? 1 : 0;

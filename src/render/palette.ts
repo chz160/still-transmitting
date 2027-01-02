@@ -26,4 +26,4 @@ export const GROUND: Record<number, { top: readonly number[]; side: number }> = 
   [G.cinder]: { top: [0x86604f, 0x7b5747, 0x916a58], side: 0x573c32 },
 };
 
-export const WATER = { shallow: 0x4d9a98, /** Over the floor of a room, no deeper than an ankle. */ thin: 0x5f9c97, deep: 0x1f5663, foam: 0xd9ece4, /** In the basin of the Sump, where it is as cold as ice. */ black: 0x0b1a26 };
+export const WATER = { shallow: 0x4d9a98, /** Over the floor of a room, no deeper than an ankle. */ thin: 0x5f9c97, /** Beside that, where it goes up to the knees and slows people down. Dark enough to see where that begins. */ pool: 0x123f4a, deep: 0x1f5663, foam: 0xd9ece4, /** In the basin of the Sump, where it is as cold as ice. */ black: 0x0b1a26 };

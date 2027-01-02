@@ -12,7 +12,7 @@ import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometr
 import { BARRIER_REMAINS } from './models/underground.ts';
 import { CHUNK, chunksOf, type Box } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
-import { groundY } from './sunk.ts';
+import { groundY, lieY } from './sunk.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m4 = new Matrix4();
@@ -299,7 +299,8 @@ export class PropsView {
   private casting: Item[] = [];
 
   private item(area: Area, n: MapNode): Item {
-    const y = groundY(area, n.x, n.y);
+    // What is hardly higher than the water is deep lies at its surface, as loose things do, or nobody would find it.
+    const y = (SHADOWLESS.has(n.kind) ? lieY : groundY)(area, n.x, n.y);
     const it: Item = { batch: null!, m: new Float32Array(16), x: n.x, y, z: n.y, r: 0, h: 0, i: -1, rank: 0, node: n, standing: true };
     this.dress(it, true);
     return it;
