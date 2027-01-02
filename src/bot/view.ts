@@ -18,8 +18,10 @@ import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
 import { gateOpen, inOpenSafe, inSafe, isDone, poweredAt, roundSeen, safeMoves, turnsGone } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
+import { bedDry, levelAt } from '../sim/systems/water.ts';
 import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
-import { ROUND, STATIONS, type StationId, type StationLabel } from '../data/puzzles.ts';
+import { ROUND, STATION, STATIONS, type LeverId, type StationId, type StationLabel } from '../data/puzzles.ts';
+import { heightAt } from '../sim/world/area.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
 import type { AnimalMode, Body, Drop, Kept, KeptMode, LostPack, Player, SimEvent, Structure } from '../sim/types.ts';
 
@@ -59,6 +61,11 @@ export interface View {
   lamps: (Point & { room: number; sure: boolean })[];
   /** What has just come of a hand on a station: which one it was laid on and what the button said, a lever that dropped back or burnt what was behind it, and the cave in which a way has opened. */
   hands: { laid: StationId | null; label: StationLabel | null; lever: 'holds' | 'drops' | 'burns' | null; opened: CaveId | null };
+  /** The board of the Sump, for whoever stands at it: which levers are up, and whether there is wire around one of them, and whether it has just been said that the mast keeps its power because the basin is dry. */
+  levers: { up: readonly LeverId[]; wire: boolean; keeps: boolean } | null;
+  /** What is to be seen of the basin there, if it is in sight: water, its bed with steps that go down into the last of it, or all of it. And whether a lever has just gone up by itself, which is seen and heard. */
+  basin: 'water' | 'bed' | 'dry' | null;
+  springs: boolean;
   /** What is on the ring in the bag, or has been fitted where it belongs. */
   ring: Sim['state']['parts'];
   /** Something has just begun to hum, which is said in words too. */
@@ -184,13 +191,36 @@ export const exposed = (sim: Sim, at: Point): boolean => onScreen(at.x - sim.sta
 /** All that is built on this map, seen or not. Only for `Memory`, which sorts out what may be known. */
 export const piecesNow = (sim: Sim): Readonly<Structure>[] => sim.state.structures.filter((s) => s.area === sim.state.player.area);
 
-const stationsNow = (sim: Sim): SeenStation[] =>
-  sim.area.stations.filter((s) => visible(sim, s.x, s.y)).map(({ id, x, y }) => {
-    const { step, puzzle } = STATIONS[id];
-    const on = poweredAt(sim, puzzle) !== undefined;
+/** What is under water is not to be seen. It counts as soon as the upper half of it is out. */
+const under = (sim: Sim, { x, y }: Point): boolean => Boolean(sim.area.cave?.pit) && heightAt(sim.area, Math.floor(x), Math.floor(y)) / 2 + BOT.stands < levelAt(sim);
+/** What shows at a station that there is something to do there. Most show it until their step is done. */
+function wantsNow(sim: Sim, id: StationId, on: boolean): boolean {
+  const { step, until, puzzle } = STATIONS[id];
+  switch (id) {
     // Whoever is driven off while the door is still on its way has seen that it opens, and comes back for that.
-    const wants = id === 'tideSafe' ? safeMoves(sim, puzzle) || inOpenSafe(sim, puzzle) !== undefined : id === 'tideScreen' || id === 'cellButton' ? on : id === 'tideBox' ? !on && isDone(sim, 'tideSun') : step !== undefined && !isDone(sim, step);
-    return { id, x, y, wants, on: on && (id === 'tideBox' || id === 'rootBox'), burnt: id === 'rootBox' && isDone(sim, 'rootBurnt') && !isDone(sim, 'rootFit') };
+    case 'tideSafe':
+    case 'sumpCase': return safeMoves(sim, puzzle) || inOpenSafe(sim, puzzle) !== undefined;
+    case 'tideScreen':
+    case 'cellButton': return on;
+    case 'tideBox': return !on && isDone(sim, 'tideSun');
+    case 'sumpBoard': return !isDone(sim, until!) && !gateOpen(sim, puzzle);
+    default: return step !== undefined && !isDone(sim, step);
+  }
+}
+const basinNow = (sim: Sim): View['basin'] => {
+  const at = sim.area.stations.find((s) => s.id === 'sumpGlow');
+  return !at || !visible(sim, at.x, at.y) ? null : isDone(sim, 'sumpDry') ? 'dry' : bedDry(sim) ? 'bed' : 'water';
+};
+const leversNow = (sim: Sim): View['levers'] => {
+  const at = sim.area.stations.find((s) => s.id === 'sumpBoard');
+  const p = sim.state.player;
+  return at && Math.hypot(at.x - p.x, at.y - p.y) < STATION.reach ? { up: sim.state.sump.up, wire: !isDone(sim, 'sumpWire'), keeps: sim.events.some((e) => e.type === 'board' && e.did === 'keeps') } : null;
+};
+
+const stationsNow = (sim: Sim): SeenStation[] =>
+  sim.area.stations.filter((s) => visible(sim, s.x, s.y) && !under(sim, s)).map(({ id, x, y }) => {
+    const on = poweredAt(sim, STATIONS[id].puzzle) !== undefined;
+    return { id, x, y, wants: wantsNow(sim, id, on), on: on && (id === 'tideBox' || id === 'rootBox'), burnt: id === 'rootBox' && isDone(sim, 'rootBurnt') && !isDone(sim, 'rootFit') };
   });
 const cableNow = (sim: Sim): View['cable'] =>
   sim.area.outworks.flatMap(({ puzzle, cable }) => cable.flatMap(({ x, y }, far) => (visible(sim, x, y) ? [{ puzzle, far, x, y }] : [])));
@@ -259,7 +289,7 @@ export class Senses {
         laid: laid?.station ?? null, label: laid?.job ?? null, lever: lever ? (lever.holds ? 'holds' : lever.burns ? 'burns' : 'drops') : null,
         opened: just('gate')?.puzzle ?? null,
       },
-      ring: state.parts, strokes: () => strokesSeen(sim),
+      levers: leversNow(sim), basin: basinNow(sim), springs: sim.events.some((e) => e.type === 'springs'), ring: state.parts, strokes: () => strokesSeen(sim),
       packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
       journals: state.fallen.filter(({ journal: j }) => !j.read && j.area === p.area && visible(sim, j.x, j.y)).map(({ nth, journal: { x, y } }) => ({ nth, x, y })).sort((a, b) => away(a) - away(b)),
       clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),

@@ -22,7 +22,7 @@ const BAG: readonly [ItemId, number][] = [['bandage', 4], ['poultice', 2], ['coo
 export const READY: Record<CaveId, { day: number; gear: readonly ItemId[]; long?: readonly PlaceId[] }> = {
   tidewell: { day: 3, gear: ['stoneAxe', 'stonePick', 'spear', 'torch'] },
   rootcellar: { day: 9, gear: ['stoneAxe', 'stonePick', 'machete', 'lantern'], long: ['tower'] },
-  sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'] },
+  sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'], long: [] },
   choir: { day: 25, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick', 'filterMask', 'modulator'] },
 };
 

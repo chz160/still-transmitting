@@ -43,7 +43,10 @@ function* stacksIn(value: unknown, path: string): Generator<{ item: ItemId; n: n
 
 /** Where a cave has each thing from the beginning, by its plan. */
 const SOURCES = (Object.keys(CAVES) as CaveId[]).flatMap((area) => getArea(area).cave!.gear.map((g) => ({ ...g, area })));
-const isSource = (o: Found) => o.how === 'source' || (o.how === 'loose' && SOURCES.some((s) => s.item === o.item && s.area === o.area && Math.hypot(s.x - o.x, s.y - o.y) < 0.1));
+/** In a game from before a puzzle the thing may have stayed where it was then. */
+const sourceIn = (sim: Sim, s: (typeof SOURCES)[number]): Point => (sim.state.puzzles[s.area]?.open && s.before) || s;
+const isSource = (sim: Sim, o: Found) =>
+  o.how === 'source' || (o.how === 'loose' && SOURCES.some((s) => s.item === o.item && s.area === o.area && Math.hypot(sourceIn(sim, s).x - o.x, sourceIn(sim, s).y - o.y) < 0.1));
 
 function find(sim: Sim): Found[] | string {
   const { state } = sim;
@@ -57,10 +60,11 @@ function find(sim: Sim): Found[] | string {
     out.push({ ...o, how, area: holder.area, x: holder.x, y: holder.y, ...(how === 'box' && { piece: holder as Structure }) });
   }
   // The first who comes into a cave finds it laid out.
-  for (const { area, item, x, y } of SOURCES) if (!state.caves[area]?.laid.includes(item)) out.push({ item, n: 1, path: 'its place', how: 'source', area, x, y });
+  for (const s of SOURCES) if (!state.caves[s.area]?.laid.includes(s.item)) out.push({ item: s.item, n: 1, path: 'its place', how: 'source', area: s.area, ...spot(sourceIn(sim, s)) });
   return out;
 }
 
+const spot = ({ x, y }: Point): Point => ({ x, y });
 const at = (o: Found) => `${o.path} (${o.area} ${o.x.toFixed(1)}, ${o.y.toFixed(1)})`;
 
 /** Whether somebody who can walk there can take it. */
@@ -96,8 +100,10 @@ const inReach = ({ w }: Area, reach: Uint8Array, { x, y }: Point, far: number): 
   return false;
 };
 
-/** The stations at which a step is done. One that has none of its own is on the way to another, and done at the same one. */
+/** The stations at which a step is done. One that has none of its own is done on the page of another, or on the way to another and at the same one. */
 function placesOf(step: StepId): StationId[] {
+  const on = STEPS[step].at;
+  if (on) return [on];
   const own = STATION_IDS.filter((s) => STATIONS[s].step === step);
   return own.length ? own : STEP_IDS.filter((o) => STEPS[o].needs.includes(step)).flatMap(placesOf);
 }
@@ -115,8 +121,9 @@ function stuckAt(sim: Sim, id: CaveId, land: AreaId, reach: ReadonlyMap<AreaId, 
   const met = new Set<StepId>();
   while (todo.length) {
     const step = todo.pop()!;
-    const { needs, by, gives, fits } = STEPS[step];
-    if (met.has(step) || (gives ? sim.state.parts[gives] !== undefined : at?.steps[step] !== undefined)) continue;
+    const { needs, by, gives, fits, leans } = STEPS[step];
+    const done = at?.steps[step] !== undefined;
+    if (met.has(step) || (gives ? sim.state.parts[gives] !== undefined || (leans && done) : done)) continue;
     met.add(step);
     todo.push(...needs, ...STEP_IDS.filter((s) => fits !== undefined && STEPS[s].gives === fits));
     if (by) continue;
@@ -131,7 +138,7 @@ function stuckAt(sim: Sim, id: CaveId, land: AreaId, reach: ReadonlyMap<AreaId, 
   return dark && met.size ? `nobody gets to see the lamp at ${dark.x}, ${dark.y}` : null;
 }
 /** Whether a thing is still where the puzzle keeps it. */
-const isGuarded = (o: Found): boolean => isSource(o) && GATES[o.area as CaveId]?.gear === o.item;
+const isGuarded = (sim: Sim, o: Found): boolean => isSource(sim, o) && GATES[o.area as CaveId]?.gear === o.item;
 
 const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 const NONE: ReadonlySet<ItemId> = new Set();
@@ -172,7 +179,7 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
   if (landed) {
     const reach = new Map<AreaId, Uint8Array>();
     for (const o of found) {
-      if (o.how === 'carried' || isSource(o)) continue;
+      if (o.how === 'carried' || isSource(sim, o)) continue;
       const { cave, spawn } = getArea(o.area);
       if (cave && !letsIn(sim, cave.id, NONE)) return `the ${o.item} lies behind the closed mouth of a cave, at ${at(o)}`;
       if (!reach.has(o.area)) reach.set(o.area, reachOf(sim, getArea(o.area), cave ? spawn : p, NONE, 'all'));
@@ -204,12 +211,12 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
     last = reach.get('choir') ?? null;
     lastReach = reach;
     // Somebody inside can put the mask down on a heap outside the spores, and takes it back the same way.
-    const now = left.filter((o) => reach.has(o.area) && !(isGuarded(o) && stuckAt(sim, o.area as CaveId, land, reach)) && (canTake(o, reach.get(o.area)!) || (!o.piece && overSpores(sim, getArea(o.area), reach.get(o.area)!, o))));
+    const now = left.filter((o) => reach.has(o.area) && !(isGuarded(sim, o) && stuckAt(sim, o.area as CaveId, land, reach)) && (canTake(o, reach.get(o.area)!) || (!o.piece && overSpores(sim, getArea(o.area), reach.get(o.area)!, o))));
     for (const o of now) keys.add(o.item);
     if (now.length) more = true;
     left = left.filter((o) => !now.includes(o));
   }
-  const shut = left.filter(isGuarded).map((o) => stuckAt(sim, o.area as CaveId, land, lastReach)).find((s) => s !== null);
+  const shut = left.filter((o) => isGuarded(sim, o)).map((o) => stuckAt(sim, o.area as CaveId, land, lastReach)).find((s) => s !== null);
   if (shut) return shut;
   if (left.length) return `nobody gets to the ${left.map((o) => `${o.item} at ${at(o)}`).join(' or the ')} any more`;
   const { later } = getArea('choir').cave!;

@@ -335,6 +335,11 @@ export function useStation(sim: Sim, id: StationId): void {
     case 'sumpDesk':
       if (isDone(sim, 'sumpPump')) p.noted |= NOTED.desk;
       break;
+    case 'sumpWheel':
+      finish(sim, 'sumpWheel');
+      // What is said of it is read first. They see now where the ground ends.
+      sim.brink = sim.state.tick;
+      break;
     case 'sumpScreen':
       p.noted |= NOTED.screen;
       break;

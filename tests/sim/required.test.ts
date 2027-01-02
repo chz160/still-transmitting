@@ -23,6 +23,7 @@ import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
+import { freshPuzzle } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts, type Whereabouts } from '../../src/sim/systems/required.ts';
 import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
 import { canPlace, hurtStructure } from '../../src/sim/systems/structures.ts';
@@ -754,6 +755,8 @@ describe('whoever is taken alive', () => {
 
   it('can have the mask again that they have put down behind the spores, and is led to where it is', () => {
     let sim = found(3);
+    // They had it before there was a puzzle about it. For them it lies where it has always been, and nobody asks them anything.
+    sim.state.puzzles.sump = { ...freshPuzzle(), open: true };
     put(sim, 'sump', CONTROL);
     applyNow(sim, [{ type: 'drop', item: 'filterMask', count: 1 }]);
     expect(place(sim, 'filterMask')).toMatchObject({ in: 'loose', area: 'sump' });

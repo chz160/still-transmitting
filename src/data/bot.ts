@@ -113,7 +113,7 @@ export const SEWS: readonly ItemId[] = ['waterskin', 'paddedVest', 'satchel', 'h
 export const CAVE_AIMS: Record<CaveId, { gear: readonly ItemId[]; visit: number }> = {
   tidewell: { gear: ['machete', 'lantern'], visit: 260 },
   rootcellar: { gear: ['steelPick'], visit: 260 },
-  sump: { gear: ['filterMask', 'modulator'], visit: 270 },
+  sump: { gear: ['filterMask', 'modulator'], visit: 420 },
   choir: { gear: [], visit: 270 },
 };
 
@@ -222,6 +222,10 @@ export const BOT = {
   /** What is left to do in a cave that it stands before it does until this time of the day. And it can tell from so near whether a lamp is broken. */
   goesBack: 220,
   reads: 6,
+  /** Half the height of what stands about in a cave, in metres. */
+  stands: 0.5,
+  /** Seconds that it gives the water in the Sump before it goes to look whether the pumps still run. */
+  sinks: 200,
   /** And from so near what somebody does with his hands. */
   watches: 6,
   /** It leaves below this much health. */

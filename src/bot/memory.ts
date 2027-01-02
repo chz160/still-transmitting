@@ -9,6 +9,7 @@ import type { Sim } from '../sim/sim.ts';
 import { darkness } from '../sim/systems/time.ts';
 import { gapTo, isRuin, middleOf } from '../sim/systems/structures.ts';
 import type { Drop, Structure } from '../sim/types.ts';
+import { groundsNow } from '../sim/systems/water.ts';
 import { G, isWater, type Area } from '../sim/world/area.ts';
 import { exposed, isBeast, onScreen, piecesNow, visible, type View } from './view.ts';
 
@@ -192,12 +193,13 @@ export class Memory {
       }
     }
     const { area: a, known } = this;
+    const ground = groundsNow(this.sim, a);
     return this.paths.find(a, from, to, {
       near, who: 'player', limit: 14000,
       cost: (x, y) => {
         const tile = y * a.w + x;
         if (!known[tile]) return Infinity;
-        let c = COSTS[a.ground[tile]!] ?? 0;
+        let c = COSTS[ground(tile)] ?? 0;
         for (const s of shun) if (Math.hypot(s.x - x - 0.5, s.y - y - 0.5) < 4) c += 6;
         for (const b of boars) if (Math.hypot(b.x - x - 0.5, b.y - y - 0.5) < BOT.berth) c += 10;
         return c;
@@ -212,7 +214,8 @@ export class Memory {
     const order = new Int32Array(w * h);
     const start = Math.floor(from.y) * w + Math.floor(from.x);
     // Black water is for those who fall into it. There is always a dry way as well.
-    const dry = a.ground[start] !== G.chill;
+    const ground = groundsNow(this.sim, a);
+    const dry = ground(start) !== G.chill;
     dist[start] = 0;
     order[0] = start;
     let n = 1;
@@ -227,7 +230,7 @@ export class Memory {
         const ny = i === 2 ? y + 1 : i === 3 ? y - 1 : y;
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
         const o = ny * w + nx;
-        if (dist[o] !== FAR || Math.abs(height[o]! - height[cur]!) > 1 || (dry && a.ground[o] === G.chill) || !this.open(nx, ny)) continue;
+        if (dist[o] !== FAR || Math.abs(height[o]! - height[cur]!) > 1 || (dry && ground(o) === G.chill) || !this.open(nx, ny)) continue;
         dist[o] = d + 1;
         order[n++] = o;
       }
