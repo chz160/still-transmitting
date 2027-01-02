@@ -120,9 +120,27 @@ test('the measure itself: what is weak stays weak, whatever a second look says, 
     new MutationObserver(() => document.documentElement.classList.contains('no-ink') || (p.style.webkitTextFillColor = '')).observe(document.documentElement, { attributeFilter: ['class'] });
   });
   const all = await contrasts(page, 'black');
-  expect(weakOf(all)).toEqual([expect.stringMatching(/^"always pale" 1\.\d\d$/), expect.stringMatching(/^"gone for a moment" 1\.00, but \d\.\d\d when it was drawn again$/)]);
+  expect(weakOf(all)).toEqual([expect.stringMatching(/^"always pale" 1\.\d\d$/), expect.stringMatching(/^"gone for a moment" 1\.00, but \d\.\d\d when it was drawn again \(with letters, \d+,\d+ to \d+,\d+ of 60,120 to \d+,\d+ changed\)$/)]);
   expect(all.find((d) => d.text === 'plain')).toEqual({ text: 'plain', ratio: expect.any(Number) });
   expect(info.attachments.map((a) => a.name)).toEqual(['first inked', 'first bare', 'second inked', 'second bare'].map((n) => `weak: the page, over black, ${n}`));
+});
+
+test('the measure itself: when a piece of a picture was wrong, the message says which picture and where', async ({ page }) => {
+  await stage(page);
+  await page.evaluate(() => {
+    const line = (text: string, css: string) => `<p style="position:absolute;margin:0;font:20px/24px sans-serif;white-space:nowrap;background:#132024;color:#b9c6bf;${css}">${text}</p>`;
+    document.querySelector('#app')!.innerHTML = line('One piece is marked out', 'left:20px;top:0;width:300px') + line('Another line', 'left:20px;top:40px;width:300px');
+    // As if the browser had put other words there, once: into the picture that should have none, from pixel 300 to 540.
+    const wrong = document.createElement('i');
+    wrong.style.cssText = 'position:absolute;left:100px;top:0;width:80px;height:24px;background:#b9c6bf;visibility:hidden';
+    document.querySelector('#app')!.append(wrong);
+    let times = 0;
+    new MutationObserver(() => {
+      const bare = document.documentElement.classList.contains('no-ink');
+      wrong.style.visibility = bare && !times++ ? 'visible' : 'hidden';
+    }).observe(document.documentElement, { attributeFilter: ['class'] });
+  });
+  expect(weakOf(await contrasts(page, 'black'))).toEqual([expect.stringMatching(/^"One piece is marked out" 1\.\d\d, but 9\.\d\d when it was drawn again \(without letters, 300,\d+ to 540,\d+ of 60,\d+ to \d+,\d+ changed\)$/)]);
 });
 
 test('the measure itself: with very much weak every line is named, and only the first screens have their pictures', async ({ page }, info) => {
