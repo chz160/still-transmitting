@@ -263,8 +263,8 @@ test('the water sinks and comes back inside the budgets, and the map under it is
   }, SUMP);
   console.log(`water: ${run.moves.n} frames in which it only moves, ${run.moves.mean.toFixed(2)} ms in the mean and ${run.moves.longest.toFixed(1)} at most; ${run.anew.n} in which its shore is drawn anew, ${run.anew.longest.toFixed(1)} ms at most; ${run.pieces} pieces of ground; ${run.calls} calls, ${run.triangles} triangles`);
   expect(run.same).toBe(true);
-  // Three shores on the way down and the same three on the way up.
-  expect(run.anew.n).toBe(6);
+  // Once for each half metre, five on the way down and the same five on the way up.
+  expect(run.anew.n).toBe(10);
   expect(run.anew.longest).toBeLessThan(budgets.buildChunkMs);
   expect(run.calls).toBeLessThan(budgets.drawCalls);
   expect(run.triangles).toBeLessThan(budgets.triangles);

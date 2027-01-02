@@ -158,6 +158,21 @@ The tables above are from before it. The same seeds with the puzzle of the Tidew
 
 A bot needs some four minutes for it and is caught a little more often in the store, because it goes there more than once. **It says nothing about how long a person looks around and thinks:** the bot knows how the steps hang together, as it knows recipes.
 
+### With the third puzzle (#207)
+
+The same seeds again, on the plan of #207 before anything of it was built (`ed13824`, which has the first two puzzles) and with it. Days and minutes are to the end, and the middle of all games:
+
+| | Before | With it |
+|---|---|---|
+| Careful, Normal, seeds 1 to 20 | 20 of 20, day 10 (8 to 12), 44 (36 to 56) minutes | 20 of 20, day 10 (8 to 19), 44 (36 to 89) minutes |
+| Careful, Easy, seeds 1 to 8 | - | 8 of 8, day 10 (8 to 11), 44 (36 to 49) minutes |
+| Careful, Hard, seeds 1 to 8 | - | 8 of 8, day 11 (8 to 15), 47 (36 to 67) minutes |
+| Dies for good right after one step of it, each in turn, Normal, seeds 1 to 20 | - | 20 of 20 by the second one |
+| The same, Easy, seeds 21 to 26, and Hard, seeds 31 to 36 | - | 6 of 6 and 6 of 6 |
+
+The middle of the games does not move. The one game of 19 days had boars grazing beside the mouth when the bot came back: a careful one goes near none, and did other things on the days until they had gone. Without that game the
+last day is the 12th, as before. **It says nothing about how long a person looks around and thinks.**
+
 ### Three and ten days
 
 The same seeds on main before this change (`2f3efc0`) and after it. "Lived" is without being taken alive or killed.

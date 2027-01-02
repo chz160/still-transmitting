@@ -396,7 +396,7 @@ export class TerrainView {
   }
 
   /**
-   * Where the water stands in an area. Only its surface moves, and what is under it was there from the start. When ground comes out of it or goes under, which is three times on the whole way, the water is meshed
+   * Where the water stands in an area. Only its surface moves, and what is under it was there from the start. When ground comes out of it or goes under, which may be once in every half metre, the water is meshed
    * anew, for the foam along its shore.
    */
   flow(area: Area, level = WATER_Y): void {

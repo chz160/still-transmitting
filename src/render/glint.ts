@@ -17,6 +17,8 @@ const UP = 0.5;
 const STATION_UP = 1;
 /** Over the edge of the safe, or nobody would see it who looks at the back of that. */
 const SAFE_UP = 1.7;
+/** The case in the Sump stands in a pit, and its edge covers more than that from behind. */
+const PIT_UP = 2.3;
 const BESIDE = new Vector3(0.2, 0, 0.4);
 /** From the middle to a tip, and to the notch between two tips. Drawn with four long thin tips, because a plain cross looks like a sign for healing. */
 const TIP = 0.34;
@@ -60,7 +62,7 @@ export class GlintView {
       const { mark = id } = STATIONS[id];
       if (idle || marks.has(mark) || !inSight(sim, x, y)) return;
       marks.add(mark);
-      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + (sim.area.cave && GATES[sim.area.cave.id]?.safe === id ? SAFE_UP : STATION_UP), y, t, facing);
+      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + (id === 'sumpCase' ? PIT_UP : sim.area.cave && GATES[sim.area.cave.id]?.safe === id ? SAFE_UP : STATION_UP), y, t, facing);
     });
     for (; n < this.stars.length; n++) this.stars[n]!.visible = false;
   }

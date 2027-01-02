@@ -212,7 +212,7 @@ export const EARSHOT = {
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
   'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
-  'rubs', 'lever', 'lampOn', 'gate', 'slides', 'tap', 'bell', 'handed', 'through', 'seat', 'salt',
+  'rubs', 'lever', 'lampOn', 'gate', 'slides', 'tap', 'bell', 'handed', 'through', 'seat', 'salt', 'ticks', 'springs',
 ]);
 
 /**

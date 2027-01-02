@@ -1124,6 +1124,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **The height is worked out from the clock and not counted up (#207).** So it is right after a night, a day in the cell or a closed game, and nothing has to run for an area that nobody is in.
 - **The ice at the edge goes flat as the water sinks (#207).** Left hanging, or lying on the ground as blocks, it looked like something to walk on.
 - **The automated player may wait in one place for up to 50 s more (#207)** than the 60 after which a game counts as one that has come to a stop, but only as long as it says that it waits for the time to pass.
+- **The warning of the build about large files comes at 1600 KB now and not at 1500 (#207).** The game is one file, and that is 1508 KB before it is compressed. It only ever was a reminder. The limit that counts is the one in `docs/budgets.json`, for what goes over the line, and of that 44 % are used.
 - **What is said of a station is chosen in a file of its own (#207),** `ui/stationSays.ts`, so that it can be tested without a page.
 - **Nothing that belongs to a puzzle stands where people come past for the first time (#235),** and nothing of it can be done before there is a reason for it that somebody in this world has met. Otherwise it is done because it is there, and the puzzle is over
   before it has begun. What counts as a reason is worked out from what the saved game holds already, so the saves are as they were. The rule for the caves to come is in `docs/PUZZLES.md`.

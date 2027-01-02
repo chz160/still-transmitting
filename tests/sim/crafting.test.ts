@@ -62,7 +62,7 @@ describe('where things come from', () => {
   const map = peaceful().area;
   const standing = [...new Set(map.nodes.map((n) => n.kind))] as NodeKind[];
   // And what lies in the caves.
-  const given = new Set<ItemId>([...Object.values(CAVES).flatMap((c) => Object.values(c.gear)), ...ANIMAL_KINDS.flatMap((k) => ANIMALS[k].drops.map((d) => d.item)), ...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
+  const given = new Set<ItemId>([...Object.values(CAVES).flatMap((c) => [...Object.values(c.gear), ...Object.values(c.sits ?? {}).flatMap((s) => s.holds ?? [])]), ...ANIMAL_KINDS.flatMap((k) => ANIMALS[k].drops.map((d) => d.item)), ...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
 
   it('every item has a source on this map, or is a named exception with the issue that brings one', () => {
     for (const id of ITEM_IDS) {

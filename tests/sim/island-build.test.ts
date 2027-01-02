@@ -42,7 +42,8 @@ describe('where something may be built', () => {
       PLACES[p.id].plan.forEach((row, j) => [...row].forEach((c, i) => {
         const [x, y] = [p.x - p.half.x + i, p.y - p.half.y + j];
         if ('#o*'.includes(c)) expect(says(sim, x, y), `${p.id} ${c} at ${x}, ${y}`).toBe('landmark');
-        else if (c === '=') expect(says(sim, x, y), `floor of ${p.id} at ${x}, ${y}`).toBeNull();
+        // The floor of the gauge house is beside something that a cave needs, and is kept free.
+        else if (c === '=') expect(says(sim, x, y), `floor of ${p.id} at ${x}, ${y}`).toBe(a.stations.some((s) => Math.hypot(Math.max(x - s.x, 0, s.x - x - 1), Math.max(y - s.y, 0, s.y - y - 1)) < BUILD.keepFree) ? 'keepFree' : null);
       }));
     }
     let planks = 0;

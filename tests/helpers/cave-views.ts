@@ -17,16 +17,17 @@ const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<
 const COAT = 16;
 const PARTS = 2;
 
-/** Tests that go to every place in these caves and look from all four sides. Each cave in parts, because a slow machine takes its time over that. */
+/** Tests that go to every place in these caves and look from all four sides. Each cave in parts, because a slow machine takes its time over that. Where there is water that can be pumped out, all that was under it is a test of its own. */
 export function fromEveryPlace(ids: readonly CaveId[]): void {
   for (const id of ids) {
-    for (let part = 0; part < PARTS; part++) {
-      test(`from every place in the ${id} and from all four sides the player can be seen, inside the budgets (${part + 1} of ${PARTS})`, async ({ page }) => {
+    const halves = Array.from({ length: PARTS }, (_, part) => ({ part, parts: PARTS, dry: false }));
+    for (const { part, parts, dry } of id === 'sump' ? [...halves, { part: 0, parts: 1, dry: true }] : halves) {
+      test(`from every place in the ${id} and from all four sides the player can be seen, inside the budgets (${dry ? 'where the water was' : `${part + 1} of ${parts}`})`, async ({ page }) => {
         await page.setViewportSize({ width: 458, height: 206 });
         await countGl(page, true);
         await holdFrames(page);
         await goInto(page, id);
-        const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, wall, looks, worn]) => {
+        const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, dry, { wall, chill, shallow }, looks, worn]) => {
           const g = window.__game;
           const { sim, engine } = g;
           const { area, state } = sim;
@@ -41,6 +42,7 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
           const p = state.player;
           // All rooms seen, and with the lantern, which shows the most that there can be in the picture. The mask would cover a part of the face.
           state.caves[id]!.rooms = 0xffff;
+          if (dry) state.puzzles[id] = { steps: { sumpShut: 0, sumpDry: 0 }, seen: [], idle: 0, day: 0, noted: 0, open: false, by: null };
           const bare = [{ item: 'spear' as const, n: 1 }, { item: 'lantern' as const, n: 1 }];
           const dressed = [...bare, ...worn.filter((item) => item !== 'lantern').map((item) => ({ item, n: 1 }))];
           const out = { views: [] as { at: string; open: number; shut: number }[], places: 0, calls: 0, triangles: 0 };
@@ -58,6 +60,7 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
           for (let y = 0; y < area.h; y++) for (let x = 0; x < area.w; x++) {
             const tile = y * area.w + x;
             if (area.ground[tile] === wall || area.solid[tile] || area.nodeAt[tile]! >= 0) continue;
+            if (dry ? area.ground[tile] !== chill && area.ground[tile] !== shallow : area.cave!.pit?.has(tile)) continue;
             const beside = [tile - 1, tile + 1, tile - area.w, tile + area.w].some((o) => area.ground[o] === wall || area.solid[o]);
             if (beside ? (x + y) % 2 : (x + y) % 6) continue;
             spots.push({ x, y });
@@ -85,7 +88,7 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
             }
           }
           return out;
-        }, [id, part, PARTS, G.wall, MANY_LOOKS, SHOWN] as const);
+        }, [id, part, parts, dry, G, MANY_LOOKS, SHOWN] as const);
         const hidden = views.filter((v) => v.open < COAT).map((v) => `${v.at}: ${v.open}`);
         const opened = views.filter((v) => v.shut < v.open * 0.8);
         console.log(`${id}: ${views.length} views from ${places} places, ${calls} draw calls and ${triangles} triangles at most. Walls would cover more than a fifth of the player in ${opened.length} of them, and leave ${Math.min(...views.map((v) => v.shut))} pixels in the worst`);

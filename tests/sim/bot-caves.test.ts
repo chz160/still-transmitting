@@ -5,15 +5,22 @@ import { CAVE_AIMS, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { CAVES } from '../../src/data/caves.ts';
 import { before, outing, READY, setOut } from '../helpers/caver.ts';
 import { CAVE_IDS } from '../helpers/reach.ts';
+import type { CaveId } from '../../src/data/places.ts';
+import type { Sim } from '../../src/sim/sim.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 
 const ears = () => [new Signs(), new AnimalSigns()];
 const SEEDS = [1, 2, 3, 4, 5];
+/** The way through the Sump leads out and in again, past a boar that may have come to the mouth in the meantime. Nobody goes near one then, and the bot sees to something else until it has gone, as in a whole game. */
+const inTurns = (sim: Sim, id: CaveId) => ({ limit: 1200, until: () => CAVE_AIMS[id].gear.every((item) => sim.state.player.pack.some((o) => o.item === item)) });
 
 describe('the bot goes to the end of a cave with nothing but its Input', () => {
   // From the mouth, on the day on which somebody is expected there, with the gear of that time.
   it.each(CAVE_IDS)('%s, on five seeds, and comes out with what lies there', (id) => {
-    const all = SEEDS.map((seed) => outing(before(id, seed), id, { seed, ears: ears() }));
+    const all = SEEDS.map((seed) => {
+      const sim = before(id, seed);
+      return outing(sim, id, { seed, ears: ears(), ...(id === 'sump' && inTurns(sim, id)) });
+    });
     console.log(`${id}: ${all.map((o) => `${o.seconds} s, least health ${o.hp}, ${o.clues} clues`).join('; ')}`);
     for (const [i, o] of all.entries()) {
       const label = `${id}, seed ${SEEDS[i]}: ${JSON.stringify(o)}`;
@@ -24,7 +31,10 @@ describe('the bot goes to the end of a cave with nothing but its Input', () => {
     }
     // Somebody who goes through all of it, or nearly, finds most of what there is to look at.
     const mean = all.reduce((n, o) => n + o.clues, 0) / all.length;
-    expect(mean).toBeGreaterThan(getArea(id).cave!.clues.length / 2);
+    const half = getArea(id).cave!.clues.length / 2;
+    // What the Sump keeps is on no way through all of it any more (#207). Two of its four clues are off that way, for whoever looks around, and the bot does not when it has what it came for.
+    if (id === 'sump') expect(mean).toBeGreaterThanOrEqual(half);
+    else expect(mean).toBeGreaterThan(half);
   }, 120_000);
 
   // By ear it takes other ways and has to fight more often, so some come out for water or a tin and go in again.
@@ -62,7 +72,7 @@ describe('the bot goes to the end of a cave with nothing but its Input', () => {
         Object.assign(sim.state, { animals: next.animals, kept: sim.state.kept.filter((k) => k.post) });
         sim.paths.prepare(sim.area);
       }
-      const o = outing(sim, id, { seed, ears: ears() });
+      const o = outing(sim, id, { seed, ears: ears(), ...(id === 'sump' && inTurns(sim, id)) });
       expect(o, `${id}: ${JSON.stringify(o)}`).toMatchObject({ back: true, taken: false, wrong: null });
     }
     expect(sim.state.caves.choir!.rooms & (1 << 5)).toBeTruthy();
