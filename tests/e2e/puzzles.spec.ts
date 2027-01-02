@@ -277,9 +277,13 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await expect(page.locator('.toast', { hasText: '+1 Machete' })).toHaveCount(1);
   await expect(line).toHaveCount(1);
   // A thumb that taps on does not take the line away or put another over it, and it is still there for somebody who walks off.
-  for (let i = 0; i < 3; i++) await press(page);
-  await expect(line).toHaveCount(1);
-  await expect(page.locator('.toast', { hasText: 'rifles' })).toHaveCount(1);
+  // Counted at once: an assertion that waits would wait until the second line has gone by itself, and never see it.
+  const told = () => page.locator('.toast').evaluateAll((all) => all.flatMap((e) => (e.textContent!.includes('rifles') ? [e.textContent] : [])));
+  for (let i = 0; i < 3; i++) {
+    await expect(action(page)).toHaveAttribute('aria-label', 'Look');
+    await press(page);
+    expect(await told(), `after press ${i + 1}`).toEqual([SAID.safeFull]);
+  }
   expect(await line.evaluate((e) => parseFloat(getComputedStyle(e).animationDuration) * 1000)).toBe(SAFE.reads);
   await page.evaluate(() => {
     const p = window.__game.sim.state.player;
@@ -338,6 +342,34 @@ async function answer(page: Page): Promise<void> {
   await tapOn(page, 'report');
   await expect(page.locator('.station.read')).toContainText('Relieved by');
 }
+test('whoever taps on where they gave the answer has the machete, then the line about the rest in peace, and after that the letters', async ({ page }) => {
+  await answer(page);
+  await tapOn(page, 'on');
+  await tapOn(page, 'back');
+  // They stand at the screen, and nearer to that than to the safe.
+  const nearer = await page.evaluate(() => {
+    const { area, state: { player: p } } = window.__game.sim;
+    const to = (id: string) => area.stations.filter((s) => s.id === id).map((s) => Math.hypot(s.x - p.x, s.y - p.y))[0]!;
+    return to('tideSafe') - to('tideScreen');
+  });
+  expect(nearer).toBeGreaterThan(0);
+  await frames(page, Math.ceil((SAFE.bolt + SAFE.swings) * 30) + 4);
+  await expect(action(page)).toHaveAttribute('aria-label', 'Take');
+  await press(page);
+  const line = page.locator('.toast', { hasText: SAID.safeFull });
+  expect(await line.count()).toBe(1);
+  for (let i = 0; i < 4; i++) {
+    await press(page);
+    expect(await page.locator('.station').count(), `after press ${i + 1}`).toBe(0);
+    expect(await line.count(), `after press ${i + 1}`).toBe(1);
+  }
+  // Once the line has gone the letters are there to be read. Who has tapped on has turned to the safe, so they turn to the screen again.
+  await frames(page, Math.ceil((SAFE.reads / 1000) * 30));
+  await beside(page, 'tideScreen', 'Look');
+  await press(page);
+  await expect(page.locator('.station.read')).toContainText(TERMINALS.rennPower.text[0]!);
+});
+
 for (const [when, moved] of [['while the last page is still open', false], ['while the door moves', true]] as const) test(`whoever closes the browser ${when} finds the safe open, with everything in it`, async ({ page }) => {
   await answer(page);
   const door = () => page.evaluate(() => (window.__game.engine.stations as unknown as { things: Map<string, { rotation: { y: number } }> }).things.get('door')!.rotation.y);

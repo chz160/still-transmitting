@@ -100,6 +100,8 @@ export function safeMoves(sim: Sim, id: CaveId): boolean {
   const gone = sim.state.tick - since;
   return gone >= 0 && gone < Math.round((SAFE.bolt + SAFE.swings) * TICK_RATE);
 }
+/** Whether the line that tells what was in a safe is still there to be read by whoever has just taken it. */
+const reads = (sim: Sim): boolean => sim.state.tick - sim.tookOut < (SAFE.reads / 1000) * TICK_RATE;
 /** What can be taken out of the safe of a cave: nothing while it is shut or on its way, or once somebody has it. The button is for the safe, and not for what stands in it. */
 export const inOpenSafe = (sim: Sim, id: CaveId): Drop | undefined => (gateOpen(sim, id) && !safeMoves(sim, id) ? sim.state.drops.find((d) => d.area === id && inSafe(d)) : undefined);
 
@@ -220,8 +222,8 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
   const look = (idle: boolean): Job => ({ idle, label: 'Look', seconds: 0 });
   switch (id) {
     // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before what is in a safe that stood open from before.
-    // Nor while the door of the safe moves, or a thumb that taps on has the letters in front of it.
-    case 'tideScreen': return safeMoves(sim, puzzle) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
+    // Nor while the door of the safe moves, or a thumb that taps on has the letters in front of it. Nor over the line about what was in there.
+    case 'tideScreen': return safeMoves(sim, puzzle) || reads(sim) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
     case 'tideSafe':
       if (safeMoves(sim, puzzle)) return null;
       if (inOpenSafe(sim, puzzle)) return { idle: false, label: 'Take', seconds: 0 };

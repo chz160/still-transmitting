@@ -71,6 +71,8 @@ export class Sim {
   choked = -Infinity;
   /** Seconds that they have been leaning into some. */
   leans = 0;
+  /** The tick at which they last took what was in a safe, for as long as the line about that is read (`reads`). A game that is loaded has no line on the screen, so not saved. */
+  tookOut = -Infinity;
   /** The lights of the cave with its power back, for as many lamps as have come on (`withRound`), and the rooms that those hang in. Rebuilt when that changes. */
   round: { id: CaveId; n: number; lamps: readonly Lamp[]; rooms: number } | null = null;
   /** Where the player lives, or null. Rebuilt in the same way. */
