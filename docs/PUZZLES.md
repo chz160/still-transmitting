@@ -3,7 +3,7 @@
 > **SPOILERS. This document gives away every puzzle, every solution and part of the story.**
 > If you want to play Still Transmitting and find things out for yourself, stop here. That goes for you too, Noah, if you want to be surprised: the questions for you are in section 14, and they give nothing away.
 
-Design for #203. **The shared part and the Tidewell are built (#205); what became different there, and why, is in section 15.** The other three are not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17.
+Design for #203. **The shared part, the Tidewell (#205) and the Rootcellar (#206) are built; what became different there, and why, is in section 15.** The Sump is next: section 5 and what belongs to it elsewhere was gone through once more for that (#207), and is the plan to build by. The Choir is not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17, and for the Sump at 21.
 
 ## 1. In short
 
@@ -16,7 +16,7 @@ Design for #203. **The shared part and the Tidewell are built (#205); what becam
 | Sump | Judith, surveyor | understanding a machine | 11 | 3 | the filter mask, in a new place | The water sinks, and somebody is standing in it |
 | Choir | Stefan, radio | remembering, then listening | 12 | 4, on two branches | the way to the last room | The beacon goes silent because you took it apart |
 
-**The second thread: power.** Tobias Renn gave all of it to the beacon. Each cave takes a little back, and each time the beacon's note gets thin and the Kept get quick: in the Tidewell for 20 s and nobody knows why, in the Rootcellar for 40 s, in the Sump for minutes and by your own hand, in the Choir altogether. The note "Sheets of music" says it in words, but by then the player has seen it three times.
+**The second thread: power.** Tobias Renn gave all of it to the beacon. Each cave takes a little back, and each time the beacon's note gets thin and the Kept get quick: in the Tidewell for 20 s and nobody knows why, in the Rootcellar for 40 s, in the Sump for up to two and a half minutes and by your own hand, in the Choir altogether. The note "Sheets of music" says it in words, but by then the player has seen it three times.
 
 **A correction first.** The brief said that the caves are 1 to 3 days apart on foot. They are 1 to 3 days apart *in the game's pacing*. On foot they are near, measured on the map as the shortest way that can be walked:
 
@@ -71,7 +71,7 @@ What that means for the two that are still to come:
 
 | Cave | Outside it | Before the need is known |
 |---|---|---|
-| Sump | The gauge house with the shaft (step 9), past which people walk for days | Without the wheel, which lies under water until the pumps run, there is only "Look", and the words say what it is: a pipe into the hill, and a round shaft. They must not say that a wheel is missing |
+| Sump | The gauge house with the shaft (step 9), past which people walk for days | Only "Look": "An iron shaft, and a pipe that goes down into the hill." Nothing about a wheel, no mark on the map, no line in the journal, and the wheel itself lies under water until the pumps run. The need has been met once somebody in this world has read Renn's page at the desk, had the bed of the basin dry (`sumpHalf`), or had the wheel. What leads there from inside is the pipe that gushes and the hut that is painted on the desk |
 | Choir | The hatch on the mast (steps 7 and 8). People climb up there early, and most have the handle by then | Only "Look" until the desk has been read, as planned. But the line "Not without knowing what for" says "come back later" and has to go. "The whole island hangs on this." is enough |
 | Choir | The coats in the Rootcellar (step 4), which everybody sees two caves earlier | Only "Look" until somebody has stood before the one at the desk. "Take" in the second cave would be the panels beside the mouth once more |
 
@@ -169,59 +169,252 @@ New in it: that the Kept still come when they are called by something they know,
 
 **It guards the filter mask**, which opens the Choir. **This is the one piece of key gear that moves:** from the pump house to the bottom of a new pit in the middle of the basin, where the dig was and where masks were handed out. The pit is 5 by 4 tiles, and from above it is only a blacker piece of the black water. The modulator stays where it is, behind the spores.
 
+*Gone through again before building (#207), with all that Noah has said since. The idea, the eleven steps, the three layers and the two great moments are the same. What is different, and why, stands below the texts.*
+
 | # | They want | They see and hear | They do | Needs | What tells of it | Aha |
 |---|---|---|---|---|---|---|
-| 1 | what shines there | From the planks: a pale green light deep down in the black water | "Look" | | "Something shines down there. Too deep, and far too cold." The pump log: "with a year of work at the bottom" | It has to come out |
-| 2 | the water out | Pump house: a desk with two pumps, dead. The cable goes back west | "Look" | | The pump log: "I have stopped the pumps and opened the sluice" | Do it backwards |
-| 3 | power for the pumps | Workshop: a board with five levers. Each has a picture and a bar as long as what it takes. A red line at 9 | Move the levers | | Lamps 1, heater 2, pump 3, pump 3, and one that is up already and takes 5 | It is a sum |
-| 4 | both pumps | Over 9 all of it drops out with a clack. One pump alone lowers the water by a hand, and no more | Try | | The desk now has light and shows the water: as much runs in as one pump takes out | Both, and there is no room for both |
-| 5 | room for both | The lever with 5 has wire around it, and its picture is a mast with two waves: **those of the signal's mark** | Unwind the wire, held 2 s, and pull it down | | They have followed that mark since the first day | **It was the beacon that took the power. And I am switching it down myself** |
-| 6 | the light | Long thin note, 240 s. The water sinks. Out of it come a head, and shoulders | Wait, or go and look | 5, both pumps | | **The moment.** She has been standing there all the time. The light is the lichen in her hair |
-| 7 | the rest of the water out | It stops half way. The desk shows water still running in, and a page of Renn's: he threw the wheel in after it | Read | 5 | "I have thrown the wheel in after it" | The sluice, and its wheel |
-| 8 | the wheel | It lies on the ledge of the pit, an arm's length from her. She does not move | "Take" | 6 | It glints beside her | Nobody has to fight. They only have to dare |
-| 9 | the sluice shut | The gauge house, 31 m from the mouth: a pipe into the hill, and a round shaft without a wheel | "Fit", "Turn" | 8 | The pipe on the desk's picture has the same roof on stilts above it | That hut on stilts, which they have walked past for days |
-| 10 | the pit dry | The mast lever has gone up again by itself. So once more, and this time knowing what it does | As 5 | 9 | | The second time nobody can say that they did not know |
-| 11 | the mask | Steps, a dry floor, a case with masks. The screen: "Masks are given out at the change of shift. Who is on shift?" Six names | Pick **Judith Crane**, then "Take over the shift" | 10 | "Water marks": Judith's knees, her belt, "She will not come out" | "On shift for 84,096 hours. Relieved by {name}." |
+| 1 | what shines there | From the end of the planks: a pale green light deep down in the black water. Beside the planks a dead heater, and a cable that leads away from it | "Look" | | "Something shines down there. Too deep, and far too cold." The pump log: "with a year of work at the bottom" | It has to come out |
+| 2 | the water out | Pump house: two pumps and the desk for them, dead. The cable goes back west | "Look" | | "The desk for the pumps. Dead. A cable runs from it into the dark." The pump log: "I have stopped the pumps and opened the sluice" | Do it backwards |
+| 3 | power for the pumps | Workshop: a board with five levers. Each has a picture, a word, and a bar as long as what it takes. A thick line at 9 | "Look", tap the levers | | Lamps 1, heater 2, pump 3, pump 3, and one that is up already and takes 5 | It is a sum |
+| 4 | both pumps | The lever that would be too much drops back. One pump alone lowers the water by a hand, and no more | Try | | The desk has light now and says it: as much runs in as one pump takes out | Both, and there is no room for both |
+| 5 | room for both | The lever with 5 has wire around it, and above it stands: Mast | "Unwind the wire", then pull it down | | They have walked towards that mast since the first day | **It was the beacon that took the power. And I am switching it down myself** |
+| 6 | the light | Long thin note. The water sinks. Out of it come a head, and shoulders | Go and look | 5, both pumps | The line says that the water begins to sink | **The moment.** She has been standing there all the time. The light is the lichen in her hair |
+| 7 | the rest of the water out | It stops half way. From a pipe in the south wall of the basin water gushes in. At the desk a page of Renn's: he threw the wheel in after it | "Look" | 5 | "I have thrown the wheel in after it" | The sluice, and its wheel |
+| 8 | the wheel | It leans on the first step of the pit, an arm's length from her. She does not move | "Take" | 6 | It is red, it glints, and it is the first thing that comes dry beside her | Nobody has to fight. They only have to dare |
+| 9 | the sluice shut | The gauge house, 31 m from the mouth: a pipe into the hill, and a round shaft | "Fit", "Turn" | 8 | Painted on the desk: the basin, a pipe, and at its end a hut on stilts | That hut, which they have walked past for days |
+| 10 | the pit dry | Quick people find the water still sinking. For the others the mast has gone up again by itself. Now nothing runs in any more, so **one** pump is enough, slowly and with the mast up. Or both, and this time knowing what it does | As 5, or not | 9 | "Nothing runs in any more, and the water sinks slowly" | The second time it is a choice |
+| 11 | the mask | Steps, a dry floor, a steel case, a screen: "Masks are given out at the change of shift. Who is on shift?" Six names | Pick **Judith Crane**, then "Take over the shift" | 10 | "Water marks": Judith's knees, her belt, "She will not come out". Agnes' page on the same screen | "On shift for 84,096 hours" |
 
-Then she turns her head. She looks at the player for as long as it takes, walks up the steps past them, and out. The case opens. From the next day on she sits at the tents of Vale's camp in the sun. She does nothing there. She is off duty.
+Then she turns her head. She looks at the player for as long as it takes, walks up the steps past them, and out. The case opens, and one press takes the mask. From the next day on she sits at the tents of Vale's camp in the sun. She does nothing there. She is off duty.
 
 ```
 mask <- change of shift
          |- who is on shift <- she who stands there <- "Water marks"
          '- the pit is dry
-             |- both pumps <- the mast's lever is down <- somebody dares to
+             |- a pump, or both <- the mast's lever is down <- somebody dares to
              '- sluice shut <- wheel <- half the water out
                                          '- both pumps <- the mast's lever is down
 ```
 
 **The real idea:** the budget of 9 can only be met by switching down the one thing that the player has been following for hours. Nobody tells them that it is a decision. They notice.
 
-- **The mast's lever goes up again** after 240 s of the world's time, with a tick that gets faster for the last 20 s. Renn built it so. Then the pumps drop out. With the sluice open the water comes back in 60 s; with the sluice shut it stays where it is. Nothing is lost either way, only time. It cannot rise over somebody: whoever is in the pit is walked up the steps by it, cold but not hurt.
-- **How fast it sinks:** 45 s to the half, 45 s more to the ground.
-- **The heater** is a kindness: with it on, the planks at the basin warm like a small fire. With the mast down everything else fits exactly: 1 + 2 + 3 + 3 = 9. That is the check for whoever does the sum.
+- **The mast's lever goes up again** after 150 s of the world's time, with a tick that gets faster for the last 20 s. Renn built it so. Then the board carries too much, and both pumps drop out; lamps and heater stay. With the sluice open the water comes back in 60 s; with the sluice shut it stays where it is. Nothing is lost either way, only time. Whoever wants the beacon back sooner puts the lever up by hand.
+- **Water never shuts anybody in.** The pit cannot be entered before it is dry, and once it is dry nothing can fill it. What comes back is only the water on the bed of the basin, which has always been waded through and can be left on every side: 17 s until the bed is wet, 32 s until it is cold.
+- **The heater** is a kindness: with it on, the planks at the basin warm like a small fire. With the mast down everything fits exactly: 1 + 2 + 3 + 3 = 9. That is the check for whoever does the sum. With the mast up lamps, heater and mast are 8, so both can be tried first, and do something that can be seen, before anybody thinks of pumps.
 - **A wrong name** is answered and costs nothing: "Hugh Lomax. Not on this shift."
-- **Once dry it stays dry.** The basin is no danger any more, and the way to the pump house is short.
-- **The handle from the Rootcellar** does not help here: "It turns on the shaft and does not catch." So nobody thinks that they are missing something about it.
-- **Way:** 366 m in all, 62 of them outside.
+- **Once dry it stays dry.** The basin is no danger any more, and the way to the pump house is short. The mast's lever then stays up: "The basin is dry. The mast keeps its power."
+- **The handle from the Rootcellar** does not help here: "Your handle turns on the round shaft and does not catch." So nobody thinks that they are missing something about it.
+- **Way:** about 300 m in all, 62 of them outside, measured on the plan below with the short way through the cold water. Dry round it is 50 m more.
 
 **What is read**
 
-> **Tobias Renn, engineer. 1 October, second year** *(pump house)*
+> **Tobias Renn, engineer. 1 October, second year** *(the desk in the pump house)*
 > Pumps off, sluice open. I have thrown the wheel in after it, so that nobody shuts it out of kindness. Agnes would.
 > The board carries the mast or the pumps. It does not carry both, and I know which I would pick.
 > If the mast goes down, it comes up again by itself. I have seen to that.
 
-> **Agnes Pell, doctor. 28 September, second year** *(the pit)*
+> **Agnes Pell, doctor. 28 September, second year** *(the screen in the pit)*
 > Masks only at the change of shift, and only from my hand. That way I see everybody twice a day, and count.
 > Judith does not speak, but she is on time, and she reads every instrument down here. So I write her in like the others.
 > Whoever relieves her, please say good night.
 
-> **Imogen Vale. 29 September, second year** *(the pit)*
+> **Imogen Vale. 29 September, second year** *(the screen in the pit)*
 > What we know, as far as I can tell. It repeats. Whatever is near it for long is repeated too: a knock, a step, somebody's evening.
 > We thought that it took something out of them. I think it keeps what they did most often, and lets go of the rest.
 > Judith measured. So she measures. I try to do something new every day.
 
 New in it: what being kept *is*. No note says it. It explains Hugh backwards and Stefan forwards.
+
+### What is different from the first plan, and why
+
+| Before | Now | Why |
+|---|---|---|
+| Three versions of the map: full, half, dry | One map, with the pit in it from the start. The water is a height that is worked out from the clock, and only its surface moves | A saved game knows its map by a fingerprint. Three maps would have meant that everybody and everything is put in place again each time the water moves, also in the middle of a fight. A height that follows from the clock is right after a reload, a night or a day in the cell |
+| Whoever is in the pit when the water comes is walked up the steps by it | The pit is shut until it is dry, and cannot fill after that | Nobody is ever moved by the game, and there is nothing to get wrong. So the map changes once for those who walk, in one direction, and the test for "nothing is lost" has two cases and not a hundred |
+| The wheel on a ledge of the pit | On the first step, half a metre below the bed, within reach from the bed | It can be had while the pit is still shut |
+| Over 9 all of it drops out | Only the lever that was pushed drops back | Whoever tries has lost nothing that they had set. The lesson is the same |
+| Above the lever with 5 the two waves of the signal's mark | The mast itself, and the word "Mast". All five have a word | On Normal and Hard nobody has ever seen that mark. And two drawings of the Tidewell were taken for something else |
+| Unwind the wire, held for 2 s, in the room | A button on the page of the board, one press. Then the lever, as another press | One thing with one board. Holding was given up in the Tidewell (section 15). It is still two deliberate taps, so nobody does it by mistake |
+| The mast stays down for 240 s | 150 s | With 240 it would hardly ever have come up while it mattered, and every pull was four minutes of quick Kept. From the lever to the dry pit it is about 100 s for somebody who knows all of it and 122 s by way of the desk, at a quiet walk in the cave. So it can be done in one go by whoever understands, and the others decide once more |
+| Step 10 is step 5 once more | With the sluice shut one pump alone empties it too, in twice the time and with the mast up | It was a repetition. Besides, the rule has to be honest: if nothing runs in, one pump is enough, and somebody would have tried it. Now the second time is a real choice: fast and dangerous, or slow and quiet |
+| The head comes out, they wait until the half is reached, then the wheel | The wheel can be had as soon as the bed is dry, after 32 s. The way from the board takes 8 to 16 | 45 s was a wait with nothing to do. Now they arrive just before the head does (25 s) |
+| The dead desk shows a picture of the water | A line says how it stands. One page, Renn's, with two short lines above it. The basin, the pipe and the hut are painted on the desk, and the page says what is painted there | No picture that has to be made out. No page more than is needed |
+| The case "with masks" opens with the screen | It is a steel case with a rubber seal, where masks were given out to those who went to dig. The screen asks, she goes, the case opens, one press takes the mask, and a line says what there was | As with the safe. Ten years under water need a reason why the mask is dry |
+| The board somewhere in the workshop, a Watcher in the middle of the room | The board at the north wall between coils of cable and a board for tools. A row of shelves parts the room, and the Watcher stands on the other side of it, at the door to the gallery | It looks like a workshop. And this board is used two or three times: a fight each time would be the puzzle then. From the south door to the board nobody sees them, measured |
+| Three pumps | Two | Two levers. A third would be a riddle without an answer |
+| | The gauge house says only what it is until somebody has read Renn's page or had the bed dry | The need comes first (section 2) |
+| "Somebody who has died with the wheel: it is back where it belongs" | It leans at its shaft in the gauge house, and "Fit" is there for the next one | They would have looked for it in the basin |
+| The second line about the board: "One lever takes more than all the others" | "One lever takes more than any other" | It takes 5, all the others 9 |
+
+### Gone through as the hardest critic
+
+| Who | What happened | What came of it |
+|---|---|---|
+| **Somebody who knows nothing, on Hard, without a mark** | They come into the basin hall, see a light in the water and a cable. It leads to the workshop. They have the board before the desk, and that is fine: lamps and heater do something at once, and the pumps are written there. The only thing that is in another part of the cave is the way to the gauge house | The heater gets a cable of its own from the board, so that there is a line to follow from the first room on. The hut is painted on the desk and named in words, and after 8 minutes the journal names it as well |
+| **Sound off, on Easy** | The pumps, the lever that goes up, the tick and the water were only heard | Each has a line, and something that moves. See the table of sounds |
+| **Dies or is taken at any step** | Levers, water, wire, sluice and the shift belong to the world and stay. The wheel leans at the gauge house after a death and stays on the ring of a captive. Half a day later the mast is up and the water back, if the sluice was open | No step has to be done again but to pull the lever. Nobody begins below the half once the sluice is shut |
+| **Killed on the bed while it is dry** | Their bag would lie in cold water a minute later | Remains are put where there is no water when the basin is full, until it is dry for good |
+| **A captive** | Nobody is ever held in the Sump, the cell is in the Tidewell. Whoever is taken here wakes there | Nothing to do. The steps behind them stay done |
+| **A game under way** | Mask in the bag, seen, put down, lost, or still laid out | Section 9. Whoever had been in the pump house keeps the old mask in its old place, and nothing is asked of them |
+| **Taps on without looking** | After the last lever, after the shift, after "Turn", and after the wheel | Nothing is offered until what was set off has happened, and the next thing takes a press of its own |
+| **Wants two things with one button** | Wheel and Judith are 1 m apart. Screen and case could have been. The desk and the spores are near each other | The wheel always comes before her. Screen and case are 4.5 m apart. At the desk the spores are out of reach |
+| **Waits** | 24 s at the basin at most the first time; about 30 s for the second half. Slow and quiet: about 70 s | The first is the moment itself. For the third nobody has to wait there: the pump house, the page and the spores are next door, and it goes on while they are out |
+| **Is done with it in passing** | Nothing outside can be used before the need. The board can be used at once, and gives light and warmth, but not the mask | As it should be |
+| **Goes into the pit with a Kept behind them** | It has one way out | It is the only place where that is so. The Hollows of the pump house are the nearest, 13 m away beyond a doorway, and go by noise. To be looked at with the automated player |
+
+### Where it all stands
+
+Columns and rows of the plan in `data/caves.ts`, counted from 0. On the map 16 is added to both. Checked with a script on a changed copy of the plan: ways, sight of the Watcher, distances.
+
+| What | Where | Note |
+|---|---|---|
+| Glow, "Look" (`sumpGlow`) | 21,15, the end of the planks | In nobody's way. Only while the water is higher than her head |
+| Heater | 17,17, on the bank beside the planks | Solid, low. New kind of decor. Warms within 3 m like a small fire, only while its lever is up |
+| Board (`sumpBoard`) | 9,10, north wall of the workshop | Solid. Tools `\|` at 8,10 and coils `]` at 10,10. The pump log stays at 8,14 |
+| Shelves | 6,11 to 6,19 | Solid and too high to see over. New kind of decor, `/`. Rows 10 and 20 stay open, so the room has two ways round |
+| Watcher of the workshop | from 6,17 to 4,12 | Sees the part west of the shelves and both tiles of the door to the gallery, nothing else within its 9 m |
+| Desk (`sumpDesk`) | 46,7, north wall of the pump house | Solid |
+| Pumps | 41,9 and 48,9. The one at 41,12 goes | Their wheels turn while their lever is up |
+| Mask | no longer at 46,14 | That tile is floor |
+| Pit | 24 to 28, rows 17 to 20 | South of the straight way from the planks to the other bank (rows 15 and 16), so that stays as long as it was |
+| Its floor | row 17: 3, 3, 4, 5, 5. Rows 18 to 20: 5 | Half metres below the floor of the cave. The bed of the basin is 2. So the steps go down eastwards along the north side, and the floor is at -1.5 m |
+| Wheel (`sumpWheel`) | 25,17 | Not solid. Within reach from the bed at 25,16 |
+| Judith | 25,18 | Her head is at +0.2 m. The water is at +0.86 when it is full, so the light is 0.7 m under it |
+| Screen (`sumpScreen`) | 28,17, the north wall of the pit | Solid |
+| Case (`sumpCase`) | 24,19, the west wall of the pit | Solid. The mask lies in it as the machete does in the safe |
+| Pipe that gushes | the rock south of 26,22 | Only to look at. Runs while the sluice is open and the water is lower than it, falls silent when it is shut |
+| Lamps `i` of the expedition | 17,10 and 34,10 in the basin hall, 7,10 in the workshop, 43,7 in the pump house | All whole. They burn while their lever is up. No wave as in the Tidewell: that moment has been had |
+| Cable | desk, 38,7, gallery, 5,8, board. A second one: board, 7,21, 16,23, heater | `cable` has to take more than one line |
+| Gauge house (`sumpSluice`) | outside, `{ place: 'gauge', dx: 1, dy: 0 }`, the east wall of the hut, at 165,124 on the island | The shaft sticks out of the blank wall on the right, and the pipe goes along its foot to the north and into the ground. Both belong to the mesh of the landmark. The door, the window and the gauge stay. Free ground beside it at 166,123 to 166,126, and nothing grows there |
+
+Stations that stand on planks, on the bed or in the pit cannot be letters of the plan, because a letter means dry floor. They get a list of their own (`sits`, a tile each), and the depth of the pit another (`pit`).
+
+### The board and the water in numbers
+
+`SUMP` in `data/puzzles.ts`. Heights in metres as everywhere on the map; the floor is at 1, the bed at 0.
+
+| | |
+|---|---|
+| The board carries | 9 |
+| Lamps, heater, pump, pump, mast | 1, 2, 3, 3, 5 |
+| The mast is up again after | 150 s, with the tick in the last 20 |
+| Water when full, a hand lower, half, dry | 0.86, 0.76, -0.35, -1.5 |
+| Sinks | 0.0265 m/s with both pumps, half of that with one |
+| Comes back | 0.02 m/s |
+| The bed is cold | while the surface is more than 0.3 above it. Below that it is like any floor |
+
+| Pumps | Sluice open | Sluice shut |
+|---|---|---|
+| None | Rises to full | Stays |
+| One | Goes to a hand below full, from either side | Sinks to dry: 178 s from full, 87 s from the half |
+| Both | Sinks to the half in 46 s and stays there | Sinks to dry: 89 s from full, 43 s from the half |
+
+With the sluice open and both pumps on: not cold any more after 21 s, her head after 25, the bed dry and the wheel to be had after 32, half after 46.
+
+### All texts, word for word
+
+Journal: section 7. Pages of Renn, Agnes and Vale: above. On the map and the button: Look, Take, Fit, Turn. The part is called "Wheel".
+
+| When | Words |
+|---|---|
+| The glow | Something shines down there. Too deep, and far too cold. |
+| Desk, before any pump has had power | The desk for the pumps. Dead. A cable runs from it into the dark. |
+| Desk, first line above Renn's page: no pump, sluice open | No pump is running. The sluice is open. |
+| one pump, open | One pump is running. As much water runs in as it takes out. |
+| both, open | Both pumps are running. The sluice is open, and more runs in. |
+| no pump, shut | No pump is running. The sluice is shut. |
+| one or both, shut, not dry | The sluice is shut. Nothing runs in any more, and the water sinks. |
+| dry | The sluice is shut, and the basin is dry. |
+| Desk, second line, always | Painted on the desk: the basin, a pipe, and at its end a hut on stilts. |
+| Board, heading | It carries 9. |
+| Board, words on the levers | Lamps, Heater, Pump, Pump, Mast |
+| Board, too much | That is too much for the board. The lever drops back. |
+| Board, the mast's lever with its wire | Somebody has wound wire around this lever, so that it stays up. |
+| Board, the button for it, and what it does | Unwind the wire. Then: The wire is off. |
+| Board, the mast's lever pulled down | You pull the lever down. The mast gets next to nothing. |
+| Board, put up again by hand | You push the lever up. The mast has its power again. |
+| Board, the mast's lever once the basin is dry | The basin is dry. The mast keeps its power. |
+| Page closed, one pump new, open | One pump is running. The water sinks by a hand, and then no more. |
+| Page closed, both new, open | Both pumps are running. The water in the basin begins to sink. |
+| Page closed, one new, shut | One pump is running. Nothing runs in any more, and the water sinks slowly. |
+| Page closed, both new, shut | Both pumps are running. Nothing runs in any more, and the water sinks fast. |
+| The mast goes up by itself, open | The mast takes its power back. The pumps stop, and the water rises. |
+| The mast goes up by itself, shut | The mast takes its power back. The pumps stop, and the water stays where it is. |
+| The water stops at the half, each time | The water sinks no further. Somewhere more is running in. |
+| At the brink of the pit while it is shut, again after 90 s | The ground ends here. It goes down steeply. |
+| The wheel | You take the wheel. It has a round hole. She does not move. |
+| Gauge house, before the need | An iron shaft, and a pipe that goes down into the hill. |
+| Gauge house, after it, without the wheel | The shaft of the sluice. Its wheel is gone. |
+| the same with the handle on the ring | Your handle turns on the round shaft and does not catch. |
+| "Fit" | The wheel sits on the shaft. |
+| "Turn" | You turn the wheel until it stops. The pipe falls silent. |
+| Gauge house afterwards | The sluice is shut. |
+| The pit is dry, to whoever is in the cave | The basin is dry. In the middle, steps go down. |
+| Case, before | A steel case with a rubber seal. It is shut. |
+| Screen, the question | Masks are given out at the change of shift. Who is on shift? |
+| Screen, names | Tobias Renn, Agnes Pell, Stefan Moll, Judith Crane, Imogen Vale, Hugh Lomax |
+| Screen, a wrong one, after the name that was tapped | Not on this shift. |
+| Screen, the right one, and its button | Judith Crane. On shift for 84,096 hours. Button: Take over the shift |
+| Page closed by itself | Judith Crane is off shift. Relieved by {name}. |
+| While she looks | She looks at you for a long time. Then she goes up the steps. |
+| "Take" at the case, for 6.5 s | Six hooks, and one mask. The case has kept it dry. |
+| Case afterwards, or in an older game | Six hooks, all of them empty. |
+| Screen afterwards, above Agnes' page | On shift for 84,096 hours. Relieved by {name}. |
+| After a death with the wheel | The wheel leans against its shaft at the gauge house. |
+| Cold water (`HAZARD_SAID`), and `PLACES.gauge` | As they are |
+
+84,096 hours are nine and a half years: from the end of September of the second year to the spring of the twelfth, which is now.
+
+### What is heard, and what is seen of it
+
+Everything new is made live, so no recording is added. Each needs a row in `SOUND_CUES` and `SOUND_ROWS`, or in `BEDS`.
+
+| Sound | What it is | Row | Without sound, on all three |
+|---|---|---|---|
+| `pumpUp`, new, live | A motor that runs up, 1.6 s | `told` | The line when the page closes. The wheel of the pump turns |
+| `pumpDown`, new, live | The same, running down | `told` | The line. The wheel stands still |
+| `pumps`, a bed of 3 s, within 14 m of a pump that runs | A hum with a slow beat | `seen`: the wheels of the pumps that turn | |
+| `tick`, new, live | The lever, in the last 20 s from once a second to four times. Only within 12 m of the board | `told` | The lever trembles and the bar beside it runs out |
+| `clack`, `drops` | Levers that hold and drop back, as in the other caves. The mast's lever that goes up by itself is a loud `clack` at the board, if that is in the picture | `told`, as now | The lever, and the lines |
+| `winds` | The wire, and the wheel of the sluice | `told`, as now | The button that fills up, the wheel that turns |
+| `safe`, a little higher | The case | `told`, as now | The lid |
+| `thin` | For as long as the lever is down | `signal`, as now: the two broken waves on Easy only | The Kept lift their heads. The line on the board |
+| `drip`, the bed of this cave | Stays. Once the basin is dry it is half as loud | as now | |
+
+- **No new sign at the edge.** None of this is a danger, and nothing of it has to be found by a mark. `SIGNAL_ROWS` stays as it is. The glow, the gush and the painted hut are things of the world and there on all three.
+- **Buzz:** `placed` for a lever that holds, `refused` for one that drops back, `treeDown` for the mast's in both directions, by hand and by itself. All are `felt` already.
+- **Nothing of this is a noise to the Kept,** as with the other boxes. The thin note is the price.
+
+### In what order to build it
+
+Each part is whole and can be tested before the next.
+
+1. **The water.** `systems/water.ts` with the height from the clock, `SUMP`, the state, version 22 with its migration and fixtures, the pit in the map and its shutting. Everybody who asks for cold ground asks the new function. Nothing to be seen yet but in tests: every height after a reload, a day's leap, and with each change in the middle of a movement.
+2. **The picture of it.** Surface, floes, bed, pit, gush, glow. Pictures at full, half and dry from all four sides, with the player on the bank, on the bed and in the pit.
+3. **Steps, levers, board page, desk.** The test that walks every order, with the wheel that leans at the gauge house.
+4. **Gauge house** with the need, its model and the walks of section 2 from all sides.
+5. **Judith, screen, case, mask.** Then the camp.
+6. **Sounds, rows, journal, map, signal.**
+7. **The room:** shelves, Watcher, lamps, heater, cable, the third pump.
+8. **Automated player,** budgets, GAME_DESIGN sections 9 and 10, ARCHITECTURE (water), BUDGETS, DECISIONS, and section 15 of this document.
+
+### What to watch
+
+- **Who asks for cold ground today:** `needs.ts`, `player.ts`, `keptMove.ts` (twice), `keptArrive.ts`, `hazards.ts`, `remains.ts`, and `memory.ts` of the automated player. One that is forgotten freezes somebody on dry ground. Ways of the Kept that were worked out with the cold have to be worked out anew when the bed stops or begins to be cold, not at every height.
+- **The pit is shut by `sim.blocks` and in `path.ts`,** as the doorway of the Rootcellar is (`isBarred`), and for the same people: player, Kept, drops, arrows that fall, remains. `fitToMap` has to know it too: somebody may have saved while wading across just there.
+- **Leaps of the clock** (sleep, the cell, the end): the mast goes up at *its* tick, not at the first one after the leap. The height is worked out to there, and from there on with the new pumps.
+- **The thin note ends with the lever,** by hand too. It never adds to one that is under way from elsewhere, and if the crystal is out one day, the lever does not bring the note back.
+- **Below her head nothing of Judith is drawn** while the surface is above it, or she would show through the water as a whole figure. The glow is a soft spot on the surface.
+- **She is a peaceful one like Hugh** (`PEACEFUL`), with a type of her own. All that says "steward" has to be asked again whether it means Hugh or "one of these". She blocks nobody: on steps one tile wide that would shut somebody in.
+- **Coat.** Hers hangs in the Rootcellar with the mud on it. She wears waders and an oilskin jacket here, not a shirt: only Stefan is without one (section 6).
+- **The case is a gate with a safe** (`GATES`), so nothing may say what is in it: no glint, no name on the button, no word about a full bag before it is open. Agnes' page does say it, and that is meant.
+- **After "Take over the shift"** neither screen nor case offers anything for the 6 s until the lid is up, and the line at the case stays for its 6.5 s (#250).
+- **The mask has to have floor on all eight sides** by a test for what lies in caves. It is inside the case now, as the machete is in the safe.
+- **Looking into the pit has only been reckoned, not seen.** The picture looks down at 38 degrees, so a wall 1.5 m high hides 1.9 m of the floor behind it, as the rock of every cave does. From two of the four sides the steps or the case stand behind it for somebody up on the bed. Look at that first, in part 2. If Judith or the wheel cannot be made out, make the pit half a metre less deep and not wider.
+- **What the test in `terminals.test.ts` asks** holds for all lines above: at most 17 words, whole sentences, no order. The name before "Not on this shift." and the words on the levers are put there by the page.
+- **The 150 s** go by metres and not by people. Measure them with the automated player, and ask in the playtest.
+- **Draw calls:** 28 in this cave now. Estimated 12 to 14 more. Outside none: gauge house and camp are remade when they change, as the tower is.
+- **Her place at the camp** is on the cases at its east side, by day, from the day after. Part of the mesh of the camp, left out at night.
 
 ## 6. The Choir: remembering, then listening
 
@@ -286,6 +479,15 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 
 **What this changes in what is there:** the note "Six coats" keeps its text, but its name and its line become "Coats on hooks" and "The name tags are cut out", and its model shows five coats and the handle. In February of the fourth year there were six. The doorway from the stalls gets the knot, and the desk stands beside it.
 
+**What changes here because of the Sump** (#207). Nothing in the steps, but whoever builds this cave should know:
+
+- The player has pulled the mast down with their own hand before, for 150 s and not 240, once or twice. The silence of step 9 has to be told apart from that: there the note was thin, here it is gone.
+- If the lever in the Sump is down when the crystal comes out, `gone` wins. When that lever goes up again it does not bring the note back. And nothing has to be pumped any more by then, so the lever stays up for everybody who has finished there.
+- The line at the gauge house, "Your handle turns on the round shaft and does not catch", has made them look at the shape of a pin. The hatch has the square one.
+- Judith wears waders and an oilskin jacket, in the pit and at the camp, because her coat hangs in the Rootcellar with the mud as high as the belt. So it is still true that only Stefan sits in his shirt.
+- The name of the one on shift was asked for with six names on a page. Which coat is whose must not be asked in the same way.
+- "Mast" and its picture are known from the board. The waves of the signal's mark are not, on Normal and Hard: the scope must not lean on them.
+
 ## 7. Nobody is stuck in silence
 
 **The journal** has one line about the cave under the goal. The first is there as soon as the state is reached. The second takes its place after 8 minutes of play without a new step, counted only while the player is in that cave or has been to one of its stations that day. It is never an order.
@@ -303,13 +505,17 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 | 5 | A box hangs from the tower. The winch has no handle. | Six hooks in the Rootcellar, and five coats. |
 | 7–8 | You have spare fuses. | There is a gap in the box where the old one burnt. |
 | 9 | The bell works. It has a long and a short ring. | The man in the doorway has a rhythm of his own. |
-| **Sump** 1–2 | Something shines at the bottom of the basin. | The pumps are off, and the water comes from somewhere. |
-| 3–4 | The board carries 9, and both pumps are too much. | One lever takes more than all the others. |
-| 5 | That lever has the mark that you have been following. | It has wire around it. Wire can be unwound. |
-| 6–8 | The water stops half way, because more runs in. | The wheel of the sluice lies where somebody threw it. |
-| 9 | You have the wheel of the sluice. | A pipe goes into the hill below a house on stilts. |
-| 10 | The sluice is shut. There is still water in the pit. | Nothing runs in any more. The pumps would do it now. |
-| 11 | The screen asks who is on shift. | Somebody has stood there since the water came. |
+| **Sump** 1–2: has looked at the glow or the desk | Something shines at the bottom of the basin. | The pumps are off, and the water comes from somewhere. |
+| 3–4: has looked at the board | The board carries 9, and both pumps are too much. | One lever takes more than any other. |
+| 5: has tapped the mast's lever, wire still on | The lever for the mast is up, and wire holds it there. | Wire can be unwound. |
+| 5: wire off, never pulled | The wire is off the lever for the mast. | Without the mast the board has room for both pumps. |
+| 6: pulled, the bed was never dry yet | The water sinks as long as both pumps run. | The board has room for both pumps only while the mast is down. |
+| 7–8: the bed was dry, no wheel yet | The water stops halfway, because more runs in. | The wheel of the sluice lies where somebody threw it, in the basin. |
+| 9: wheel on the ring | You have the wheel of the sluice. | A pipe goes into the hill below a house on stilts. |
+| 9: wheel at the shaft, fitted or after a death | The wheel of the sluice is at the gauge house. | The sluice is still open. |
+| 10 | The sluice is shut. There is still water in the basin. | Nothing runs in any more. One pump would do now, and two are faster. |
+| 11: dry, screen not read | The basin is dry. Steps go down in the middle. | Somebody stands at the bottom, beside a screen. |
+| 11: screen read | The screen asks who is on shift. | Somebody has stood there since the water came. |
 | **Choir** 1–2 | The root has shut the last door. The man at the radio lets nobody near it. | All of them still have a coat. He does not. |
 | 3–4 | Five coats hang in the Rootcellar, without names. | Somebody rubbed the place where his name was, for two days. |
 | 6 | The desk can hear, but not speak. A part is missing. | It went into the beacon. |
@@ -318,7 +524,7 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 
 **The rhythm, the count and the coats** that somebody has looked at stay in the journal as pictures, so that nobody has to write anything down, and the next survivor has them.
 
-**The signal** goes on leading to the cave whose gear is still to be had, and inside it to the thing itself, now in its safe, its cellar or its pit. It never says what that is. In the Choir it leads to the knot. It never leads to a station, inside or outside: that would solve it.
+**The signal** goes on leading to the cave whose gear is still to be had, and inside it to the thing itself, now in its safe, its cellar or its pit, also while that is under water. It never says what that is. In the Choir it leads to the knot. It never leads to a station, inside or outside: that would solve it.
 
 **The map** gets a small mark for each station that somebody has looked at: a ring while something is to be done there, a full dot when it is finished.
 
@@ -330,12 +536,14 @@ One page for all stations: a dark panel, the thing itself on the side away from 
 |---|---|
 | Count (Tidewell) | Three drawings side by side, 150 px wide. Under each a figure 40 px high between two arrows of 64x56. "Report", 200x64, below on the right |
 | Bell (Rootcellar) | Above, four empty places. Below, a wide button with a long bar and a narrower one with a short bar, 180x96 and 120x96. The fourth ring sends it. Shape tells them apart, not colour |
-| Board (Sump) | Five levers of 72x150, each with a picture above it and a bar below it. Along the top one long bar with a thick line at 9 and the sum as a figure. A lever is tapped, not dragged |
-| Shift (Sump) | Six names, two rows of three, 200x64 |
+| Board (Sump) | Five levers of 72x150, at 568x260 of 72x96. Above each a picture of the thing itself (bulb, heater, pump, pump, mast) and its word, below it a bar as long as what it takes. Along the top one long bar with a thick line at 9 and the sum as a figure. A lever is tapped, not dragged. One line of words under the long bar says what the last tap did. While there is wire on the mast's lever, "Unwind the wire", 220x56, stands away from the levers, so that a thumb that goes on tapping meets nothing. While that lever is down a second bar beside it runs out. What was set off is seen and heard when the page is closed |
+| Shift (Sump) | First Agnes' page, with "Go on", and "Newer" to Vale's. Then the question and six names, two rows of three, 200x64, at 568x260 of 168x52. After a wrong name the line changes and nothing else. After the right one only "Take over the shift", 260x64, on the side away from where the name was. It closes the page by itself |
 | Desk (Choir) | The scope takes the upper half. "Lower", 180x110, under the thumb. "Stand up", 120x56, away from it. Five notches show how far down it is |
 | To read | As the notes, but green on black with a coarse frame, 17 px, contrast above 7:1. With "less flashing" the lines do not flicker |
 
-Wiping, winding, fitting and unwinding are done with the context button, held, with its usual ring that fills up. There are no gestures to discover.
+The desk in the pump house has the page "To read", with its two short lines above it. Everything else in the Sump is done in the room, with one press and a line: the glow, the wheel, the sluice, the case.
+
+Wiping, winding, fitting and turning are done with the context button. One press is enough, and its usual ring fills up (section 15). There are no gestures to discover.
 
 | What is heard | What is seen instead |
 |---|---|
@@ -344,7 +552,8 @@ Wiping, winding, fitting and unwinding are done with the context button, held, w
 | Hugh's spoon | A high or a low swing, a wide or a narrow ring |
 | The bell, the supper | Rings from the bell; the Kept come |
 | The thin note | The two waves of the signal's mark, thin and broken, without the arrow, for as long as it lasts |
-| The ticking lever | It trembles, and a bar beside it runs out |
+| The ticking lever, and the mast that comes back | It trembles, and a bar beside it runs out. A line says that the pumps have stopped and what the water does |
+| The pumps, the water that runs in | Wheels that turn, a gush from the wall, and a line for each change. The whole table is in section 5 |
 | The silence | The mast goes dark from the top. The mark is an empty circle |
 | The song | The two lines. It can be played without any sound |
 
@@ -355,12 +564,41 @@ Wiping, winding, fitting and unwinding are done with the context button, held, w
 ```
 puzzles: {
   tidewell?: { steps: string[], since: number },   // names of what is done; tick of the last step
-  sump?: { steps: string[], since: number, water: 'full'|'half'|'dry', mast: number, up: string[] },
   ...
 }
 parts: { [part]: 'held' | 'fitted' }               // not in it: where it belongs
 thin: { until: number, gone: boolean } | null
 ```
+
+**The Sump: version 22** (migration from 21). Its puzzle has the same record as the others, and what moves by itself stands beside it, as the supper does:
+
+```
+puzzles.sump = { steps: Record<step, tick>, seen, idle, day, noted, open, by }
+sump: {
+  up: ('lamps' | 'heater' | 'pumpA' | 'pumpB' | 'mast')[],   // levers that are up; at first ['mast']
+  mast: number | null,                                       // tick at which its lever goes up by itself; null while it is up
+  water: { from: number, since: number },                    // height in metres at a tick; at first 0.86 and 0
+}
+parts.wheel: 'held' | 'fitted'                               // as all parts
+```
+
+How high the water stands now follows from `water`, the pumps in `up` and whether `sumpShut` is done. Both are written down anew whenever one of these changes, and at no other time.
+
+| Step | Needs | Done by |
+|---|---|---|
+| `sumpPump` | | The first pump whose lever holds. From then on the desk has light |
+| `sumpWire` | | "Unwind the wire" |
+| `sumpMast` | `sumpWire` | The mast's lever, the first time |
+| `sumpHalf` | `sumpMast`, `sumpPump` | The water (`by: 'water'`), as soon as the bed is dry. It stays done when the water comes back; "Take" still asks for a dry bed |
+| `sumpWheel` | `sumpHalf` | "Take", gives the wheel |
+| `sumpFit` | `sumpWheel` | "Fit", takes the wheel from the ring, or from where it leans after a death |
+| `sumpShut` | `sumpFit` | "Turn", 4 s. For good |
+| `sumpDry` | `sumpShut`, `sumpPump` | The water. For good: the pit is open from here on |
+| `sumpShift` | `sumpDry` | "Take over the shift". The step of the gate |
+
+`noted` has a bit for each of these: the mast's lever tapped while there was wire on it, Renn's page read, the screen read, the case looked at with no room in the bag. The stations `sumpGlow`, `sumpBoard`, `sumpDesk`, `sumpWheel`, `sumpSluice`, `sumpScreen`, `sumpCase` come at the end of the list, because saved games know them by their place in it. Board, desk, sluice and screen have a mark on the map, the sluice under the pin of the gauge house and only after the need.
+
+Fixtures from version 21: mask in the bag; mask laid out and pump house never entered; pump house entered and mask left there; mask put down somewhere else; standing at 25,18 of the plan in the water; standing where a shelf is now; killed in the Sump with the bag in the basin; the Watcher of the workshop put down, and not.
 
 What the seed decides (lamps, rhythm, order of the coats) is worked out from it and not saved. Backups are games of an older version and go the same way.
 
@@ -370,16 +608,18 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 |---|---|
 | Has the machete | The safe is open, with the rifles in it. All else can still be played, for the pages and the button in the cell |
 | Has the pick | Hugh sits at the table from the start. The bell still wants its power |
-| Has the mask | The case in the pit is empty. The pit still has the pages, and Judith |
+| Has the mask, has ever had it, was told that there is no room for it, has been in the pump house (room 3) or is standing there, or has opened anything behind the spores | The case in the pit is empty from the start. The pit still has the pages, and Judith. A mask that nobody took lies on in the pump house where it always was, and one that has to go back to where it came from goes back there, not into water |
 | Has seen the last room | The knot is open. Stefan still sits at the desk |
-| Mask laid out but not taken | It moves to the pit, and the goal says "There is something in the Sump that you will need", as now |
+| Mask laid out, and nobody has been near it | It moves into the case, and the goal says "There is something in the Sump that you will need", as now |
+| Anybody, or a bag, in the basin where the pit is, or where the shelves, the board, the desk or the heater stand now | Is put where there is room, as after any change of a map |
+| The Watcher of the workshop | Keeps watch at his new post. If he was put down, he stays down |
 | The story is over | All gates are open, and the thin note does nothing any more |
 
 **Nothing required can be lost** has a check today (`required.ts`, and on its own `gearWrong` in the bot). Both learn one thing: gear behind a gate is within reach if every step that is still to do is. The steps with what they need are data, so one test goes through *every* order of all steps, with a death after each, and asks that the end can still be reached. That is a few thousand states and takes no browser.
 
-**Water in the Sump** is the one hard piece. Maps never change while they are played. The Sump gets three versions of its map (full, half, dry), made from the same plan by a table of replacements, and the state says which one counts. They change behind a slow movement of the surface. Ways of the Kept are worked out anew with each.
+**Water in the Sump** is the one hard piece. Maps never change while they are played, and this one does not either: it has the pit in it from the start, and one fingerprint. The water is a height that follows from the clock (section 5), and two things ask for it: the picture, which moves the surface, and one function that says whether the bed is cold now. The pit is shut like the doorway of the Rootcellar until `sumpDry` is done. So what can be walked on changes once, and only to more.
 
-**The automated player** gets a layer of its own, `puzzles`, between `needs` and `goals`. It uses the same buttons and may know only what `view.ts` gives it, which grows by: stations in sight and what they show, lamps in sight and whether they burn, a swing of the spoon that it sees or hears, the open page, the two lines. The chains as such it may know, as it knows today that a machete cuts growth. It counts the lamps by walking round, and picks the coat by its words. It goes on finishing 20 of 20, also with a death forced at a random step.
+**The automated player** gets a layer of its own, `puzzles`, between `needs` and `goals`. It uses the same buttons and may know only what `view.ts` gives it, which grows by: stations in sight and what they show, lamps in sight and whether they burn, a swing of the spoon that it sees or hears, the open page, the two lines. The chains as such it may know, as it knows today that a machete cuts growth. It counts the lamps by walking round, and picks the coat by its words. It goes on finishing 20 of 20, also with a death forced at a random step. For the Sump it may know besides: how high the water looks, which levers are up and what each takes, whether water gushes in, and what the lines say. It does the sum itself. Its time for this cave goes from 270 s to about 420. What it remembers of cold ground has to be the ground as it is now.
 
 **Statistics (#202):** the name of each step and the time since the last one, nothing else. That shows where people stop.
 
@@ -393,6 +633,8 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 | Models | Box with lever (3 caves), screen (3), cable, panels, safe, bell and table, winch with tin box, board, pump desk, wheel, case, radio desk, hatch, knot, apron, headset; about 18 | Box, screen, cable |
 | Sounds | About 12: clack, bang, hum, wipe, winch, bell, safe, pumps, tick, headset, crystal, knot. The hum, the bell and the song are made live | |
 
+**The Sump alone:** one new system (`systems/water.ts`) and one type of calm person; no more than three pages of text, all written; models for board, desk, heater, shelf, wheel, case, a screen as in the Tidewell, shaft and pipe at the gauge house, Judith in the pit and at the camp; three new sounds and a bed of 3 s, all live. Draw calls in this cave from 28 to about 42, estimated.
+
 **Budgets.** Caves now draw 20 to 28 calls and the last room 55 to 63, of 180, so there is room inside. Outside there is not: the heaviest scene has 177. So everything outside goes into the mesh of the landmark that it belongs to, also if it stands 20 m away from it, as the panels and their cable do. Memory for sounds stands at 13.3 of 16 MB, so new recordings may have 10 s together, and whatever is a tone is made live. Download size has to be measured with the first issue.
 
 **In the order of work:** the shared part with the Tidewell is about a third of everything, the Sump the largest of the others because of the water, then the Choir, then the Rootcellar.
@@ -405,11 +647,11 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 |---|---|---|---|---|---|---|
 | Tidewell | 1.3 | +0 / 1.3 / 4 | 1 / 1.5 / 2 | 1 / 3 / 7 | 0.5 / 2 / 4 | **4 / 9 / 18** |
 | Rootcellar | 2.3 | +0 / 2.3 / 7 | 2 / 3 / 4 | 2 / 6 / 14 | 1 / 4 / 9 | **7 / 18 / 36** |
-| Sump | 2.6 | +0 / 2.6 / 7.5 | 3 / 4 / 6 | 3 / 8 / 16 | 1 / 4 / 9 | **10 / 21 / 41** |
+| Sump | 2.1 | +0 / 2.1 / 6 | 2 / 3.5 / 6 | 3 / 8 / 16 | 1 / 4 / 9 | **8 / 20 / 39** |
 | Choir | 2.5 | +0 / 4 / 11 | 2.5 / 4 / 7 | 2 / 7 / 16 | 1 / 4 / 10 | **8 / 21 / 47** |
-| All | 8.7 | | | | | **29 / 69 / 142** |
+| All | 8.2 | | | | | **27 / 68 / 140** |
 
-The straight way is at a quiet walk (2.2 m/s) in caves and at a walk outside. About a tenth goes away again, because people do things on the way that they would have done anyway. With that the first playthrough grows from about 1.5 / 2.6 / 4.8 hours to about **2.0 / 3.6 / 6.9 hours**. The middle then lies in the 3 to 5 hours of the brief.
+The straight way is at a quiet walk (2.2 m/s) in caves and at a walk outside. The Sump was worked out once more for #207: about 300 m instead of 366, one pull of the lever for quick people and two for the others, and less waiting, because the wheel comes dry before the half is reached. Thinking and trouble were left as they were, although the Watcher in the workshop does not have to be fought any more. About a tenth goes away again, because people do things on the way that they would have done anyway. With that the first playthrough grows from about 1.5 / 2.6 / 4.8 hours to about **2.0 / 3.6 / 6.9 hours**. The middle then lies in the 3 to 5 hours of the brief.
 
 An hour more is about eight more days. That means eight more nights, more food, and later raids for the same place in the story. So #40 has to look at raids by day once more when the Rootcellar is in, or the puzzles make the island harder without anybody having wanted it.
 
