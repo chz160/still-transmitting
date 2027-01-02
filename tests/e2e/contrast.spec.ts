@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
-import { contrasts, LEAST, weakOf } from '../helpers/contrast.ts';
+import { contrasts, LEAST, PICTURED, weakOf } from '../helpers/contrast.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
 
@@ -24,7 +24,7 @@ for (const [group, screens] of Object.entries({ play, 'more of play': more, cave
       await show(page, screen, { lessFlash: screen.sees?.includes('.health.struck') ?? false });
       const words: string[][] = [];
       for (const behind of ['white', 'black']) {
-        const all = await contrasts(page, behind);
+        const all = await contrasts(page, behind, screen.name);
         read += all.length;
         words.push(all.map((d) => d.text));
         expect.soft(weakOf(all), `${screen.name}, over ${behind}`).toEqual([]);
@@ -43,7 +43,7 @@ test('the words on the title page stand out on every phone and in a wide font, w
     for (const screen of PAGE_SCREENS.filter((s) => s.name.startsWith('title'))) {
       await show(page, screen);
       expect.soft(await audit(page, { inset: NOTCH }), `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
-      expect.soft(weakOf(await contrasts(page, 'white')), `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
+      expect.soft(weakOf(await contrasts(page, 'white', `${screen.name}, ${width}x${height} ${font}`)), `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
     }
   }
 });
@@ -122,5 +122,18 @@ test('the measure itself: what is weak stays weak, whatever a second look says, 
   const all = await contrasts(page, 'black');
   expect(weakOf(all)).toEqual([expect.stringMatching(/^"always pale" 1\.\d\d$/), expect.stringMatching(/^"gone for a moment" 1\.00, but \d\.\d\d when it was drawn again$/)]);
   expect(all.find((d) => d.text === 'plain')).toEqual({ text: 'plain', ratio: expect.any(Number) });
-  expect(info.attachments.map((a) => a.name)).toEqual(['first inked', 'first bare', 'second inked', 'second bare'].map((n) => `weak over black, ${n}`));
+  expect(info.attachments.map((a) => a.name)).toEqual(['first inked', 'first bare', 'second inked', 'second bare'].map((n) => `weak: the page, over black, ${n}`));
+});
+
+test('the measure itself: with very much weak every line is named, and only the first screens have their pictures', async ({ page }, info) => {
+  await stage(page);
+  const names = Array.from({ length: PICTURED + 2 }, (_, i) => `screen ${i + 1}`);
+  const named: string[] = [];
+  for (const name of names) {
+    await page.evaluate((name) => void (document.querySelector('#app')!.innerHTML = `<p style="margin:0;font:20px sans-serif;background:#888;color:#777">${name}</p>`), name);
+    for (const behind of ['white', 'black']) named.push(...weakOf(await contrasts(page, behind, name)));
+  }
+  expect(named.map((n) => n.split('"')[1])).toEqual(names.flatMap((n) => [n, n]));
+  // Of each of them both, over white and over black.
+  expect(info.attachments.map((a) => a.name.split(',')[0])).toEqual(names.slice(0, PICTURED).flatMap((n) => Array<string>(8).fill(`weak: ${n}`)));
 });
