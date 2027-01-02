@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wrongWith } from '../../src/bot/check.ts';
-import { HINT_AFTER, LEVER_IDS, LEVERS, NOTED, PARTS, PUZZLE_LINES, SHIFT, STATIONS, SUMP, THIN, type LeverId, type StationId } from '../../src/data/puzzles.ts';
+import { HINT_AFTER, LEVER_IDS, LEVERS, NOTED, PARTS, PUZZLE_LINES, SAID, SHIFT, STATIONS, SUMP, THIN, type LeverId, type StationId } from '../../src/data/puzzles.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { seal, openSave } from '../../src/sim/save.ts';
@@ -20,6 +20,7 @@ import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { G, heightAt, type Area } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
+import { deskSays, pumpsSay, SAID_BEFORE, springsSay, staysFor, stationSays } from '../../src/ui/stationSays.ts';
 import { standAt } from '../helpers/build.ts';
 import { armed, captive, untilCell } from '../helpers/captive.ts';
 import { atMouth, goTo, hold, pull, pumpBoth, relieve, setClock, toPit, toShut, toWheel, wait, work } from '../helpers/puzzler.ts';
@@ -652,6 +653,56 @@ describe('whoever is on shift', () => {
     leap(sim, 480);
     expect(isOffDuty(sim)).toBe(true);
     expect(reload(sim).state).toEqual(sim.state);
+  });
+});
+
+describe('what is said', () => {
+  it('of a pump tells what it does to the water, and what of it lasts', () => {
+    const sim = inside();
+    goTo(sim, 'sumpBoard');
+    expect(pumpsSay(sim, 0)).toBeNull();
+    pull(sim, 'pumpA');
+    expect([pumpsSay(sim, 0), deskSays(sim)]).toEqual(['runsOneOpen', 'oneOpen']);
+    // Whoever had it running before hears nothing of it again.
+    expect(pumpsSay(sim, 1)).toBeNull();
+    wait(sim, 20);
+    expect(pumpsSay(sim, 0)).toBe('oneOpen');
+    pull(sim, 'wire', 'mast', 'pumpB');
+    expect([pumpsSay(sim, 1), deskSays(sim), springsSay(sim, true)]).toEqual(['runsBothOpen', 'bothOpen', 'backOpen']);
+    expect(springsSay(sim, false)).toBe('back');
+    pull(sim, 'pumpA', 'pumpB');
+    expect([pumpsSay(sim, 2), deskSays(sim)]).toEqual([null, 'noneOpen']);
+    toShut(sim);
+    sim.state.sump.up = ['lamps'];
+    expect([deskSays(sim), springsSay(sim, true)]).toEqual(['noneShut', 'backShut']);
+    sim.state.sump.up = ['lamps', 'pumpA'];
+    expect([pumpsSay(sim, 0), deskSays(sim)]).toEqual(['runsOneShut', 'someShut']);
+  });
+
+  it('of the shaft does not sound as if there were something to do, until somebody knows what for', () => {
+    const sim = atMouth({ cave: 'sump' });
+    expect(stationSays(sim, 'sumpSluice', 'Look')).toBe('shaft');
+    expect(SAID.shaft).not.toMatch(/wheel|sluice|gone/i);
+    goThrough(sim, 'sump');
+    toWheel(sim);
+    expect(stationSays(sim, 'sumpSluice', 'Fit')).toBe('fitted');
+    sim.state.parts = {};
+    expect(stationSays(sim, 'sumpSluice', 'Look')).toBe('sluice');
+    sim.state.parts.handle = 'held';
+    expect(stationSays(sim, 'sumpSluice', 'Look')).toBe('sluiceHandle');
+  });
+
+  it('of the case stays long enough to be read, and a thumb that taps on is not told less over it', () => {
+    const sim = inside();
+    expect(stationSays(sim, 'sumpCase', 'Look')).toBe('case');
+    toPit(sim);
+    work(sim, 'sumpScreen');
+    relieve(sim);
+    wait(sim, SUMP.shift.lid + SUMP.shift.opens + 1);
+    expect(stationSays(sim, 'sumpCase', 'Take')).toBe('caseFull');
+    expect(stationSays(sim, 'sumpCase', 'Look')).toBe('caseLeft');
+    expect(SAID_BEFORE.caseLeft).toBe('caseFull');
+    expect(staysFor('caseFull')).toBeGreaterThan(staysFor('case'));
   });
 });
 

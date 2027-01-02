@@ -3313,7 +3313,7 @@ button.tile {
     line-height: 20px;
   }
   .levers {
-    gap: 6px;
+    gap: 4px;
   }
   .levers button {
     min-height: 0;
@@ -3321,6 +3321,10 @@ button.tile {
   }
   .levers svg {
     height: 24px;
+  }
+  /* Bold it is wider than its lever on a phone with a wide font. */
+  .levers b {
+    font-weight: 400;
   }
   .track {
     min-height: 34px;

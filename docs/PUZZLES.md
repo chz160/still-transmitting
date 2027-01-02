@@ -3,7 +3,7 @@
 > **SPOILERS. This document gives away every puzzle, every solution and part of the story.**
 > If you want to play Still Transmitting and find things out for yourself, stop here. That goes for you too, Noah, if you want to be surprised: the questions for you are in section 14, and they give nothing away.
 
-Design for #203. **The shared part, the Tidewell (#205) and the Rootcellar (#206) are built; what became different there, and why, is in section 15.** The Sump is next: section 5 and what belongs to it elsewhere was gone through once more for that (#207), and is the plan to build by. The Choir is not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17, and for the Sump at 21.
+Design for #203. **The shared part, the Tidewell (#205), the Rootcellar (#206) and the Sump (#207) are built; what became different there, and why, is in section 15.** The Choir is not built yet. Numbers are first values, to be tuned in `src/data/puzzles.ts`. "Now" means the game at save version 17, and for the Sump at 21.
 
 ## 1. In short
 
@@ -845,3 +845,47 @@ Noah could not tell why there was a cage in the middle of a room. So the room is
 - Whether people see that he taps the same thing over and over, or take him for a guard with a habit. The second line in the journal says it.
 - Whether the sixth hook is seen. The button finds it from 1.7 m, and it glints.
 - Whether anybody sits down. Nothing tells them that it is good for something, because it is not.
+
+### The Sump (#207)
+
+**What the player finds**
+
+| Design | Built | Why |
+|---|---|---|
+| What runs in comes from the south wall of the basin | From the north wall, and a thin stream crosses the bed from there to the pit | The camera looks at north walls and at the backs of south walls. On the south side nobody could have seen it |
+| Ice closes the basin at its edge | It lies as before while the water is high, and is pressed flat and gone between 0.3 m and nothing over the bed. There is none over the pit | Blocks of ice left standing on a dry bed would have looked like something to walk on |
+| The bed is as dark as the water | Wet silt, lighter than the water and than the rim | On the old one nobody could see from the planks that there was ground again |
+| Cold below the chest | From 0.3 m down to nothing the bed is like any shallow water: slow, and no colder than that | Nobody gets cold from wet feet in the other caves either. Nothing is ever neither |
+| The pit | Barred until the last of the water is gone, and told of at its edge: "The ground ends here. It goes down steeply." Once in 90 s, and not in the first 90 s after the wheel has been taken, which lies right beside it | The line about the wheel would have gone under it |
+| The lever of the mast goes up, and both pumps drop out | They drop out if the board is over 9 then. With one pump, or a pump and the lamps, all of it fits, and the line is only "The mast takes its power back." | The board carries 9 whoever puts the lever up. Put up by hand with both pumps on, it is the one that is too much and drops back, as any other would |
+| The time that the lever has left is a second bar over the board | It stands beside that lever, and so do the ticks: they are heard while the board is in the picture | It belongs to that one lever. Ticking from elsewhere would need a mark at the edge, and a mark says that somebody is coming |
+| The pumps start with a sound from where they stand | Dull and from no side, when the page is closed, with a line that says what they do to the water | They stand in another part of the cave. Whoever goes there sees the wheels turn |
+| Renn's text at the desk, with a line about the water above it | One paragraph above the page: how the water stands, and what is painted on the desk | Two of them made the page scroll at 915x412 |
+| One pump: "sinks by a hand, and then no more" | So it does, and it says so when the pump is put on. If the water stands lower than that already it says "As much water runs in as it takes out." | The first would have been untrue there |
+| "She looks at you for a long time. Then she goes up the steps." 1.2 s after the shift | At 4.4 s, when she goes | Before that the line about who has relieved her is there, and one would have covered the other, and both of them her |
+| "Relieve" | Its own page with her name, the hours and one button, and "Back" on it | The one thing here that nobody can take back gets a press of its own. Until then nothing has happened |
+| The mast, and the thin note | While the player is in another place the note is thin and no line comes when the lever goes up | The line speaks of pumps and water that nobody sees there |
+| The wheel turned off the gauge house | If somebody dies with the wheel on their ring, it leans where it lay. The step stays done, and whoever comes next has it back | As with the handle and the fuse |
+| "Look" at the shaft before anybody needs it | "An iron shaft, and a pipe that goes down into the hill." It makes no mark on the map, and the journal says nothing of it | See "The need comes first" in section 2 |
+
+**Judith.** She is none of the Kept in the list of them. Where she is follows from the tick of the last step alone, so nothing of her is saved, nobody can strike her, lose her or walk into her, and a game that is opened while she walks has her where she would be. Only from behind does she hide a part of the player while both stand before the screen. At the camp, from the next day on and by day, she sits on the lower of the cases in the sun. There she is a part of the mesh of the camp and costs no draw call.
+
+**The water** is one height, worked out from where it stood when something last changed and from the clock (`systems/water.ts`). So it is right after a reload, a night in the camp or a day in the cell, and nothing is counted up. The map of the cave never changes, and whoever wants to know what is underfoot asks `groundNow`: the cold, the speed, the steps, what the Kept would rather go round, the warning, the automated player. The only thing that ever changes about what can be walked on is the pit, once, and only to more. Nobody is ever over ground that goes under while they stand there but for the bed itself, which was water that could be crossed from the start.
+
+**What is the longest wait?** From the brim to the bottom of the pit it is 178 s with one pump and the sluice shut, and 89 s with both. Nobody has to be there for it.
+
+**Three pages.** The board, the screen with its two texts, and the question. All else is taken, fitted, turned and opened in the room with one press and a line. For the 6 s after the shift nothing is offered at the case or at the screen, and after the mask has been taken the line stays 6.5 s and the screen has nothing to say for as long (#250).
+
+**Games from before** (save version 22, from any version before). Whoever has the mask, has had it, has laid it down, or was told that their bag is too full for it, keeps it, and the case is open and empty. Whoever has died with it finds it in their bag. Where the mask still lies in the pump house it stays there, as the case does not hold two: what has been seen is not taken away. For everybody else it is in the case, and the signal and the goal lead to the cave, not to a place in it. Somebody or something that lay where the shelves, the board or the pit are now is put where there is room. The fixtures are games saved with the version before (`tests/fixtures/before-sump`).
+
+**No dead end.** `tests/sim/sump.test.ts` goes from the first state through everything that can be done in every state that this leads to, until nothing new comes up, with deaths, nights, leaving the cave and the timer among the things that can be done, and finishes the cave from every one of them. Being taken alive after each step is tried on its own.
+
+**What the automated player needed.** It does not know how long the water takes and looks at it from the planks, so a place where somebody stands and waits for more than a minute is not a game that has come to a stop any more: 50 s of waiting do not count towards the 60 after which it is one. It finds the gauge house by going where the picture on the desk says, and the pit by the steps.
+
+@@BOT@@
+
+**Still not sure**
+- Whether people see that the board is a sum. The figure at its end and the bars say it, and no line does.
+- Whether the way from the picture on the desk to the gauge house is found without the journal, which names it after 8 minutes.
+- Whether "You cannot relieve somebody who is not on shift" is understood from the two pages, or only tried out. Six names can be tried in a few seconds, and that is as it should be: nobody is stuck there.
+- Whether she is a person by the time that she walks past, or a figure from a machine.

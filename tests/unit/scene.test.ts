@@ -4,7 +4,7 @@ import { applyPose, restPose, type Pose } from '../../src/render/anim.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { Figure, KEPT_OUTFIT, personGeometry, PLAYER_OUTFIT, type Outfit } from '../../src/render/models/people.ts';
 import { PropsView, type View } from '../../src/render/props.ts';
-import { CHUNK, meshChunk, TerrainView } from '../../src/render/terrain.ts';
+import { CHUNK, meshChunk, TerrainView, WATER_Y } from '../../src/render/terrain.ts';
 import { rangesOf } from '../../src/render/voxel.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { createArea, G } from '../../src/sim/world/area.ts';
@@ -131,6 +131,47 @@ describe('ground around the player', () => {
     // One block of ground, and perhaps its water.
     expect(pieces(view) - before).toBeGreaterThan(0);
     expect(pieces(view) - before).toBeLessThanOrEqual(2);
+  });
+
+  it('keeps its water when that sinks, and has it meshed anew only where ground comes out of it', () => {
+    const basin = createArea('test', 16, 16);
+    basin.height.fill(3);
+    for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) Object.assign(basin.height, { [y * 16 + x]: x < 8 ? 1 : -1 });
+    basin.ground.fill(G.shallow);
+    const view = new TerrainView();
+    view.flow(basin);
+    view.update(basin, 8, 8, 10);
+    const water = () => view.group.children[2] as Mesh;
+    /** Square metres of it. */
+    const wide = () => {
+      const g = water().geometry;
+      const p = g.getAttribute('position');
+      let sum = 0;
+      for (let i = 0; i < g.index!.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(p, g.index!.getX(i + k))) as [Vector3, Vector3, Vector3];
+        sum += b.sub(a).cross(c.sub(a)).length() / 2;
+      }
+      return sum;
+    };
+    expect(wide()).toBeCloseTo(144);
+    const at = water().position.y;
+    const was = water().geometry;
+    view.flow(basin, WATER_Y - 0.2);
+    expect(water().geometry).toBe(was);
+    expect(water().position.y).toBeCloseTo(at - 0.2);
+    // Now the shallow half is dry.
+    view.flow(basin, 0.45);
+    expect(water().geometry).not.toBe(was);
+    expect(wide()).toBeCloseTo(72);
+    const low = water().geometry;
+    view.flow(basin, 0.1);
+    expect(water().geometry).toBe(low);
+    view.flow(basin, -0.6);
+    expect(view.group.children.length).toBe(2);
+    // And it comes back.
+    view.flow(basin, WATER_Y);
+    expect(wide()).toBeCloseTo(144);
+    expect(water().position.y).toBeCloseTo(at);
   });
 
   it('has earth at foot level inside the cliffs near the player, and nowhere else', () => {

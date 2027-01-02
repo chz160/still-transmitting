@@ -328,7 +328,7 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the journal of somebody who fell in a cave', open: (s) => (s.cave('B'), s.fell()), sees: '.btn.main[data-verb=read]' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
   { name: 'the steel pick is found', open: (s) => (s.cave('', 'rootcellar'), s.hush(), s.cave('M', 'rootcellar'), s.play(3)), sees: '.toast' },
-  { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
+  { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.atSump('sumpCase', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry', 'sumpShift'), s.play(3, true), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
   { name: 'the modulator is found', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('N', 'sump'), s.play(3)), sees: '.toast' },
   { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
   { name: 'one of the blind is near: up to where the stick is quiet', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2)), sees: '.stick.hush.hint b' },
@@ -522,7 +522,7 @@ export const BACKUP_SCREENS: Screen[] = Object.entries({
 
 /** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
 export const PUZZLE_SCREENS: Screen[] = [
-  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
   { name: 'panels that nobody has a reason to clean', open: (s) => (s.outside(), s.hush(), s.on({ type: 'station', station: 'tidePanel2', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
   { name: 'a safe without power', open: (s) => (s.cave('M'), s.hush(), s.play(3, true)), sees: '.toast' },
   { name: 'a safe with power', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideSafe', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
@@ -557,9 +557,9 @@ export const PUZZLE_SCREENS: Screen[] = [
   { name: 'the board, as it is found', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.station.board [data-act=wire]' },
   { name: 'the board, and a lever that drops back', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true), s.tap('[data-lever=pumpA]')), sees: '.station.board .asks' },
   { name: 'the board, and a lever that somebody has wired down', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true), s.tap('[data-lever=mast]')), sees: '.station.board .asks' },
-  { name: 'the board with both pumps, and a lever that will not stay', open: (s) => (s.atSump('sumpBoard', ['lamps', 'pumpA', 'pumpB'], 0.86, 'sumpWire', 'sumpMast', 'sumpPump'), s.play(3, true)), sees: '.station.board' },
+  { name: 'the board with both pumps, and a lever that will not stay', open: (s) => (s.atSump('sumpBoard', ['lamps', 'pumpA', 'pumpB'], 0.86, 'sumpWire', 'sumpMast', 'sumpPump'), s.play(3, true)), sees: '.station.board .load' },
   { name: 'the desk of the pumps without power', open: (s) => (s.atSump('sumpDesk', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.toast' },
-  { name: 'the desk of the pumps', open: (s) => (s.atSump('sumpDesk', ['lamps', 'pumpA', 'mast'], 0.76, 'sumpPump'), s.play(3, true)), sees: '.station.read' },
+  { name: 'the desk of the pumps', open: (s) => (s.atSump('sumpDesk', ['lamps', 'pumpA', 'mast'], 0.76, 'sumpPump'), s.play(3, true)), sees: '.station.read .first' },
   { name: 'a light in the water', open: (s) => (s.atSump('sumpGlow', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.toast' },
   { name: 'a wheel on the ring', open: (s) => (s.atSump('sumpWheel', ['lamps', 'mast'], -0.35, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf'), s.play(3, true)), sees: '.ring .part' },
   { name: 'the screen in the pit, read for the first time', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry'), s.play(3, true)), sees: '.station.read [data-act=newer]' },

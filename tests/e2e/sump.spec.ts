@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { SAID, SHIFT, SUMP, type LeverId, type StepId } from '../../src/data/puzzles.ts';
 import { TERMINALS } from '../../src/data/terminals.ts';
@@ -8,6 +9,8 @@ import { goInto } from '../helpers/underground.ts';
 /** The puzzle of the Sump from the first look to what it guards, with a thumb on the glass. What the steps do is in tests/sim/sump.test.ts, and how the pages look on every phone in screens.spec.ts and small.spec.ts. */
 
 declare const window: Window & TestWindow & { __settings: { set(to: { left: boolean }): void } };
+
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'buildChunkMs' | 'drawCalls' | 'triangles', number>;
 test.use(ON_ISLAND);
 test.setTimeout(300_000);
 
@@ -30,7 +33,9 @@ async function beside(page: Page, id: string, label: string): Promise<void> {
     const { sim } = window.__game;
     const s = sim.area.stations.find((o) => o.id === id)!;
     const { player: p } = sim.state;
-    for (const [dx, dy] of [[0, 1], [0.6, 0.9], [-0.6, 0.9], [1, 0.4], [-1, 0.4], [0.9, 1.1], [0, 1.4]] as const) {
+    for (const [dx, dy] of [[0, 1], [0.6, 0.9], [-0.6, 0.9], [1, 0.4], [-1, 0.4], [0.9, 1.1], [0, 1.4], [-1.2, 0], [0, -1.2]] as const) {
+      // Nobody gets down there while there is water in it.
+      if (!sim.state.puzzles.sump?.steps.sumpDry && sim.area.cave?.pit?.has(Math.floor(s.y + dy) * sim.area.w + Math.floor(s.x + dx))) continue;
       Object.assign(p, { x: s.x + dx, y: s.y + dy, prevX: s.x + dx, prevY: s.y + dy, vx: 0, vy: 0, facing: Math.atan2(-dy, -dx), aim: null });
       window.__frames(4);
       if (p.aim !== null && (p.aim as { on: string }).on === 'station') return;
@@ -118,7 +123,7 @@ test('from the light in the water to the mask, with one thumb', async ({ page })
   expect(await page.evaluate(() => window.__game.sim.state.parts.wheel)).toBe('held');
   await expect(page.locator('.ring .part')).toHaveCount(1);
 
-  // Whoever stays down there stands in what is left of the water. At the board it can be waited for.
+  // The water comes back over where that was. At the board one stands dry.
   await beside(page, 'sumpBoard', 'Look');
   // The lever goes up by itself, and with that the pumps stop.
   const mast = () => page.evaluate(() => window.__game.sim.state.sump.mast! - window.__game.sim.state.tick);
@@ -219,4 +224,48 @@ test('the water goes on sinking while the game is closed, and the lever goes up 
   expect(await now()).toBe(was);
   await waits(page, 40);
   expect(await stepsOf(page)).toContain('sumpHalf');
+});
+
+test('the water sinks and comes back inside the budgets, and the map under it is never built again', async ({ page }) => {
+  await countGl(page, true);
+  await holdFrames(page);
+  await goInto(page, 'sump', false, ['machete', 'steelPick', 'lantern']);
+  await left(page, ['sumpWire', 'sumpMast', 'sumpPump'], ['lamps', 'heater', 'pumpA', 'pumpB'], SUMP.full);
+  const run = await page.evaluate((SUMP) => {
+    const { sim, engine } = window.__game;
+    const { state } = sim;
+    window.__gl.skip = true;
+    const glow = sim.area.stations.find((s) => s.id === 'sumpGlow')!;
+    Object.assign(state.player, { x: glow.x - 1.5, y: glow.y + 0.5, prevX: glow.x - 1.5, prevY: glow.y + 0.5 });
+    type Mesh = { geometry: object; position: { y: number } };
+    const { chunks } = (engine as unknown as { terrain: { chunks: Map<number, Mesh[]> } }).terrain;
+    const ground = () => [...chunks.values()].map((c) => c[0]!.geometry);
+    const water = () => [...chunks.values()].map((c) => c[1]?.geometry);
+    for (let i = 0; i < 60; i++) engine.render(1, 0.033, null);
+    const [was, steps] = [ground(), 160];
+    const frames: { ms: number; anew: number }[] = [];
+    let [calls, triangles] = [0, 0];
+    // All the way down, as with the sluice shut, and up to the brim. The fastest of four goes, because whatever else the machine does takes its time too.
+    for (let go = 0; go < 4; go++) for (let n = 0; n < steps * 2; n++) {
+      const k = n < steps ? n / steps : 2 - n / steps;
+      state.sump.water = { from: SUMP.full + (SUMP.dry - SUMP.full) * k, since: state.tick };
+      const before = water();
+      const t = performance.now();
+      engine.render(1, 0.033, null);
+      const ms = performance.now() - t;
+      const now = water();
+      const f = (frames[n] ??= { ms: Infinity, anew: now.filter((g, i) => g !== before[i]).length });
+      f.ms = Math.min(f.ms, ms);
+      [calls, triangles] = [Math.max(calls, engine.stats.calls), Math.max(triangles, engine.stats.triangles)];
+    }
+    const of = (list: typeof frames) => ({ n: list.length, longest: Math.max(0, ...list.map((f) => f.ms)), mean: list.reduce((s, f) => s + f.ms, 0) / list.length });
+    return { same: ground().every((g, i) => g === was[i]), pieces: was.length, moves: of(frames.filter((f) => !f.anew)), anew: of(frames.filter((f) => f.anew)), calls, triangles };
+  }, SUMP);
+  console.log(`water: ${run.moves.n} frames in which it only moves, ${run.moves.mean.toFixed(2)} ms in the mean and ${run.moves.longest.toFixed(1)} at most; ${run.anew.n} in which its shore is drawn anew, ${run.anew.longest.toFixed(1)} ms at most; ${run.pieces} pieces of ground; ${run.calls} calls, ${run.triangles} triangles`);
+  expect(run.same).toBe(true);
+  // Three shores on the way down and the same three on the way up.
+  expect(run.anew.n).toBe(6);
+  expect(run.anew.longest).toBeLessThan(budgets.buildChunkMs);
+  expect(run.calls).toBeLessThan(budgets.drawCalls);
+  expect(run.triangles).toBeLessThan(budgets.triangles);
 });
