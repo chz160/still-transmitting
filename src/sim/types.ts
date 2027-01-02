@@ -884,7 +884,8 @@ export type SimEvent =
   /** A lamp of the expedition comes on. */
   | { type: 'lampOn'; x: number; y: number }
   /** What a puzzle guards stands open now. */
-  | { type: 'gate'; puzzle: CaveId; x: number; y: number }
+  /** `before`: it stood open already, as in a game from before there were puzzles, so there is nothing to see or to hear. */
+  | { type: 'gate'; puzzle: CaveId; x: number; y: number; before?: true }
   /** What was told at the screen was not right. */
   | { type: 'wrong' }
   /** A stroke of a spoon, and where. */

@@ -5,7 +5,7 @@ import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, mergeUpright, toGeometry, toLinear, Vox, type MeshData, type Part } from '../voxel.ts';
 import { once } from './once.ts';
 
-/** What belongs to the puzzles of the caves: lamps, the box, the screen, the cage, the panels and the cable between them. All of it was bought and brought here, so it is straight and painted, unlike what the Kept have made. */
+/** What belongs to the puzzles of the caves: lamps, the box, the screen, the safe, the panels and the cable between them. All of it was bought and brought here, so it is straight and painted, unlike what the Kept have made. */
 
 const SMALL = 0.1;
 const STEEL = 0x7e8a8a;
@@ -100,30 +100,57 @@ export const screenGeometry = (lit: boolean): BufferGeometry => once(`screen ${l
   return build(v, { origin: [5.5, 0, 4] });
 });
 
-/** A cage of wire for tools, a metre wide. Its bars are thin and far apart, because what is in there is to be seen. */
-export const cageGeometry = (open: boolean): BufferGeometry => once(`cage ${open}`, () => {
-  const v = new Vox(16, 15, 21);
-  const wire = 0x9aa6a4;
-  const post = shade(STEEL, -0.2);
-  const [x0, x1, z0, z1] = [3, 13, 1, 11];
-  for (const x of [x0, x1]) for (const z of [z0, z1]) v.box(x, 0, z, 1, 14, 1, post);
-  for (const y of [0, 13]) {
-    v.box(x0, y, z0, 11, 1, 1, post).box(x0, y, z1, 11, 1, 1, post).box(x0, y, z0, 1, 1, 11, post).box(x1, y, z0, 1, 1, 11, post);
+/** Metres to a block of the safe, which is the one thing here with a drawing on it. */
+const FINE = 1 / 16;
+const ENAMEL = 0x4f7062;
+const HOLLOW = 0x3a423c;
+const RUSTED = [0x8f4a26, 0x7a3d22, 0xa3592f] as const;
+/** Three rifles in a rack, each red from end to end: a stock, a body with a bolt, a barrel, and what has come off them below. */
+function rifles(v: Vox, z: number): void {
+  for (const [k, x] of [3, 6, 13].entries()) {
+    const red = (y: number) => RUSTED[Math.floor(hash2(k * 7 + x, y >> 1, 131) * 3)]!;
+    v.box(x, 2, z, 2, 6, 2, shade(0x5a3a28, k * 0.06));
+    for (let y = 8; y < 21 - k; y++) v.box(x, y, z, y < 12 ? 2 : 1, 1, y < 12 ? 2 : 1, red(y));
+    v.set(x + 1, 9, z + 2, red(9)).set(x, 2, z + 3, RUSTED[1]).set(x + 1, 2, z + 2, RUSTED[2]);
   }
-  v.box(x0 + 5, 1, z0, 1, 12, 1, wire).box(x0, 1, z0 + 5, 1, 12, 1, wire).box(x1, 1, z0 + 5, 1, 12, 1, wire);
-  v.box(x0, 7, z0, 11, 1, 1, wire).box(x0, 7, z0, 1, 1, 11, wire).box(x1, 7, z0, 1, 1, 11, wire);
+  v.box(3, 15, z - 1, 13, 1, 1, 0x6b5a44).box(3, 2, z - 1, 5, 1, 1, RUSTED[1]);
+}
+/**
+ * A gun safe: steel as high as the rock behind it, a handle with four spokes on its door, and a rifle stencilled above that. Its door is a model of its own (`safeDoorGeometry`). Shut it is solid, also where the picture is cut
+ * open, so that nobody sees what is in it before its time.
+ */
+export const safeGeometry = (open: boolean, lit: boolean): BufferGeometry => once(`safe ${open} ${lit}`, () => {
+  const v = new Vox(18, 27, 12);
+  v.box(2, 1, 0, 15, 25, 11, ENAMEL).box(2, 25, 0, 15, 1, 11, shade(ENAMEL, 0.16)).box(3, 0, 1, 13, 1, 9, DARK);
   if (open) {
-    // The door has swung out to one side.
-    v.box(x0, 1, z1 + 1, 1, 12, 1, post).box(x0, 1, z1 + 9, 1, 12, 1, post);
-    for (const y of [1, 7, 12]) v.box(x0, y, z1 + 1, 1, 1, 9, wire);
-    v.box(x0, 1, z1 + 5, 1, 12, 1, wire);
-  } else {
-    v.box(x0 + 5, 1, z1, 1, 12, 1, wire).box(x0, 7, z1, 11, 1, 1, wire);
+    v.box(3, 2, 2, 13, 22, 9, -1).box(3, 2, 1, 13, 22, 1, HOLLOW).box(3, 1, 2, 13, 1, 9, 0x6b5a44);
+    // A lamp inside the top, which comes on with the lock.
+    v.box(5, 23, 4, 9, 1, 2, WHITE, true);
+    rifles(v, 4);
+    // The cloth that it was wrapped in, behind it and under it. It stands in the middle at the front, where the walls of the safe hide it from neither side.
+    v.box(8, 2, 7, 4, 5, 1, 0xd9c48a).box(8, 2, 8, 4, 1, 2, 0xd9c48a);
   }
-  // The lock, with a light that is on when it is open. The cable goes in there.
-  v.box(x0 - 2, 5, z1 - 1, 2, 4, 3, DARK).box(x0 - 2, 7, z1 + 2, 1, 1, 1, open ? SCREEN : 0x55302a, open);
-  if (open) v.box(x0 - 2, 6, z1 + 2, 1, 1, 1, SCREEN, true);
-  return build(v, { origin: [8.5, 0, 6.5] });
+  // The lock, with a light, and where the cable goes in.
+  v.box(0, 13, 6, 2, 6, 5, DARK).box(0, 16, 11, 2, 2, 1, open ? SCREEN : lit ? 0xffd37a : 0x55302a, open || lit).box(0, 0, 8, 2, 13, 2, YELLOW);
+  return build(v, { size: FINE, origin: [9.5, 0, 8] });
+});
+/** Where the clean thing stands in it, upright, with its flat side to the front. */
+export const SAFE_PLACE = { x: 0.5 * FINE, y: 0.78, z: 0.08 };
+/** Where the door turns, from the middle of the safe's foot. */
+export const SAFE_HINGE = { x: 7.5 * FINE, y: FINE, z: 5 * FINE };
+/** The door, shut, from its hinge. On the back of it is the list of what belongs in there. */
+export const safeDoorGeometry = (): BufferGeometry => once('safe door', () => {
+  const v = new Vox(15, 25, 5);
+  v.box(0, 0, 1, 15, 24, 2, ENAMEL).box(1, 1, 3, 13, 22, 1, shade(ENAMEL, 0.1));
+  // A rifle, as such a thing has one on it: barrel, body, stock.
+  v.box(6, 18, 3, 7, 1, 1, WHITE).box(4, 17, 3, 4, 2, 1, WHITE).box(2, 16, 3, 3, 2, 1, WHITE).box(6, 16, 3, 1, 1, 1, WHITE);
+  // A plate with a handle of four spokes on it, and two hinges.
+  const bright = 0xd8dcd6;
+  v.box(5, 7, 3, 5, 5, 1, DARK).box(7, 6, 4, 1, 7, 1, bright).box(4, 9, 4, 7, 1, 1, bright).box(6, 8, 4, 3, 3, 1, bright);
+  v.box(14, 3, 3, 1, 3, 1, DARK).box(14, 18, 3, 1, 3, 1, DARK);
+  v.box(4, 9, 0, 7, 9, 1, 0xe9e4cf);
+  for (const [y, w] of [[16, 4], [14, 5], [12, 3], [10, 4]] as const) v.box(5, y, 0, w, 1, 1, INK);
+  return build(v, { size: FINE, upright: false, origin: [15, 0, 3] });
 });
 
 /** The button inside the cell, on a post beside the rock. Without power there is nothing to it. */
@@ -410,8 +437,8 @@ const SHARED: readonly (() => void)[] = [() => void watchLamp('dark'), () => voi
 /** Everything that stands under the ground, by the cave that it is in, for a queue that makes it ahead of time, one at a time. */
 export const puzzleModels: Partial<Record<CaveId, readonly (() => void)[]>> = {
   tidewell: [
-    ...SHARED, () => void watchLamp('broken'), () => void boxGeometry(1), () => void boxGeometry(2),
-    ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void cageGeometry(on), () => void buttonGeometry(on)]),
+    ...SHARED, () => void watchLamp('broken'), () => void boxGeometry(1), () => void boxGeometry(2), () => void safeGeometry(false, false), () => void safeGeometry(false, true), () => void safeGeometry(true, true), () => void safeDoorGeometry(),
+    ...[false, true].flatMap((on) => [() => void screenGeometry(on), () => void buttonGeometry(on)]),
   ],
   rootcellar: [
     ...SHARED, ...(['burnt', 'spare', 'on'] as const).map((s) => () => void fuseBoxGeometry(s)),

@@ -79,8 +79,8 @@ export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): 
   sim.step({ ...idleInput(), commands: [{ type: 'report', count }] });
   return [...sim.events];
 }
-/** The cage stands open and nothing else has been done, as for somebody who had the machete before there was a puzzle. For tests about something else. */
-export const openCage = (sim: Sim): void => void (sim.state.puzzles.tidewell = { ...freshPuzzle(), open: true });
+/** The safe stands open and nothing else has been done, as for somebody who had the machete before there was a puzzle. For tests about something else. */
+export const openSafe = (sim: Sim): void => void (sim.state.puzzles.tidewell = { ...freshPuzzle(), open: true });
 /** Tells the bell on the long table how they know it, or something else. */
 export function ring(sim: Sim, rhythm: readonly boolean[] = rhythmOf(sim)): SimEvent[] {
   sim.step({ ...idleInput(), commands: [{ type: 'ring', rhythm: [...rhythm] }] });

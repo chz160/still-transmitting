@@ -30,7 +30,7 @@ import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
-import { ROUND, SAID, SPOON } from './data/puzzles.ts';
+import { ROUND, SAFE, SAID, SPOON } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { AFTER_SCENE, LINES, SHUT_IN, SKIPPED, type CardId } from './data/teaching.ts';
@@ -1030,6 +1030,9 @@ class Game {
     this.autosave();
   }
 
+  /** Seconds until it is said what is in the safe whose door is swinging open. Before they can see it that would be too early. */
+  private opening: number | null = null;
+
   /** What somebody has dialled at the screen and not told it yet, or told it wrongly. For as long as the game is open. */
   private told: { of: Sim | null; count: number[] } = { of: null, count: [] };
 
@@ -1039,12 +1042,15 @@ class Game {
     if (poweredAt(this.sim, 'tidewell') === undefined) return;
     this.halt();
     this.wire.clear();
-    /** The cage opens when they look up again, so that nobody misses it. */
+    /** The safe opens when they look up again, so that nobody misses it. */
     let opens: Extract<SimEvent, { type: 'gate' }> | undefined;
     this.shutNote = () => {
       if (this.pages.name !== 'station') return;
       this.resume();
-      if (opens) this.playAt('cage', opens.x, opens.y, 1, 1, true);
+      if (opens) {
+        this.engine.onEvents([opens]);
+        this.react([opens]);
+      }
       opens = undefined;
     };
     const back = () => this.shutNote();
@@ -1061,7 +1067,7 @@ class Game {
         report: () => {
           const events = applyNow(this.sim, [{ type: 'report', count }]);
           opens = events.find((e) => e.type === 'gate');
-          // What the cage does is heard once it can be seen.
+          // What the safe does is heard once it can be seen.
           this.react(events.filter((e) => e !== opens));
           if (!opens) return sayWrong(page);
           this.sound.play('agrees');
@@ -1428,6 +1434,7 @@ class Game {
     this.gathering.update(null, 0, 0);
     this.wire.clear();
     this.loudness.clear();
+    this.opening = null;
     this.hud.leaveMap();
   }
 
@@ -1526,6 +1533,7 @@ class Game {
     this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
     if (this.mode === 'playing') this.loudness.update(dt);
+    if (this.mode === 'playing') this.looksInside(dt);
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
@@ -1816,6 +1824,13 @@ class Game {
 
   private brush = (b: Brushed) => this.engine.brush(b.tile, b.tree, b.dx, b.dy);
 
+  /** Says what is in the safe as soon as its door is out of the way. */
+  private looksInside(dt: number): void {
+    if (this.opening === null || (this.opening -= dt) > 0) return;
+    this.opening = null;
+    this.hud.toast(SAID.safeOpens, false, SAFE.reads);
+  }
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     this.steps.onEvents(events);
@@ -2027,7 +2042,9 @@ class Game {
           break;
         case 'gate':
           // In the Rootcellar it is somebody who walks away.
-          if (e.puzzle !== 'rootcellar') at('cage', e.x, e.y);
+          if (e.puzzle === 'rootcellar' || e.before) break;
+          at('safe', e.x, e.y);
+          this.opening = SAFE.bolt + SAFE.said;
           break;
         // Only from somebody in the picture, or it would need a mark, and that would say that he is a danger.
         case 'tap':

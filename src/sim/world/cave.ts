@@ -1,7 +1,7 @@
 import { CAVE_KEEPER, CAVE_LAMP, CAVE_TABLE, DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
-import { GATES, STATIONS } from '../../data/puzzles.ts';
+import { STATIONS } from '../../data/puzzles.ts';
 import { addNode, createArea, G, HAZARD_GROUND, inLastRoom, SEA, shutCracks, type Area, type Cave } from './area.ts';
 import type { Lamp } from '../systems/light.ts';
 import { hash2 } from './noise.ts';
@@ -62,8 +62,11 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
         for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) a.solid[tile + dy * a.w + dx] = high ? 2 : 1;
       } else if (gear[c]) {
         cave.gear.push({ item: gear[c], ...at });
-        // What a puzzle guards is in a cage, and that stays there when it is open.
-        if (GATES[id]?.caged && GATES[id].gear === gear[c]) a.solid[tile] = 1;
+        // What it is locked in stays there when it is open.
+        if (stations[c]) {
+          a.stations.push({ id: stations[c], ...at });
+          a.solid[tile] = 1;
+        }
       } else if (stations[c]) {
         a.stations.push({ id: stations[c], ...at });
         if (!STATIONS[stations[c]].wall) a.solid[tile] = 1;

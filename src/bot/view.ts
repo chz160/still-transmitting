@@ -14,7 +14,7 @@ import { incoming, isPeaceful } from '../sim/systems/foes.ts';
 import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
-import { isCaged, isDone, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
+import { gateOpen, isDone, isLocked, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
 import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
@@ -45,9 +45,9 @@ export interface View {
   /** The living ones. */
   animals: SeenAnimal[];
   heard: Heard[];
-  /** What lies in sight and can be taken. And whether something does that is behind wire. */
+  /** What lies in sight and can be taken. And whether there is a safe that is shut. */
   drops: Readonly<Drop>[];
-  caged: boolean;
+  locked: boolean;
   /** The stations of the puzzles that are in sight. */
   stations: SeenStation[];
   /** What can be seen of a cable that leads away from the mouth of a cave. `far`: how many of its pieces lie between there and here. */
@@ -222,8 +222,8 @@ export class Senses {
         .sort((a, b) => a.d - b.d),
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
-      drops: state.drops.filter((d) => d.area === p.area && !isCaged(sim, d) && visible(sim, d.x, d.y)),
-      caged: state.drops.some((d) => d.area === p.area && isCaged(sim, d) && visible(sim, d.x, d.y)),
+      drops: state.drops.filter((d) => d.area === p.area && !isLocked(sim, d) && visible(sim, d.x, d.y)),
+      locked: sim.area.stations.some((s) => s.id === 'tideSafe' && visible(sim, s.x, s.y)) && !gateOpen(sim, 'tidewell'),
       stations: stationsNow(sim), cable: cableNow(sim), lamps: lampsNow(sim), round: () => (sim.area.cave ? roundSeen(sim, sim.area.cave.id) : null), hum: sim.events.some((e) => e.type === 'hum'),
       hands: {
         laid: laid?.station ?? null, label: laid?.job ?? null, lever: lever ? (lever.holds ? 'holds' : lever.burns ? 'burns' : 'drops') : null,

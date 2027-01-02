@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import type { DecorKind } from '../data/caves.ts';
+import { DECOR, type DecorKind } from '../data/caves.ts';
 import { BREATH, type HazardId } from '../data/hazards.ts';
 import type { CaveId } from '../data/places.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -64,6 +64,11 @@ export const allCavernModels: readonly (() => void)[] = [
   () => void deadThreads(),
   ...(Object.keys(WALL_MODELS) as CaveId[]).map((id) => () => void wallside(id)),
 ];
+
+/** The side on which the rock is, by the quarters that something with its back at -z has to turn. */
+const SIDES = [[0, -1], [-1, 0], [0, 1], [1, 0]] as const;
+/** For what stands at a wall. In a corner it looks the way that most of the others do. */
+const backed = (a: Area, { x, y }: { x: number; y: number }): number => Math.max(0, SIDES.findIndex(([dx, dy]) => a.ground[Math.floor(y + dy) * a.w + Math.floor(x + dx)] === G.wall));
 
 /** Many of one model. Only those near the player are drawn. */
 class Patch {
@@ -153,7 +158,7 @@ export class CavernsView {
     const decor = scenic(a.cave.decor);
     const floor = SEA / 2;
     if (ground) this.lay(ground.id, ground.at);
-    for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
+    for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: DECOR[kind].wall ? backed(a, d) : Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
     const wall = wallside(id);
     if (!wall) return;
     const all = this.walls(a, WALL_MODELS[id]!.share);
@@ -184,7 +189,7 @@ export class CavernsView {
       const [x, y] = [tile % a.w, Math.floor(tile / a.w)];
       const rock = (dx: number, dy: number) => a.ground[tile + dx + dy * a.w] === G.wall;
       if ((rock(1, 0) && rock(-1, 0)) || (rock(0, 1) && rock(0, -1)) || Math.hypot(x + 0.5 - a.spawn.x, y + 0.5 - a.spawn.y) < 2.5) continue;
-      for (const [k, [dx, dy]] of ([[0, -1], [-1, 0], [0, 1], [1, 0]] as const).entries()) {
+      for (const [k, [dx, dy]] of SIDES.entries()) {
         if (!rock(dx, dy) || hash2(x * 4 + k, y, 10) > share) continue;
         const from = 0.5 - (share < 1 ? 0.17 : 0.13);
         out.push({ x: x + 0.5 + dx * from, y: SEA / 2, z: y + 0.5 + dy * from, quarters: k });

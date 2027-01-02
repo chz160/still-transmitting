@@ -1,5 +1,5 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import { GATES, STATIONS, SUPPER, type StationId } from '../data/puzzles.ts';
+import { SAFE, STATIONS, SUPPER, type StationId } from '../data/puzzles.ts';
 import type { Sim } from '../sim/sim.ts';
 import { canDo, gateOpen, isDone, poweredAt, turnsGone, wholeLamps } from '../sim/systems/puzzles.ts';
 import { isSeated, seatsOf } from '../sim/systems/supper.ts';
@@ -9,8 +9,8 @@ import { groundY } from './actors.ts';
 import { flashes } from './flashes.ts';
 import type { Outlined } from './marker.ts';
 import {
-  bellGeometry, boxGeometry, buttonGeometry, cableGeometry, cageGeometry, chairGeometry, deskGeometry, fuseBoxGeometry, garlandGeometry, handleGeometry, LEVER_AT, leverGeometry, panelsGeometry, puzzleModels, saltGeometry,
-  screenGeometry, stoolGeometry, TABLE_HIGH, tableGeometry, watchLamp, WINCH, winchGeometry, type Fuse, type LampState, type Needle, type Winch,
+  bellGeometry, boxGeometry, buttonGeometry, cableGeometry, chairGeometry, deskGeometry, fuseBoxGeometry, garlandGeometry, handleGeometry, LEVER_AT, leverGeometry, panelsGeometry, puzzleModels, SAFE_HINGE, SAFE_PLACE, safeDoorGeometry,
+  safeGeometry, saltGeometry, screenGeometry, stoolGeometry, TABLE_HIGH, tableGeometry, watchLamp, WINCH, winchGeometry, type Fuse, type LampState, type Needle, type Winch,
 } from './models/puzzles.ts';
 import { standsOn, type Outside } from './models/outside.ts';
 import { castPart } from './voxel.ts';
@@ -28,6 +28,8 @@ const one = new Vector3(1, 1, 1);
 const q = new Quaternion();
 const at = new Vector3();
 const m = new Matrix4();
+/** A blade that lies along x stands on its handle, and shows its flat side. */
+const UPRIGHT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)));
 
 /** Makes the models of this map, one at a time. */
 export const stationModels = (a: Area): (() => void)[] => (a.cave?.round.length ? [...(puzzleModels[a.cave.id] ?? []), ...(a.cave.cable.length ? [() => void cableOf(a)] : [])] : []);
@@ -40,7 +42,7 @@ function cableOf(a: Area): BufferGeometry {
   return g;
 }
 
-type Thing = StationId | 'lever' | 'cage' | 'cable' | 'table' | 'garland' | 'salt';
+type Thing = StationId | 'lever' | 'door' | 'cable' | 'table' | 'garland' | 'salt';
 /** The lamp over a table hangs from no rock. */
 const overTable = (l: { dx: number; dy: number }): boolean => l.dx === 0 && l.dy === 0;
 /** How far the handle hangs from the middle of its station, towards the coats, and how high. */
@@ -63,6 +65,8 @@ export class StationsView {
   /** Seconds since the lever fell back, and since the salt was passed, or a large number. */
   private fell = 99;
   private passed = 99;
+  /** Seconds since the safe was unlocked before somebody's eyes, or a large number. */
+  private unlocked = 99;
   private outlines = new Map<StationId, Outlined>();
 
   constructor(private readonly material: Material) {}
@@ -102,7 +106,7 @@ export class StationsView {
   private build(a: Area): void {
     this.area = a;
     this.key = this.sat = '';
-    this.fell = this.passed = 99;
+    this.fell = this.passed = this.unlocked = 99;
     this.outlines.clear();
     for (const o of this.things.values()) o.removeFromParent();
     this.things.clear();
@@ -125,6 +129,10 @@ export class StationsView {
         case 'tideScreen':
           this.stand(id, screenGeometry(false), x, floor, y);
           break;
+        case 'tideSafe':
+          this.stand(id, safeGeometry(false, false), x, floor, y);
+          this.stand('door', safeDoorGeometry(), x + SAFE_HINGE.x, floor + SAFE_HINGE.y, y + SAFE_HINGE.z);
+          break;
         case 'cellButton':
           this.stand(id, buttonGeometry(false), x + 0.2, floor, y);
           break;
@@ -143,8 +151,6 @@ export class StationsView {
         default:
       }
     }
-    const guarded = GATES[cave.id]?.caged && cave.gear.find((g) => g.item === GATES[cave.id]!.gear);
-    if (guarded) this.stand('cage', cageGeometry(false), guarded.x, groundY(a, guarded.x, guarded.y), guarded.y);
     if (cave.cable.length) this.stand('cable', cableOf(a), 0, 0, 0, false);
     if (cave.table.length) {
       const [first, last] = [cave.table[0]!, cave.table.at(-1)!];
@@ -162,6 +168,7 @@ export class StationsView {
   onEvent(e: SimEvent): void {
     if (e.type === 'lever' && !e.holds) this.fell = 0;
     if (e.type === 'salt') this.passed = 0;
+    if (e.type === 'gate' && !e.before && this.things.has('door')) this.unlocked = 0;
   }
 
   update(sim: Sim, time: number, dt: number): void {
@@ -186,7 +193,7 @@ export class StationsView {
       change('tideBox', () => boxGeometry(needle));
       change('tideScreen', () => screenGeometry(powered));
       change('cellButton', () => buttonGeometry(powered));
-      change('cage', () => cageGeometry(open));
+      change('tideSafe', () => safeGeometry(open, powered));
       change('rootBox', () => fuseBoxGeometry(fuse));
       change('rootTable', () => bellGeometry(powered));
       change('garland', () => garlandGeometry(cave.table.length, cave.round.some((l) => overTable(l) && l.turn < n)));
@@ -194,6 +201,7 @@ export class StationsView {
       if (handle) handle.visible = hung;
     }
     this.throwLever(sim, powered, dt);
+    this.swing(open, dt);
     if (this.stools) this.seat(sim, dt);
   }
 
@@ -229,6 +237,24 @@ export class StationsView {
     if (Math.abs(lever.rotation.x - lean) < 1e-4) return;
     lever.rotation.x = lean;
     lever.updateMatrix();
+  }
+
+  /** The bolt first, then the door, which is slow to start and slow to stop, as anything so heavy is. */
+  private swing(open: boolean, dt: number): void {
+    const door = this.things.get('door');
+    if (!door) return;
+    this.unlocked += dt;
+    const k = open ? Math.min(1, Math.max(0, (this.unlocked - SAFE.bolt) / SAFE.swings)) : 0;
+    const turn = k * k * (3 - 2 * k) * SAFE.to * (Math.PI / 180);
+    if (Math.abs(door.rotation.y - turn) < 1e-4) return;
+    door.rotation.y = turn;
+    door.updateMatrix();
+  }
+
+  /** Puts something where it stands in the safe of a map. */
+  place(a: Area, o: { position: Vector3; quaternion: Quaternion }, x: number, y: number): void {
+    o.position.set(x + SAFE_PLACE.x, groundY(a, x, y) + SAFE_PLACE.y, y + SAFE_PLACE.z);
+    o.quaternion.copy(UPRIGHT);
   }
 
   /** A stool stands under whoever sits on it, and under the table otherwise, where nobody walks through it. The salt goes across the table once. */

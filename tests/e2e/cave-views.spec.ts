@@ -31,14 +31,20 @@ for (const id of CAVE_IDS) {
       state.kept = [];
       state.caves[id]!.rooms = 0xffff;
       state.player.pack = [{ item: 'spear', n: 1 }];
+      // What is in a safe is to be found once that is open, and nobody may see it before.
+      state.puzzles[id] = { steps: {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
       if (cave.heap) state.packs = [{ id: 9001, area: id, ...cave.heap, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }];
       engine.render(1, 10, null);
       const { drops } = engine as unknown as { drops: Map<number, { visible: boolean }> };
       // All packs are one mesh, so it is taken away in the game itself.
       const { packs } = state;
       const pack = { set visible(on: boolean) { state.packs = on ? packs : []; } };
+      // In a safe it is in a thing with a back. From behind that there is the glint over it, which goes with what it stands for, so that is taken away as a whole.
+      const { drops: all } = state;
+      const whole = (item: string) => ({ set visible(on: boolean) { state.drops = on ? all : all.filter((d) => d.item !== item); } });
+      const safe = (at: { x: number; y: number }) => area.stations.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < 0.1);
       const things = [
-        ...cave.gear.map(({ item, x, y }) => ({ name: item as string, x, y, model: drops.get(state.drops.find((d) => d.item === item)!.id)! })),
+        ...cave.gear.map(({ item, x, y }) => ({ name: item as string, x, y, model: safe({ x, y }) ? whole(item) : drops.get(state.drops.find((d) => d.item === item)!.id)! })),
         ...cave.clues.map(({ id, x, y }, i) => ({ name: id as string, x, y, model: engine.fittings.clueAt(i) as unknown as { visible: boolean } })),
         ...(cave.heap ? [{ name: 'the pack', ...cave.heap, model: pack }] : []),
       ];
@@ -60,6 +66,9 @@ for (const id of CAVE_IDS) {
           for (const at of [spots[0]!, spots.at(-1)!]) {
             Object.assign(state.player, { x: at.x, y: at.y, prevX: at.x, prevY: at.y });
             engine.render(1, 10, null);
+            // The glint comes and goes. The picture is taken when it is there.
+            const d = safe({ x, y }) && all.find((o) => o.item === name);
+            if (d) engine.render(1, (((0.3 - (engine as unknown as { time: number }).time - d.id * 0.7) % 2.4) + 2.4) % 2.4, null);
             const on = engine.onScreen(x, y, 0.3);
             const corner = [Math.round((on.x / window.innerWidth) * gl.drawingBufferWidth - n / 2), Math.round((1 - on.y / window.innerHeight) * gl.drawingBufferHeight - n / 2)] as const;
             const read = (into: Uint8Array) => gl.readPixels(...corner, n, n, gl.RGBA, gl.UNSIGNED_BYTE, into);

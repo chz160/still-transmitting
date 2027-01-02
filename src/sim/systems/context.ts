@@ -17,7 +17,7 @@ import type { Aim, Animal, Drop, Fallen, LostPack, Obstacle, Player, Structure, 
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
-import { isCaged, openStations } from './puzzles.ts';
+import { isLocked, openStations } from './puzzles.ts';
 import { staysThere } from './capture.ts';
 import { inFight, isAngry, isAnimal, isPeaceful, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
@@ -316,7 +316,7 @@ function looseItems(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
-    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || isCaged(sim, drop) || !inArmsWay(sim, sim.area, p, drop)) continue;
+    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || isLocked(sim, drop) || !inArmsWay(sim, sim.area, p, drop)) continue;
     // A thumb that comes down while it is still falling, or in a fight between two blows, was not meant for it.
     if (drop.shed && !drop.wanted && (drop.delay > 0 || inFight(sim))) continue;
     const why = keepsOut(p, drop.item, drop.wear);
@@ -327,7 +327,7 @@ function looseItems(sim: Sim, offer: Offer): void {
 }
 
 /** What lies in reach and has to stay there, because there is no room for it. Nobody has to be told that of what they have put down themselves. */
-export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !isCaged(sim, d) && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !isLocked(sim, d) && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;

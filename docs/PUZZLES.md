@@ -32,7 +32,7 @@ A daylight of 330 s is almost 1,400 m of walking. So metres are cheap. What cost
 ## 2. Rules for all four
 
 **Fair**
-- What is wanted is seen before the first step: the machete behind wire, a man in a doorway, a light under black water, a root across a door. Somebody who understands nothing is stuck *in front of something*.
+- What is wanted is seen before the first step: a gun safe with a dead lock, a man in a doorway, a light under black water, a root across a door. Somebody who understands nothing is stuck *in front of something*.
 - Every step has something that tells of it, in the same cave or at the place itself. A clue says what is, never what to do.
 - Nothing is hidden in the picture. All that can be used has the glint of loose things and gets the context button within its usual reach.
 - Steps may be done in any order that makes sense in the world. Who finds the spare parts before the burnt fuse simply has them.
@@ -79,18 +79,18 @@ The **tower of the Rootcellar** was checked as well: without the handle, which h
 
 ## 3. The Tidewell: look
 
-**It guards the machete**, which opens the Rootcellar. It hangs where it does now, in the store (room 6), but in a tool cage of wire with an electric lock. The lantern stays free. The store is a dead end, so a captive who wakes with nothing gets out exactly as now.
+**It guards the machete**, which opens the Rootcellar. It stands where it always was, in the store (room 6), but in a gun safe with an electric lock, and nobody knows that before it is open (#239; until then it was a cage of wire, through which it could be seen). The lantern stays free. The store is a dead end, so a captive who wakes with nothing gets out exactly as now.
 
 | # | They want | They see and hear | They do | Needs | What tells of it | Aha |
 |---|---|---|---|---|---|---|
-| 1 | the machete | It glints behind the wire. Beside it a green screen, dead. A cable runs from it into the dark | "Look" | | "Dead. A cable runs from it into the dark." | The cable leads somewhere |
+| 1 | what is in the safe | A gun safe at the wall, its lock dead. Beside it a green screen, dead. A cable runs from both into the dark | "Look" | | "Dead. A cable runs from it into the dark." | The cable leads somewhere |
 | 2 | power | The cable runs past a grey box with a big lever, in the passage behind the room at the mouth, 8 m from the way in | "Flip" | | The lever drops back. "You flip the breaker. Nothing happens." The cable goes on, out of the mouth | The fault is outside |
 | 3 | the same | The cable comes out of the mouth and runs north over the rocks to the water. There three panels stand on a rock, 19 m on foot, crusted with salt and gull droppings. A needle at zero | "Wipe", 3 s each. "Look" until step 1 or 2 has been met | 1 or 2 | The cable. Nobody who comes from the landing has them in view, by the signal or along the shore | *They hear a low hum. Something has power again.* |
 | 4 | the same | Back at the box the lever stays up. The lamps come on one by one, away into the cave. Every blind head lifts. First thin note, 20 s | "Flip" | 3, and daylight once | The hum, and a needle on the box that now trembles | **The moment.** What have I just done? |
-| 5 | the machete | The screen glows. Three small drawings, each with a dial from 0 to 4: a room with a pool, a long room, a room under water. "Round of the watch. How many burn?" | Turn the dials, "Report" | 4 | The page before it, by Agnes. Some lamps are burnt out, others in every game | The code is written nowhere. It is how the cave looks |
+| 5 | what is in the safe | The screen glows. Three small drawings, each with a dial from 0 to 4: a room with a pool, a long room, a room under water. "Round of the watch. How many burn?" | Turn the dials, "Report" | 4 | The page before it, by Agnes. Some lamps are burnt out, others in every game | The code is written nowhere. It is how the cave looks |
 
 ```
-machete <- cage door <- count of the lamps <- lamps burn <- lever stays <- panels are clean (and it was day once)
+machete <- door of the safe <- count of the lamps <- lamps burn <- lever stays <- panels are clean (and it was day once)
 ```
 
 **The real idea:** the answer is not found but looked at. The player has just walked under those lamps and did not know that they would be asked.
@@ -107,7 +107,7 @@ machete <- cage door <- count of the lamps <- lamps burn <- lever stays <- panel
 > So the doors ask something instead. Nothing hard. Walk round, count the lamps, tell the door.
 > If you stand here and cannot do it, that is not the fault of the lamps. Sit down where you are and wait for me.
 
-After the right count: "Last round: A. Pell, 5 May, fifth year. Relieved by {name}." Then the cage opens, and this can be read:
+After the right count: "Last round: A. Pell, 5 May, fifth year. Relieved by {name}." Then this can be read, and the safe opens:
 
 > **Tobias Renn, engineer. 6 May, fifth year, to all stations**
 > The mast had too little last night. It will not have too little again. I am taking your lines this evening at six, all of them.
@@ -292,11 +292,11 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 
 | State | At once | After 8 minutes |
 |---|---|---|
-| **Tidewell** 1 | The machete is behind wire, and the lock is dead. | A yellow cable runs from the lock to the way in. |
+| **Tidewell** 1 | There is a gun safe in the store, and its lock is dead. | A yellow cable runs from the lock to the way in. |
 | 2 | The breaker drops back. No power comes into this cave. | The cable goes on outside. Something out there has not been cleaned for years. |
 | 3, at night | The panels are clean, and it is dark. | The panels need daylight. |
 | 4 | Something is humming outside the Tidewell. | The breaker in the Tidewell might hold now. |
-| 5 | The door asks how many lamps burn. | Some lamps in the Tidewell are broken. The door wants only those that burn. |
+| 5 | The safe asks how many lamps burn. | Some lamps in the Tidewell are broken. The safe wants only those that burn. |
 | **Rootcellar** 1 | Somebody stands in the doorway and lets nobody through. He does not mean any harm. | He taps the same thing with his spoon, again and again. |
 | 2 | There is a supper bell on the long table. It is dead. | The cable from the bell goes to a box near the way in. |
 | 3–4 | The fuse is burnt. Inside the lid is a drawing: four legs and a ladder. | There is one thing on the island with four legs and a ladder. |
@@ -318,7 +318,7 @@ New in it: that Stefan found the way and slept through it. Two days later he had
 
 **The rhythm, the count and the coats** that somebody has looked at stay in the journal as pictures, so that nobody has to write anything down, and the next survivor has them.
 
-**The signal** goes on leading to the cave whose gear is still to be had, and inside it to the thing itself, now in its cage, its cellar or its pit. In the Choir it leads to the knot. It never leads to a station, inside or outside: that would solve it.
+**The signal** goes on leading to the cave whose gear is still to be had, and inside it to the thing itself, now in its safe, its cellar or its pit. It never says what that is. In the Choir it leads to the knot. It never leads to a station, inside or outside: that would solve it.
 
 **The map** gets a small mark for each station that somebody has looked at: a ring while something is to be done there, a full dot when it is finished.
 
@@ -368,7 +368,7 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 
 | Game | What it finds |
 |---|---|
-| Has the machete | The cage is open. All else can still be played, for the pages and the button in the cell |
+| Has the machete | The safe is open, with the rifles in it. All else can still be played, for the pages and the button in the cell |
 | Has the pick | Hugh sits at the table from the start. The bell still wants its power |
 | Has the mask | The case in the pit is empty. The pit still has the pages, and Judith |
 | Has seen the last room | The knot is open. Stefan still sits at the desk |
@@ -390,8 +390,8 @@ What the seed decides (lamps, rhythm, order of the coats) is worked out from it 
 | Simulation | `systems/puzzles.ts` (steps, parts, thin note), one more source of targets in `context.ts`, three calm people who are not fought, supper, water levels, song | The first three things by all four |
 | Data | `data/puzzles.ts`, `data/terminals.ts` (9 pages) | All |
 | UI | One panel page with six contents, the ring in the bag, the line in the journal | All |
-| Models | Box with lever (3 caves), screen (3), cable, panels, cage, bell and table, winch with tin box, board, pump desk, wheel, case, radio desk, hatch, knot, apron, headset; about 18 | Box, screen, cable |
-| Sounds | About 12: clack, bang, hum, wipe, winch, bell, cage, pumps, tick, headset, crystal, knot. The hum, the bell and the song are made live | |
+| Models | Box with lever (3 caves), screen (3), cable, panels, safe, bell and table, winch with tin box, board, pump desk, wheel, case, radio desk, hatch, knot, apron, headset; about 18 | Box, screen, cable |
+| Sounds | About 12: clack, bang, hum, wipe, winch, bell, safe, pumps, tick, headset, crystal, knot. The hum, the bell and the song are made live | |
 
 **Budgets.** Caves now draw 20 to 28 calls and the last room 55 to 63, of 180, so there is room inside. Outside there is not: the heaviest scene has 177. So everything outside goes into the mesh of the landmark that it belongs to, also if it stands 20 m away from it, as the panels and their cable do. Memory for sounds stands at 13.3 of 16 MB, so new recordings may have 10 s together, and whatever is a tone is made live. Download size has to be measured with the first issue.
 
@@ -489,14 +489,14 @@ Where this section and those above differ, this one is right.
 | "Wipe" is held for 3 s | One press is enough, and it goes on by itself. Walking off or a blow ends it. A thumb that stays down goes on to the next panel | Holding a thumb still for 3 times 3 s is the kind of work that wiping is, but not one that a phone should ask for. Whoever holds the button, as everywhere else, notices no difference |
 | The lever can be thrown again at once | It takes a press of its own, and for 1.2 s after it a press does nothing but strike, if somebody has come | The box was beside the way out at first. Somebody who tapped twice stood outside, while inside the lamps came on. Now there is no place from which both are in reach |
 | The count, with "Report" | The same, and "Read again" above it | Who had tapped through the first page could never see it again |
-| After the right count the cage opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
+| After the right count the safe opens | It opens when the page is closed | Behind the page nobody had seen or heard it |
 | Afterwards Renn's page can be read | At the screen, with "Older" and "Newer" between the two pages | |
 | The thin note is the signal's mark with three broken arcs | The two waves of the mark alone, thin and broken, at the edge where the beacon is | The mark of the signal has been an arrow with two waves behind it since #200. The arrow says "go there", and nobody is to go anywhere now. So the waves are what stands for the beacon, also in the picture on the lever of section 5 |
 | The mouth room | A little wider, for the box that stood there at first. One post of a Hollow in the store moved by three tiles | The box needs room to walk around it, and a Hollow on top of the screen was no fair place |
 | The count stays in the journal as a picture | It shows lamp by lamp what somebody has looked at since there is light, from within 8 m in the same room. What nobody has looked at is an empty place | Whoever asks the journal before they have looked learns nothing from it |
 | The map has a mark for each station | Small rings and dots under the pin of the cave, and one sentence | There is no map under the ground. What stands away from its place has its mark where it stands (#235) |
 
-**Games from before.** As section 9 says, and on the generous side: the cage is open for whoever has ever had the machete, also if it has been put back since, for whoever was told that their bag is too full for it, and for whoever was saved within reach of it (2.4 m). That it was put back can be told by its number: the lantern and the guards, which came into the cave right after it, have lower ones. Only if neither of them is left and nobody is known to have died with it is that missed. The screen that is dead does not take the button from a machete in an open cage.
+**Games from before.** As section 9 says, and on the generous side: the safe is open for whoever has ever had the machete, also if it has been put back since, for whoever was told that their bag is too full for it, and for whoever was saved within reach of it (2.4 m). That it was put back can be told by its number: the lantern and the guards, which came into the cave right after it, have lower ones. Only if neither of them is left and nobody is known to have died with it is that missed. The screen that is dead does not take the button from a machete in an open cage.
 
 **Two more lines.** The step between the lever and the count, reading the question, had no line of its own. It has one now (`tideLit` in `data/puzzles.ts`).
 
@@ -520,12 +520,32 @@ Where this section and those above differ, this one is right.
 |---|---|---|
 | The panels beside the mouth | On a rock in the shallows north of it, 17 m away and 19 m on foot, 4.5 s at a walk. The cable leaves the mouth on the side away from the landing and runs there over the ground | From the landing by the signal and along the shore they came into view in 20 of 20 walks, now in none, whichever way the picture is turned. From the north it is otherwise: a later survivor who lands in the Pinewood or the Orchard passes them at 6.8 m on the shortest way to the cave, and so does whoever walks the western shore from there. If nobody has met the reason by then, they can only look |
 | | The rock lies in water, so nothing that somebody has built is there, and nothing that grows has moved. It belongs to the mesh of the landmark and costs no draw call | A game under way goes on, with one or two of them clean too |
-| They could be cleaned at any time | Only when somebody in this world has flipped the breaker in vain, looked at the dead lock, or stood in the room with the machete behind its wire, where the journal says that the lock is dead. In older games also if one of them is clean already | See "The need comes first" in section 2 |
+| They could be cleaned at any time | Only when somebody in this world has flipped the breaker in vain, looked at the dead lock, or stood in the room with the safe, where the journal says that the lock is dead. In older games also if one of them is clean already | See "The need comes first" in section 2 |
 | The box in the room at the mouth | In the passage behind it, 8 m from the way in, in a niche that the cable runs past | It was the first thing that anybody touched in there |
-| The wave of lamps ran from the way in | It runs from the box to both sides, back to the room at the mouth and on to the wire | It has to begin beside whoever flips the breaker. Every lamp is still the same one, whole or broken, in a game under way |
+| The wave of lamps ran from the way in | It runs from the box to both sides, back to the room at the mouth and on to the safe | It has to begin beside whoever flips the breaker. Every lamp is still the same one, whole or broken, in a game under way |
 | "Throw", "Nothing comes in from outside." | "Flip", "You flip the breaker. Nothing happens." | It says what it was, and that nothing came of it |
 | The spare part was called a breaker too | It is a fuse | One word for two things in one box helps nobody |
 | The hum came from the mouth | It comes from the panels, and in the cave from the way out | That is where they are |
+
+### The store and the safe (#239)
+
+Noah could not tell why there was a cage in the middle of a room. So the room is the store of the expedition now, and what it guards is locked in a gun safe at its wall. That was Noah's idea, with the guns that are rusted.
+
+| Before | Now | Why |
+|---|---|---|
+| A cage of wire with the machete in it, to be seen from the first visit | A safe, shut: "A gun safe. Its lock is dead." With power: "A gun safe. Its lock has power, and stays shut." | People hope for a gun. Nothing tells them before it is open: no glint, nothing in the journal, on the map or on the button, no word about a bag that is too full, and the safe is a solid block while it is shut, also where the picture is cut open around the player |
+| The door of wire was open when the page had been closed | The bolt, then the heavy door, 1.3 s. Inside three rifles, red with rust, and the machete, clean, on the cloth it was wrapped in. As soon as the door is out of the way: "Three rifles, rusted solid. And a machete that somebody has kept oiled." | The moment that they have worked for should be seen first and read after that |
+| Whoever walked by took the machete | What is in the safe takes a press | It would have been in the bag before anybody had seen it |
+| | Looked at again: "Three rifles, rusted solid. The list in the door: Boars only. Oil the machete. H. Lomax." The rifles are a part of the safe and nobody can take one | That is all there is to the story of it, see below |
+| An empty room | Shelves with tins and with coils of cable, a board for tools with little more than their outlines on it, flat cases. All of it stands at the wall and is straight and painted, and none of it has the shape or the colour of a crate or of wreckage | It should be told for a store by the light of a torch, and not as something to pick up |
+
+**Why there were rifles.** There are boars on the island, and Hugh Lomax kept the stores. He locked the rifles up and let them out for boars only. The machete was used and looked after. Then he changed (fourth year), and in the fifth Renn took the power, so nobody has had the lock open since. In the salt air of a sea cave steel rusts that nobody oils. No note says anything else, and there is no gun in the game that works.
+
+**Why the safe stands where the cage did.** The rock has come to it: two tiles behind the screen and the safe are filled in. So the machete is still where every saved game has it, no save had to get a new version, and the ways that the lamps and the right count go by are as long as they were. Both are the same as before for the first 300 seeds. Somebody, or a bag, or a thing that lay where there is a shelf now is moved to where there is room when the game is opened, as after any change of a map.
+
+**From behind** the door cannot be seen. There the star that marks the machete stands above the edge of the safe, and in reach it has its outline like everything else.
+
+**For the automated player** nothing is harder in there: of 120 games 117 come out with the machete at the first go, before and after, in 156 and 155 s, with 93 health at the end of both.
 
 ### The Rootcellar (#206)
 

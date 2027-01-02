@@ -1162,3 +1162,9 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
   Trees and boulders do not count: a gate would turn when they are gone.
 - **Where walls or land decide, "Turn" is dimmed,** and a tap says "Walls decide how it stands" in place of the price for 3 s. Turned around, a gate in a wall looks nearly the same, so the button seemed to be broken. It is back as soon as the outline is at a corner or in the open.
 - **A gate of a ruin goes by the same rule.** One at a corner that has lost one of its two walls is in line with the other, also in the scene of the end.
+
+## The store in the Tidewell (#239)
+- **The room was built around what stood in it,** and not the other way round: the rock has come closer, and nothing that a saved game knows by its place has moved. So there is no new save version, and nobody who has begun the puzzle has to do any of it again.
+- **Furniture of the expedition is painted, straight and at the walls,** so that it is told from what can be taken. It is solid and lower than what would hide somebody.
+- **What is locked up is not named before it is open,** not on the button, in the journal, on the map or by the bot. More about it is in `docs/PUZZLES.md`, section 15, which tells how the puzzle goes.
+- **One seed in `bot-caves.test.ts` was changed.** About 3 of 120 games there go home to rest first, before and after, but not the same three.

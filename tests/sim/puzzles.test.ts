@@ -127,7 +127,7 @@ describe('the puzzle of the Tidewell', () => {
     expect(puzzleLine(sim)).toBeNull();
     // Nobody gets at the machete yet.
     expect(reach(sim)).toBe(false);
-    expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideWire[0]);
+    expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideLock[0]);
     // The screen is dead.
     expect(work(sim, 'tideScreen')).toContainEqual(expect.objectContaining({ type: 'station', station: 'tideScreen' }));
     // The lever drops back.
@@ -372,7 +372,7 @@ describe('the note of the beacon, when somebody takes power from it', () => {
   });
 });
 
-describe('a closed cage', () => {
+describe('a closed safe', () => {
   it('has nothing in it that a full bag would be marked for, and an open one has', () => {
     const sim = atMouth();
     const [dx, dy] = ([[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const).find(([x, y]) => !solidGround(cave, Math.floor(machete.x + x), Math.floor(machete.y + y)))!;
@@ -604,7 +604,7 @@ describe('the cell', () => {
   });
 });
 
-it('nothing that is needed is ever lost: the machete is within reach as long as its cage can be opened', () => {
+it('nothing that is needed is ever lost: the machete is within reach as long as its safe can be opened', () => {
   const sim = atMouth();
   expect(withinReach(sim)(whereabouts(sim, 'machete')[0]!)).toBe(true);
   expect(canDo(sim, 'tideSun')).toBe(false);

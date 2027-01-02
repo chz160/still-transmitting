@@ -601,7 +601,7 @@ crates, not the map.
 | 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 4 clues, Vale, the Warden, the way out |
 
 **The Tidewell** is drawn as a text map in `src/data/caves.ts`: that is the map, and nothing here repeats it. Its mouth is open to everybody at any time, in and out. Eight rooms lie around two pools: from the mouth one doorway leads up to the
-hall, with the cell and the captive's pack off it, and a passage leads east to the drowned room with the lantern. A gallery and the store, with the machete behind wire, join the two, so no way in there is a dead end for long. Four Hollows keep it, at fixed posts:
+hall, with the cell and the captive's pack off it, and a passage leads east to the drowned room with the lantern. A gallery and the store, where the machete is locked up, join the two, so no way in there is a dead end for long. Four Hollows keep it, at fixed posts:
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
