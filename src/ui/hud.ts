@@ -20,7 +20,7 @@ import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import { SAFE, SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
+import { SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
 import { count } from '../sim/pack.ts';
 import { canDo, gateOpen, poweredAt, stationJob } from '../sim/systems/puzzles.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
@@ -47,7 +47,7 @@ const STRUCK = 1.5;
 
 /** What is said of a station at which there is no more to do than to look. */
 const stationSays = (sim: Sim, id: StationId, job: StationLabel): keyof typeof SAID | null =>
-  job !== 'Look' ? null : id === 'tideSafe' ? (gateOpen(sim, 'tidewell') ? 'safeOpen' : poweredAt(sim, 'tidewell') === undefined ? 'safe' : 'safeShut') : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
+  job !== 'Look' ? null : id === 'tideSafe' ? (gateOpen(sim, 'tidewell') ? null : poweredAt(sim, 'tidewell') === undefined ? 'safe' : 'safeShut') : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
 
 /** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
 const STATION_SAID = 4500;
@@ -516,7 +516,7 @@ export class Hud {
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
       const says = e.type === 'station' && sim && stationSays(sim, e.station, e.job);
-      if (says) this.toast(SAID[says], false, says === 'safeOpen' ? SAFE.reads : STATION_SAID);
+      if (says) this.toast(SAID[says], false, STATION_SAID);
       if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burns : SAID.drops, false, STATION_SAID);
       if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
       if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);

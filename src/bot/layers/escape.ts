@@ -6,8 +6,9 @@ import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { LAST_CAVE } from '../../data/story.ts';
+import { GATES } from '../../data/puzzles.ts';
 import { PLACE, PLAYER, TICK_RATE } from '../../data/tuning.ts';
-import { keyTo } from '../../sim/pack.ts';
+import { fits, keyTo } from '../../sim/pack.ts';
 import type { Point } from '../../sim/path.ts';
 import { staysThere } from '../../sim/systems/capture.ts';
 import { G } from '../../sim/world/area.ts';
@@ -165,15 +166,20 @@ export class Escape implements Layer {
     const { view: v, memory } = m;
     for (const d of v.drops) if (ITEMS[d.item].required) this.spotted.set(`drop ${d.id}`, { x: d.x, y: d.y, why: `goes for the ${d.item}` });
     for (const c of v.clues) this.spotted.set(`clue ${c.x},${c.y}`, { x: c.x, y: c.y, why: 'goes to have a look' });
+    const safe = v.stations.find((s) => s.id === 'tideSafe');
+    if (safe?.wants) this.spotted.set('safe', { x: safe.x, y: safe.y, why: 'goes to the open safe' });
     const t = v.target;
+    // The page is open from the press until something is taken.
+    if (safe?.wants && v.hands.laid === 'tideSafe') return { why: 'takes what is in the safe', commands: [{ type: 'takeOut' }] };
+    if (safe?.wants && t?.verb === 'station' && t.station === 'tideSafe') return fits(v.me, GATES.tidewell!.gear) ? m.press(t, 'looks into the safe') : makeRoom(m);
     if (t?.verb === 'pickup' && ITEMS[t.drop.item].required) return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, `takes the ${t.drop.item}`);
     if (t?.verb === 'look' && v.clues.some((c) => c.x === t.x && c.y === t.y)) return { why: 'looks at what stands there', action: !m.held };
     const away = (at: Point) => Math.hypot(at.x - v.me.x, at.y - v.me.y);
     for (const [key, at] of [...this.spotted].sort(([, a], [, b]) => away(a) - away(b))) {
       // It has been there, and it is not there any more: taken, or looked at.
-      if (away(at) < 2 && ![...v.drops, ...v.clues].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
+      if (away(at) < 2 && ![...v.drops, ...v.clues, ...(safe?.wants ? [safe] : [])].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
       else if (!memory.avoided(key)) {
-        // What was locked up still stands in its safe, and is reached for from beside.
+        // The safe is solid and is reached for from beside.
         const act = (key.startsWith('clue') ? null : go(key, at, 0, at.why)) ?? go(key, at, 1, at.why);
         if (act) return act;
         // It may not know the way yet.

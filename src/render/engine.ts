@@ -44,7 +44,7 @@ import { fittingModels, FittingsView } from './fittings.ts';
 import { ROUND, SUPPER } from '../data/puzzles.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { BLOWS } from '../data/warden.ts';
-import { inSafe, isLocked, poweredAt } from '../sim/systems/puzzles.ts';
+import { gateOpen, inSafe, poweredAt } from '../sim/systems/puzzles.ts';
 import { isSeated, supperOn } from '../sim/systems/supper.ts';
 import { blowDue, wardenOf } from '../sim/systems/warden.ts';
 import { flashes } from './flashes.ts';
@@ -1422,7 +1422,7 @@ export class Engine {
       const hop = d.delay > 0 ? Math.sin(Math.min(1, d.delay / 0.35) * Math.PI) * 0.5 : 0;
       m.position.set(d.x, groundY(a, d.x, d.y) + hop, d.y);
       if (!inSafe(d)) continue;
-      m.visible = !isLocked(sim, d);
+      m.visible = gateOpen(sim, a.cave!.id);
       this.stations.place(a, m, d.x, d.y);
     }
     for (const [id, m] of this.drops) {

@@ -1,9 +1,9 @@
 import { Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3, type Quaternion } from 'three';
 import { ITEMS } from '../data/items.ts';
-import { STATIONS } from '../data/puzzles.ts';
+import { GATES, STATIONS } from '../data/puzzles.ts';
 import type { Sim } from '../sim/sim.ts';
 import { inSight } from '../sim/systems/light.ts';
-import { inSafe, isLocked, openStations } from '../sim/systems/puzzles.ts';
+import { inSafe, openStations } from '../sim/systems/puzzles.ts';
 import { groundY } from './actors.ts';
 import { flashes } from './flashes.ts';
 
@@ -48,10 +48,10 @@ export class GlintView {
   update(sim: Sim, time: number, facing: Quaternion): void {
     let n = 0;
     for (const d of sim.state.drops) {
-      if (d.area !== sim.area.id || !ITEMS[d.item].required || isLocked(sim, d)) continue;
+      if (d.area !== sim.area.id || !ITEMS[d.item].required || inSafe(d)) continue;
       const t = ((time + d.id * 0.7) % EVERY) / LASTS;
       if ((t >= 1 && !flashes.steady) || !inSight(sim, d.x, d.y)) continue;
-      this.shine(n++, d.x, groundY(sim.area, d.x, d.y) + (inSafe(d) ? SAFE_UP : UP), d.y, t, facing);
+      this.shine(n++, d.x, groundY(sim.area, d.x, d.y) + UP, d.y, t, facing);
     }
     // One for all that is still to be done at a place where several things are done alike.
     const marks = new Set<string>();
@@ -60,7 +60,7 @@ export class GlintView {
       const { mark = id } = STATIONS[id];
       if (idle || marks.has(mark) || !inSight(sim, x, y)) return;
       marks.add(mark);
-      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + STATION_UP, y, t, facing);
+      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + (sim.area.cave && GATES[sim.area.cave.id]?.safe === id ? SAFE_UP : STATION_UP), y, t, facing);
     });
     for (; n < this.stars.length; n++) this.stars[n]!.visible = false;
   }

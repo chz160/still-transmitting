@@ -1,6 +1,6 @@
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
-import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
+import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, SAFE, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, PLACE, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
@@ -91,8 +91,17 @@ export function inSafe(d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean {
   const at = cave.gear.find((g) => g.item === d.item)!;
   return Math.hypot(at.x - d.x, at.y - d.y) < 0.1;
 }
-/** Whether it is locked in there, where nobody sees it and nobody may be told of it. */
-export const isLocked = (sim: Sim, d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean => inSafe(d) && !gateOpen(sim, d.area as CaveId);
+/** Whether the door of a safe has been unlocked and is still on its way. It goes by the ticks since then, so a game that is loaded in the middle only waits for what is left of it. */
+export function safeMoves(sim: Sim, id: CaveId): boolean {
+  const at = progress(sim, id);
+  const since = GATES[id]?.safe && at?.steps[GATES[id].step];
+  // Whoever found it open has no door to wait for.
+  if (since === undefined || at!.open || sim.state.finale.end) return false;
+  const gone = sim.state.tick - since;
+  return gone >= 0 && gone < Math.round((SAFE.bolt + SAFE.swings) * TICK_RATE);
+}
+/** What can be taken out of the safe of a cave by whoever opens its page: nothing while it is shut or on its way, or once somebody has it. Nobody picks it up from outside. */
+export const inOpenSafe = (sim: Sim, id: CaveId): Drop | undefined => (gateOpen(sim, id) && !safeMoves(sim, id) ? sim.state.drops.find((d) => d.area === id && inSafe(d)) : undefined);
 
 /** Whether a cave has its power back, and since which tick. */
 export const poweredAt = (sim: Sim, id: CaveId): number | undefined => {
@@ -211,9 +220,12 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
   const look = (idle: boolean): Job => ({ idle, label: 'Look', seconds: 0 });
   switch (id) {
     // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before what is in a safe that stood open from before.
-    case 'tideScreen': return job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
-    // Nobody waits for it once the screen asks, which has the same word on its button.
-    case 'tideSafe': return job(seen || powered || gateOpen(sim, puzzle));
+    // Nor while the door of the safe moves, or a thumb that taps on has the letters in front of it.
+    case 'tideScreen': return safeMoves(sim, puzzle) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
+    case 'tideSafe':
+      if (safeMoves(sim, puzzle)) return null;
+      // Nobody waits for it once the screen asks, which has the same word on its button, until there is something to be had from it.
+      return job(gateOpen(sim, puzzle) ? !inOpenSafe(sim, puzzle) : seen || powered);
     case 'tideBox': return powered ? null : job(seen && !canDo(sim, 'tideLever'));
     case 'cellButton': return powered && doorOf(sim, sim.area.stations.find((s) => s.id === id)!) !== undefined ? job() : null;
     case 'rootBox':

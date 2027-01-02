@@ -16,7 +16,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
-import { canDo, gateOpen, isDone, knowsWhy, rightCount } from '../../src/sim/systems/puzzles.ts';
+import { canDo, gateOpen, inOpenSafe, isDone, knowsWhy, rightCount } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
 import { rhythmOf } from '../../src/sim/systems/supper.ts';
@@ -132,6 +132,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
       standAt(sim, x, y, facing + (turn * Math.PI) / 4);
       const t = pickTarget(sim);
       if (t?.verb === 'pickup' && t.drop.item === item) return;
+      if (t?.verb === 'station' && t.station === 'tideSafe' && inOpenSafe(sim, 'tidewell')?.item === item) return;
       if (!part && t && !t.obstacle && t.verb !== 'store') work = facing + (turn * Math.PI) / 4;
     }
     standAt(sim, at.x, at.y, work);
@@ -224,7 +225,10 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
         // The thumb comes up first.
         run(sim, 0.4);
         turnTo(item, at, now);
-        until(sim, 3, () => bag().has(item), tapping);
+        // What is in a safe is taken on the page that the press opens.
+        let page = false;
+        until(sim, 3, () => bag().has(item) || (page = sim.events.some((e) => e.type === 'station' && e.station === 'tideSafe') && inOpenSafe(sim, 'tidewell')?.item === item), tapping);
+        if (page) send({ type: 'takeOut' });
       }
     }
     if (bag().has(item)) return note('gather', `${item} (${now.in}, ${now.area})`);

@@ -6,6 +6,7 @@ import { PLAYER } from '../../src/data/tuning.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { openSave, SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
+import { idleInput } from '../../src/sim/types.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { gateOpen, puzzleLine } from '../../src/sim/systems/puzzles.ts';
@@ -71,13 +72,14 @@ describe('a game from before the puzzles', () => {
     }
   });
 
-  it('store: takes the machete that they stood at with the first press', () => {
+  it('store: has the machete that they stood at from the first page that they open', () => {
     const sim = open(stored('store'));
-    // There is a screen now where they stood, so they are one step aside. The button is for the machete as soon as it is in reach, and not for what is new.
+    // There is a screen now where they stood, so they are one step aside. The button is for the safe as soon as it is in reach, and not for what is new.
     standAt(sim, 50.9, 20.8);
     wait(sim, 0.2);
-    expect(pickTarget(sim)).toMatchObject({ verb: 'pickup', drop: { item: 'machete' } });
-    hold(sim, 0.5);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe' });
+    expect(hold(sim, 0.5)).toContainEqual(expect.objectContaining({ type: 'station', station: 'tideSafe' }));
+    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
     expect(sim.state.player.pack.some((s) => s.item === 'machete')).toBe(true);
   });
 
