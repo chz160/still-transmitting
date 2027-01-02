@@ -28,6 +28,7 @@ const HELP = `npm run bot -- [options]
   --after 2          the days that it goes on for after the end
   --json file        writes all results there as well
   --read a.json      plays nothing, and judges by --need what other runs have written with --json, all of them together; with commas between the files
+  --games 40         with --read: how many games there have to be in the files. Fewer are an error, however well they went
   --need 0.9         part of the games in which the bot has to do everything and live, rounded up; 0 to look only for a broken game. Left out, only the careful one has to, in 0.9 of them
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
@@ -36,7 +37,7 @@ const HELP = `npm run bot -- [options]
 const options = {
   seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string' }, style: { type: 'string', default: 'careful' },
   map: { type: 'string', default: 'island' }, level: { type: 'string', default: SUGGESTED }, need: { type: 'string' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
-  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' }, read: { type: 'string' },
+  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' }, read: { type: 'string' }, games: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
 
@@ -74,7 +75,7 @@ const MOST_PATIENCE = 2_000_000;
 type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'difficulty' | 'style' | 'end' | 'after'>;
 const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
-function number(name: 'seeds' | 'from' | 'days' | 'after' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
+function number(name: 'seeds' | 'from' | 'days' | 'after' | 'need' | 'jobs' | 'patience' | 'seed' | 'games', least: number, whole = true, most = Infinity): number {
   const given = values[name]!.trim();
   const range = `${whole ? 'a whole number' : 'a number'} from ${least} ${most < Infinity ? `to ${most}` : 'on'}`;
   // It would count as 0.
@@ -124,7 +125,7 @@ async function playAll(tasks: readonly Task[], jobs: number, patience: number): 
 }
 
 /** One verdict for games that were played on several machines. Half of the games on each, judged on its own, would say less. */
-function judge(files: readonly string[], need: number): void {
+function judge(files: readonly string[], need: number, games: number): void {
   const results = files.flatMap((file) => {
     try {
       const all = JSON.parse(readFileSync(file, 'utf8')) as Result[];
@@ -136,6 +137,8 @@ function judge(files: readonly string[], need: number): void {
   }).sort((a, b) => a.seed - b.seed);
   const twice = results.find((r, i) => results.slice(0, i).some((o) => o.seed === r.seed && o.style === r.style));
   if (twice) return refuse(`seed ${twice.seed} is there twice`);
+  // A machine that stopped half way must not make it easier for the rest.
+  if (results.length < games) return refuse(`there are only ${results.length} games in ${files.join(' and ')}, and not ${games}`);
   console.log(`\n${table(results)}\n\n${summary(results, `${results.length} games from ${files.join(' and ')}`)}`);
   const wrong = failures(results, need);
   if (!wrong.length) return;
@@ -145,7 +148,8 @@ function judge(files: readonly string[], need: number): void {
 
 async function main(): Promise<void> {
   if (values.help) return console.log(HELP);
-  if (values.read !== undefined) return values.need === undefined ? refuse('--read needs --need') : judge(values.read.split(','), number('need', 0, false));
+  if (values.read !== undefined) return values.need === undefined ? refuse('--read needs --need') : judge(values.read.split(','), number('need', 0, false), values.games === undefined ? 1 : number('games', 1));
+  if (values.games !== undefined) return refuse('--games needs --read');
   const area = values.map;
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);

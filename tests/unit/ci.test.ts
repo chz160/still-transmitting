@@ -47,7 +47,7 @@ test('every run of the automated player beside the stories is in one of three jo
   const HAS = {
     bot: ['bot -- --seeds 20', 'bot -- --seeds 5 --from 21 --style all --need 0', 'bot -- --seeds 4 --from 5 --days 10 --need 0'],
     careless: ['bot -- --seeds 20 --from ${{ matrix.from }} --days 10 --style careless --need 0 --json careless-${{ matrix.from }}.json'],
-    danger: ['bot -- --read careless-21.json,careless-41.json --need 0.65', 'ordeal -- --seeds 60 --heirs 24'],
+    danger: ['bot -- --read careless-21.json,careless-41.json --games 40 --need 0.65', 'ordeal -- --seeds 60 --heirs 24'],
   };
   for (const [name, runs] of Object.entries(HAS)) {
     const job = new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}(?:#|\\w))`, 'm').exec(yml)![1]!;
@@ -70,8 +70,9 @@ test('somebody careless plays ten days on enough seeds to tell, on every merge',
   // Each seed once, and all of them in what is judged.
   expect(new Set(from.flatMap((f) => Array.from({ length: seeds }, (_, i) => f + i))).size).toBe(from.length * seeds);
   expect(from.length * seeds).toBeGreaterThanOrEqual(40);
-  const [, files, need] = /- run: npm run bot -- --read (\S+) --need ([\d.]+) \| tee -a "\$GITHUB_STEP_SUMMARY"\n/.exec(job('danger'))!;
+  const [, files, games, need] = /- run: npm run bot -- --read (\S+) --games (\d+) --need ([\d.]+) \| tee -a "\$GITHUB_STEP_SUMMARY"\n/.exec(job('danger'))!;
   expect(files!.split(',')).toEqual(from.map((f) => `careless-${f}.json`));
+  expect(Number(games)).toBe(from.length * seeds);
   expect(Number(need)).toBeGreaterThanOrEqual(0.65);
 });
 

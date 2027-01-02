@@ -125,9 +125,9 @@ export function stepSignal(sim: Sim): void {
   signalIn(sim, SIGNAL.every[signalHour(sim)]);
 }
 
-/** Whether the signal comes again for whoever has just read the goal. */
+/** Whether the signal comes again for whoever has just read the goal. Not while it waits for something else to be over, which may take until dawn. */
 export function comesAgain(sim: Sim): boolean {
-  if (sim.state.finale.end || withoutRadio(sim)) return false;
+  if (sim.state.finale.end || withoutRadio(sim) || drowned(sim)) return false;
   const at = heardFrom(sim);
   return at !== null && !closeTo(sim, at);
 }

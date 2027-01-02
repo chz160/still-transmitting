@@ -1171,7 +1171,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **It is asked on a page of its own after "Play"** and not by a switch on the title: a switch is overlooked, and a page before the title would stand in the way of whoever goes on with a game. It is one tap more for a new game and none for any other. The engine is built behind it meanwhile.
 - **"Start here" stands on Normal** only for somebody who has never seen the opening on this phone.
 - **The automated player gets what its difficulty shows.** How well a person hears on a phone is a guess there (`BOT.ears`). CI plays on Normal, because that is what somebody new is given.
-- **Forty careless games in CI and not twenty,** with the same 0.65. On seeds 21 to 80 between 14 and 18 of each twenty lived, and 13 were asked for: a few unlucky seeds would have turned it red, or hidden a real change. They are played on two machines and judged as one (`--read`), because each half on its own would be as unsteady as before.
+- **Forty careless games in CI and not twenty,** with the same 0.65. On seeds 21 to 80 between 14 and 18 of each twenty lived, and 13 were asked for: a few unlucky seeds would have turned it red, or hidden a real change. They are played on two machines and judged as one (`--read`), because each half on its own would be as unsteady as before. `--games 40` asks that all of them are there.
 
 ## Gates in line (#230)
 - **A gate takes the way that its walls say for its own** (`gateTurn` in `systems/structures.ts`), each time something is built or goes, and when a game is opened. So its `rot` is always what is seen, nothing that draws one has to look at its neighbours, no
@@ -1203,3 +1203,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Steps in there sound like steps on rock,** although there is water to be seen. A splash tells players that they are being heard from farther off, and here they are not.
 - **The drawing of the long room** is open at both ends, where its walls turn away. The other two and everything else on the screen stay as vague as they were, as Noah wants it: no lamps, nothing that says what to count.
 - **The arrows beside a number make room for it.** On phones of about 740 to 850 px with a notch they had lain on it. Below 740 px there is no room for both in one row, so the number stands above its arrows there, as it did up to 680.
+
+## A line that was weak once (#243)
+- **What the contrast test finds weak is measured a second time, and fails all the same.** One line was weak once in CI, on a page that had not changed, and the pictures it was measured by were gone. Now all four are in the report, with both ratios. Trying again until it passes would have hidden a fault that comes and goes, and a player may see one of those.
+- The cause is not known. A browser that is given too little graphics memory leaves pieces out of its picture, and words in them measure 1.0 to 1.3 on a page that is right. That shows that the picture can be wrong, and not that it was so here: other lines went than the one in CI.

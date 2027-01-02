@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
-import { contrasts } from '../helpers/contrast.ts';
+import { contrasts, LEAST, weakOf } from '../helpers/contrast.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, PUZZLE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
 
@@ -10,8 +10,6 @@ declare const window: Window & TestWindow;
 
 test.use({ ...ON_ISLAND, deviceScaleFactor: 3 });
 test.describe.configure({ timeout: 300_000 });
-
-const LEAST = 4.5;
 
 /** The longest lists go in two halves: in one piece they needed all of their time on a slow machine. */
 const halves = <T>(all: readonly T[]): [T[], T[]] => [all.slice(0, Math.ceil(all.length / 2)), all.slice(Math.ceil(all.length / 2))];
@@ -29,8 +27,7 @@ for (const [group, screens] of Object.entries({ play, 'more of play': more, cave
         const all = await contrasts(page, behind);
         read += all.length;
         words.push(all.map((d) => d.text));
-        const weak = all.filter((d) => d.ratio < LEAST).map((d) => `"${d.text}" ${d.ratio.toFixed(2)}`);
-        expect.soft(weak, `${screen.name}, over ${behind}`).toEqual([]);
+        expect.soft(weakOf(all), `${screen.name}, over ${behind}`).toEqual([]);
       }
       // Words that have gone cannot be told from words that are easy to read.
       expect.soft(words[1], `${screen.name}: the same words over both`).toEqual(words[0]);
@@ -46,8 +43,7 @@ test('the words on the title page stand out on every phone and in a wide font, w
     for (const screen of PAGE_SCREENS.filter((s) => s.name.startsWith('title'))) {
       await show(page, screen);
       expect.soft(await audit(page, { inset: NOTCH }), `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
-      const weak = (await contrasts(page, 'white')).filter((d) => d.ratio < LEAST);
-      expect.soft(weak, `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
+      expect.soft(weakOf(await contrasts(page, 'white')), `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
     }
   }
 });
@@ -112,4 +108,19 @@ test('the measure itself: finds pale letters, and knows an outline and a see-thr
   expect(seen['white with a line']).toBeGreaterThan(10);
   expect(seen['white on a veil']).toBeGreaterThan(8);
   expect(seen['half gone']).toBeLessThan(4);
+});
+
+test('the measure itself: what is weak stays weak, whatever a second look says, and the report has the pictures', async ({ page }, info) => {
+  await stage(page);
+  await page.evaluate(() => {
+    document.querySelector('#app')!.innerHTML = ['always pale', 'gone for a moment', 'plain'].map((text, i) => `<p style="position:absolute;top:${i * 40}px;left:20px;margin:0;font:20px sans-serif;background:#132024;color:${i ? '#b4c4bb' : '#2a3a3e'}">${text}</p>`).join('');
+    // As if the browser had left it out of the first picture.
+    const p = document.querySelectorAll<HTMLElement>('#app p')[1]!;
+    p.style.webkitTextFillColor = 'transparent';
+    new MutationObserver(() => document.documentElement.classList.contains('no-ink') || (p.style.webkitTextFillColor = '')).observe(document.documentElement, { attributeFilter: ['class'] });
+  });
+  const all = await contrasts(page, 'black');
+  expect(weakOf(all)).toEqual([expect.stringMatching(/^"always pale" 1\.\d\d$/), expect.stringMatching(/^"gone for a moment" 1\.00, but \d\.\d\d when it was drawn again$/)]);
+  expect(all.find((d) => d.text === 'plain')).toEqual({ text: 'plain', ratio: expect.any(Number) });
+  expect(info.attachments.map((a) => a.name)).toEqual(['first inked', 'first bare', 'second inked', 'second bare'].map((n) => `weak over black, ${n}`));
 });

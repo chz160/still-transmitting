@@ -7,6 +7,7 @@ import { SIGNAL_AGAIN } from '../data/signal.ts';
 import { isDone, partBack, puzzleLine, roundSeen } from '../sim/systems/puzzles.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
 import { comesAgain, goalOf } from '../sim/systems/signal.ts';
+import { settings } from '../platform/settings.ts';
 import { lampDrawing, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
@@ -88,7 +89,9 @@ export class JournalTab implements Tab {
     scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
     scroller.scrollTop = at;
     this.roll.mark();
-    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${!tells(sim.state.difficulty, 'beacon') && comesAgain(sim) ? `<p class="again">${SIGNAL_AGAIN}</p>` : ''}${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}${this.strokes()}</div>`;
+    // Without an arrow nobody would notice it with the effects turned off.
+    const again = !tells(sim.state.difficulty, 'beacon') && settings.now.volumes.effects > 0 && comesAgain(sim);
+    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(sim)}</p>${again ? `<p class="again">${SIGNAL_AGAIN}</p>` : ''}${[partBack(sim), puzzleLine(sim)].map((line) => line && `<p class="puzzle">${line}</p>`).join('')}${this.round()}${this.strokes()}</div>`;
   }
 
   /** What they have been asked to count, as far as somebody has looked at it: one lamp for each that hangs there. Nobody has to write anything down, and whoever comes next has it as well. */
