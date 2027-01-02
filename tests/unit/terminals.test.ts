@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PARTS, PUZZLE_LINES, SAID, STATION_IDS, STATIONS } from '../../src/data/puzzles.ts';
 import { BOATS, NOW, PEOPLE } from '../../src/data/story.ts';
+import { behindName } from '../../src/ui/people.ts';
 import { TERMINAL_IDS, TERMINALS, type TerminalId } from '../../src/data/terminals.ts';
 
 /** The same that is asked of the notes (`clues.test.ts`), for what stands on the screens, and for what the stations say. */
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** Words of a page without what sets some of them apart. */
+const plain = (html: string) => html.replace(/<\/?em>/g, '');
 const textOf = (id: TerminalId) => TERMINALS[id].text.join(' ');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const YEARS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh'];
@@ -16,7 +19,7 @@ describe('the pages on the screens', () => {
       const { by, date, to = '' } = TERMINALS[id];
       // Of the two together nobody has to read more than of a note. The signature is a line of its own above.
       expect(words(textOf(id)), id).toBeLessThan(70);
-      expect(words([PEOPLE[by].name, PEOPLE[by].as, date, to].join(' ')), id).toBeLessThan(16);
+      expect(words([PEOPLE[by].name + plain(behindName(by)), date, to].join(' ')), id).toBeLessThan(16);
       expect(words(textOf(id)), id).toBeGreaterThan(40);
     }
   });
@@ -34,7 +37,7 @@ describe('the pages on the screens', () => {
   });
 
   it('name nobody and no boat that is not on the list', () => {
-    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...BOATS.flatMap((b) => b.split(' ')), ...MONTHS, 'I', 'Tidewell', 'Rootcellar', 'Sump']);
+    const known = new Set([...Object.values(PEOPLE).flatMap((p) => p.name.split(' ')), ...Object.values(BOATS).flatMap((b) => b.name.split(' ')), ...MONTHS, 'I', 'Tidewell', 'Rootcellar', 'Sump']);
     // Who signs for something in a hurry is one of them as well.
     const signed = new Set(Object.values(PEOPLE).map((p) => p.name.replace(/^(\p{L})\p{L}*/u, '$1.')));
     for (const text of [...TERMINAL_IDS.flatMap((id) => TERMINALS[id].text), ...SHORT]) {

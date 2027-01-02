@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { RADIO_SAID } from '../../src/data/music.ts';
 import { SIGNAL_TOLD, SIGNAL_WORDS } from '../../src/data/signal.ts';
+import { PEOPLE } from '../../src/data/story.ts';
 import { EASY, stored } from '../helpers/address.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -630,15 +631,19 @@ for (const [width, height, inset, font] of [[740, 360, NOTCH, ''], [915, 412, NO
       for (const left of [false, true]) {
         await settle(page, { left });
         expect.soft(await audit(page, { inset, needs: ['.paper', '.go'] }), `${id}, ${left ? 'left' : 'right'}-handed`).toEqual([]);
-        const { size, long, high, room, ends } = await page.evaluate(() => {
+        const { size, boats, long, high, room, ends } = await page.evaluate(() => {
           const list = document.querySelector<HTMLElement>('.paper .scroll')!;
           const p = list.querySelector('p')!;
           const css = getComputedStyle(p);
           const range = document.createRange();
           range.selectNodeContents(p);
           list.scrollTop = 1e5;
-          return { size: Number.parseFloat(css.fontSize), high: Number.parseFloat(css.lineHeight), long: p.getBoundingClientRect().width / Number.parseFloat(css.fontSize), room: list.scrollHeight - list.clientHeight, ends: list.scrollTop };
+          const boats = [...list.querySelectorAll('em')].map((e) => ({ style: getComputedStyle(e).fontStyle, lines: e.getClientRects().length }));
+          return { boats, size: Number.parseFloat(css.fontSize), high: Number.parseFloat(css.lineHeight), long: p.getBoundingClientRect().width / Number.parseFloat(css.fontSize), room: list.scrollHeight - list.clientHeight, ends: list.scrollTop };
         });
+        // Names of boats are slanted, whatever the style sheet says of other small elements, and none is broken in two.
+        expect(boats, id).toEqual(boats.map(() => ({ style: 'italic', lines: 1 })));
+        if (PEOPLE[CLUES[id].by].boat) expect(boats.length, id).toBeGreaterThan(0);
         expect(size).toBeGreaterThanOrEqual(16);
         // A line of up to about seventy letters is comfortable. Two of them are farther apart than they are high.
         expect(long).toBeLessThan(33);

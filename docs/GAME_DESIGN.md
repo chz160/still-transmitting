@@ -835,7 +835,7 @@ Each is a note of under 70 words with its signature, written by somebody who was
 | 5 | **Clara Wenning**, a passenger of the *Marigold*, writes down what the root sings. When a storm weakens the beacon for nine minutes, the Kept are quick. Agnes and Clara follow | noteSheets (6 May) |
 | 6 | The cutter *Good Intent*, master **Edmund Thole**, comes to help. Vale waves them off from the rocks, and they take it for joy. Renn has gone to the root to look after the relays, and it grows around him | logbook (17 March) |
 | 7 | In autumn Vale comes with fire to end it. Renn stands in front of the root and holds her until it is out | cutCoat (2 November) |
-| 8 | The Kept take **Peter Lunn** and **Joss Merrick** of the *Linnet* from the beach. Joss gets out of the cell, hides in the store, scratches what happened into the wall there, and is caught again | marks |
+| 8 | The Kept take **Peter Lunn** and **Joss Merrick** of the fishing boat *Linnet* from the beach. Joss gets out of the cell, hides in the store, scratches what happened into the wall there, and is caught again | marks |
 | 9 | Vale scratches the names of everybody who came into the wall | nameRows (1 January) |
 | 12 | The flotilla follows the beacon and breaks on the rocks, eleven years after the landing. Vale is half Choir by now and says *we* | lastDiary, the player |
 
@@ -845,7 +845,7 @@ What the notes are for, in the order in which the caves open: the Tidewell says 
 what it does to whoever sleeps near it. The Sump says what the beacon is for, and what the modulator is and where. The Choir says what is lost with either end of the story, and that Vale is still somebody who answers. Each stands by itself, so any can be missed.
 **Reading.** The button in front of one says "Read". The note opens on a page of its own, on paper or on stone, and the world stands still. It is in the journal from that moment on, also if the game is closed on the page. The journal, a page of the bag, lists what was found by cave and says how many there are, but not where. What was found since it was last opened is marked as new, and a dot on its button says so from the other pages. It belongs to the world, so the next survivor has all of it.
 
-Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
+Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is. Behind the name stands the job of whoever belonged to the expedition, and for the others the boat they came on, with what kind of boat it was and its name in italics.
 
 Not to be said by anything before the fight is over: that Vale would die with the root, and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
