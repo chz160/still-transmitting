@@ -1,9 +1,10 @@
 import type { BufferGeometry } from 'three';
 import type { Turn } from '../sim/types.ts';
-import { heightAt, type Area } from '../sim/world/area.ts';
+import { type Area } from '../sim/world/area.ts';
 import { ELEVATION } from './direction.ts';
 import { cutOpen } from './lighting.ts';
 import { rangesOf, type Vox } from './voxel.ts';
+import { groundY } from './sunk.ts';
 
 /** Metres along the ground for each metre that a line to the camera rises. */
 const SLOPE = 1 / Math.tan(ELEVATION);
@@ -198,7 +199,7 @@ function underground(area: Area, line: Line): boolean {
     const x = line.x + line.s * flat;
     const y = line.y + flat / SLOPE;
     const z = line.z + line.c * flat;
-    const within = heightAt(area, Math.floor(x), Math.floor(z)) / 2 > y;
+    const within = groundY(area, x, z) > y;
     if (inside && !within && !open('ground', x, y, z, line)) return true;
     inside = within;
   }

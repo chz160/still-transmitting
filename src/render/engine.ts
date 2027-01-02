@@ -26,7 +26,7 @@ import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
-import { heightAt, regionAt } from '../sim/world/area.ts';
+import { regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
@@ -69,6 +69,7 @@ import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y, type Box } from './terrain.ts';
 import { WardenView } from './warden.ts';
 import { WeatherView } from './weather.ts';
+import { isSunk, lieY } from './sunk.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
@@ -750,7 +751,7 @@ export class Engine {
           break;
         case 'dodge':
         case 'step':
-          if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
+          if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: this.raised(e.x, e.y) });
           break;
         // Another map, or another place on it. Nothing of the old one may be left in the picture, and the camera must not fly there.
         case 'captured':
@@ -767,8 +768,12 @@ export class Engine {
     }
   }
 
+  /** What feet throw up there. */
+  private raised(x: number, y: number): number[] {
+    return isSunk(this.sim!.area, x, y) ? DROPS : DUST;
+  }
   private dust(x: number, y: number, z: number, n: number): void {
-    this.particles.burst(x, y + 0.1, z, { n, speed: 1.5, up: 1.6, gravity: 5, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+    this.particles.burst(x, y + 0.1, z, { n, speed: 1.5, up: 1.6, gravity: 5, life: 0.6, size: 0.1, colors: this.raised(x, z) });
   }
 
   /** Whether a Kept or an animal is in the picture. Slightly slower than `sees` to say no, so that nothing about it flickers. */
@@ -1387,7 +1392,7 @@ export class Engine {
       }
       // Pops up out of the ground, then lies still.
       const hop = d.delay > 0 ? Math.sin(Math.min(1, d.delay / 0.35) * Math.PI) * 0.5 : 0;
-      m.position.set(d.x, groundY(a, d.x, d.y) + hop, d.y);
+      m.position.set(d.x, lieY(a, d.x, d.y) + hop, d.y);
     }
     for (const [id, m] of this.drops) {
       if (seen.has(id)) continue;
@@ -1404,7 +1409,7 @@ export class Engine {
         this.actors.add(m);
         m.rotation.y = Math.PI / 2 - Math.atan2(r.vy, r.vx);
       }
-      m.position.set(r.prevX + (r.x - r.prevX) * alpha, heightAt(a, Math.floor(r.x), Math.floor(r.y)) / 2 + 0.95, r.prevY + (r.y - r.prevY) * alpha);
+      m.position.set(r.prevX + (r.x - r.prevX) * alpha, groundY(a, r.x, r.y) + 0.95, r.prevY + (r.y - r.prevY) * alpha);
     }
     for (const [id, m] of this.arrows) {
       if (seen.has(id)) continue;
@@ -1429,7 +1434,7 @@ export class Engine {
         around = m;
       }
     } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : t.verb === 'station' ? this.stations.stationAt(t.station, this.sim!) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
-    this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
+    this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : lieY(this.sim!.area, x, y), y, this.time, dt);
   }
 
   /** Where something stands on the screen, in CSS px, `up` metres above the ground there. */
@@ -1462,6 +1467,8 @@ const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
 /** What the Warden tears out of the ground, and what flies from a relay. */
 const ROOTS = [0x6b4a40, 0x4a3436, 0xffb648, 0x8a6f58];
+const DUST = [0xc9b78a, 0xa79c7e, 0x8a7a5a];
+const DROPS = [0x9fd0cb, 0x5f9c97, 0xe6f2ec];
 const SPARKS = [0xeaf8ff, 0xa8e4ff, 0xffe9b0];
 const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const SOOT = [0x3a3532, 0x4c4642, 0x25221f, 0x5d5650];

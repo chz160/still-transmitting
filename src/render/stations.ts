@@ -14,6 +14,7 @@ import {
 } from './models/puzzles.ts';
 import { standsOn, type Outside } from './models/outside.ts';
 import { castPart } from './voxel.ts';
+import { lieY } from './sunk.ts';
 
 /** Radians that the lever leans forward: down, and thrown. */
 const LEVER = { down: 2.35, up: 0.12 };
@@ -36,7 +37,7 @@ export const stationModels = (a: Area): (() => void)[] => (a.cave?.round.length 
 const cables = new WeakMap<Area, BufferGeometry>();
 function cableOf(a: Area): BufferGeometry {
   let g = cables.get(a);
-  if (!g) cables.set(a, (g = cableGeometry(a.cave!.cable, (x, y) => groundY(a, x, y))));
+  if (!g) cables.set(a, (g = cableGeometry(a.cave!.cable, (x, y) => lieY(a, x, y))));
   return g;
 }
 

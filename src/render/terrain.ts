@@ -6,6 +6,7 @@ import { blockMaterial, patch, SPLASHES } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
 import { block } from './prepare.ts';
 import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
+import { floorOf, sunkOf } from './sunk.ts';
 
 export const CHUNK = 16;
 
@@ -65,6 +66,8 @@ function push(m: MeshData, p: number[][], n: number[], c: readonly number[], ao:
 }
 
 const SHADE = [1, 0.8, 0.66, 0.56];
+/** What is left of the colours of rock where water has stood. */
+const TIDE = [0.5, 0.72, 0.62];
 /** Blocks along one side of a chunk. */
 const N = CHUNK * 2;
 /** Merged tops overlap by a hair, so that no gaps show where a long edge meets two short ones. */
@@ -91,7 +94,7 @@ function mergeTops(m: MeshData, colours: typeof GROUND, look: Int32Array, x0: nu
         }
       }
       for (let b = 0; b < rows; b++) look.fill(-1, (j + b) * N + i, (j + b) * N + i + run);
-      const y = ((l >> 15) - 64) / 2;
+      const y = ((l >> 15) - 128) / 4;
       const xa = x0 + i / 2 - LAP;
       const xb = x0 + (i + run) / 2 + LAP;
       const za = z0 + j / 2 - LAP;
@@ -123,11 +126,14 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
   const look = new Int32Array(N * N).fill(-1);
   /** Water without a shore beside it, by the height of the bottom, or 99. */
   const open = new Int8Array(CHUNK * CHUNK).fill(99);
-  const H = (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : area.height[y * area.w + x]!);
+  const sunk = sunkOf(area);
+  // In half-metre steps, as in the map, but as it is drawn.
+  const H = (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : floorOf(area, y * area.w + x) * 2);
   for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
     for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
       const i = ty * area.w + tx;
-      const h = area.height[i]!;
+      const h = H(tx, ty);
+      const wet = sunk?.wet[i] === 1;
       const ground = area.ground[i]!;
       const up = (dx: number, dy: number) => (H(tx + dx, ty + dy) > h ? 1 : 0);
       const n = up(0, -1);
@@ -143,22 +149,25 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       for (let v = 0; v < 2; v++) {
         for (let u = 0; u < 2; u++) {
           const shades = grid[v]![u]! | (grid[v + 1]![u]! << 2) | (grid[v + 1]![u + 1]! << 4) | (grid[v]![u + 1]! << 6);
-          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | ((isWorn(area, i, tx * 2 + u, ty * 2 + v) ? WORN : shadeOf(ground, tx * 2 + u, ty * 2 + v)) << 13) | ((h + 64) << 15);
+          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | ((isWorn(area, i, tx * 2 + u, ty * 2 + v) ? WORN : shadeOf(ground, tx * 2 + u, ty * 2 + v)) << 13) | ((h * 2 + 128) << 15);
         }
       }
       // Sides, one half-metre block at a time.
       const pal = colours[ground]!;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nh = H(tx + dx, ty + dy);
+        // Where water has stood the rock is dark and green, to a hand over it.
+        const damp = sunk?.wet[i + dx + dy * area.w] === 1 ? sunk.surface + 0.3 : -1;
         for (let k = nh; k < h; k++) {
-          const top = k === h - 1;
+          const top = k >= h - 1;
           for (let u = 0; u < 2; u++) {
-            const r = hash2(tx * 2 + u + dx * 7, ty * 2 + k * 13 + dy * 5, 3);
+            const r = hash2(tx * 2 + u + dx * 7, ty * 2 + Math.floor(k) * 13 + dy * 5, 3);
             const base = toLinear(top && ground !== G.cave ? pal.top[r < 0.5 ? 0 : 1] : pal.side);
             const j = 0.78 + r * 0.24;
-            const c = [base[0] * j, base[1] * j, base[2] * j];
+            const tide = k / 2 < damp ? TIDE : [1, 1, 1];
+            const c = [base[0] * j * tide[0]!, base[1] * j * tide[1]!, base[2] * j * tide[2]!];
             const lo = k / 2;
-            const hi = lo + 0.5;
+            const hi = Math.min(lo + 0.5, h / 2);
             const foot = k === nh ? 0.7 : 1;
             const a = u / 2;
             const b = a + 0.5;
@@ -171,13 +180,13 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           }
         }
       }
-      if (h < SEA && ground !== G.wall && ground !== G.cave) {
-        const land = (dx: number, dy: number) => (H(tx + dx, ty + dy) >= SEA ? 1 : 0);
-        if (!(land(-1, -1) || land(0, -1) || land(1, -1) || land(-1, 0) || land(1, 0) || land(-1, 1) || land(0, 1) || land(1, 1))) {
+      if (wet || (h < SEA && ground !== G.wall && ground !== G.cave)) {
+        const land = (dx: number, dy: number) => (wet ? 1 - sunk.wet[i + dx + dy * area.w]! : H(tx + dx, ty + dy) >= SEA ? 1 : 0);
+        if (!wet && !(land(-1, -1) || land(0, -1) || land(1, -1) || land(-1, 0) || land(1, 0) || land(-1, 1) || land(0, 1) || land(1, 1))) {
           open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
           continue;
         }
-        const c = waterColor(h, ground);
+        const c = wet && ground === G.cave ? toLinear(WATER.thin) : waterColor(h, ground);
         const f = (u: number, v: number) => {
           const sx = u === 0 ? -1 : u === 2 ? 1 : 0;
           const sy = v === 0 ? -1 : v === 2 ? 1 : 0;
@@ -186,7 +195,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
         const base = wpos.length / 3;
         for (let v = 0; v < 3; v++) {
           for (let u = 0; u < 3; u++) {
-            wpos.push(tx + u / 2, WATER_Y, ty + v / 2);
+            wpos.push(tx + u / 2, wet ? sunk.surface : WATER_Y, ty + v / 2);
             wcol.push(...c);
             wfoam.push(f(u, v));
           }
@@ -326,7 +335,7 @@ export class TerrainView {
     const at = py * area.w + px;
     if (at === this.floorAt) return;
     this.floorAt = at;
-    const feet = area.height[at]!;
+    const feet = floorOf(area, at) * 2;
     const g = this.floor.geometry;
     const pos = g.getAttribute('position') as BufferAttribute;
     const col = g.getAttribute('color') as BufferAttribute;
@@ -335,7 +344,7 @@ export class TerrainView {
     for (let ty = Math.max(0, py - REACH); ty <= Math.min(area.h - 1, py + REACH); ty++) {
       for (let tx = Math.max(0, px - REACH); tx <= Math.min(area.w - 1, px + REACH); tx++) {
         const i = ty * area.w + tx;
-        if (area.height[i]! <= feet) continue;
+        if (floorOf(area, i) * 2 <= feet) continue;
         const [r, gr, b] = toLinear(colours[area.ground[i]!]!.side);
         for (let k = 0; k < 4; k++) {
           pos.setXYZ(n, tx + (k > 1 ? 1 : 0), feet / 2, ty + (k === 1 || k === 2 ? 1 : 0));

@@ -1170,3 +1170,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Three notes have lost one or two small words each** ("now", "that", "of them"), so that with the longer line below they still have under seventy.
 - **The list in the journal has only the names of people, as before.** Each opens the note with the whole line.
 - No font comes with the game. The ones for paper on iPhones and Android have italics of their own, and a browser slants any other by itself.
+
+## The room under water (#241)
+
+- **The water over the floor of the drowned room is drawn and nothing else.** Wading is slow and loud, and the ones in there hear. With real water the lantern would have become harder to get, and every saved game would have had another map of the cave. The pool that was there before is as it was: slow, loud, and seen as the darker part.
+- **Half a metre lower, twenty centimetres of water.** So deep it is clearly below its two ways in, and the water still holds up what lies there so far that the rock in front hides none of it that it did not hide before, from all four sides (`tests/unit/sunk.test.ts`).
+- **Steps in there sound like steps on rock,** although there is water to be seen. A splash tells players that they are being heard from farther off, and here they are not.
+- **The drawing of the long room** is open at both ends, where its walls turn away. The other two and everything else on the screen stay as vague as they were, as Noah wants it: no lamps, nothing that says what to count.
+- **The arrows beside a number make room for it.** On phones of about 740 to 850 px with a notch they had lain on it.

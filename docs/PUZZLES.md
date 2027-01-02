@@ -514,6 +514,14 @@ Where this section and those above differ, this one is right.
 
 **Still not sure** whether the Hollow in the store comes too often while somebody stands at the screen. It is the one who has always watched the machete, but now people go there three times instead of once. The automated player is hit there once in every other game. The station is not offered while it is after them, so it has to be fought or led away first.
 
+### The room under water and the long room (#241)
+
+Noah did not see the third room as the one under water, because both it and the hall had a pool, nor the second drawing as a long room.
+
+- The room under water is half a metre lower than its ways in and has water over its whole floor. That is only how it looks. Lamps, numbers, the way the lamps are counted and the map in saved games are the same.
+- The second drawing is a passage now, longer and narrower, open at both ends. The other two have stayed.
+- No drawing shows lamps. Noah: "I think adding the lamps to the drawings would make it way to easy. Having the symbols be vague is totally fine".
+
 ### The panels and the box are moved (#235)
 
 | Before | Now | Why |

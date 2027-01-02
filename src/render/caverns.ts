@@ -12,6 +12,7 @@ import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, heart, thr
 import { flashes } from './flashes.ts';
 import { patch } from './lighting.ts';
 import { block } from './prepare.ts';
+import { floorOf } from './sunk.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m = new Matrix4();
@@ -187,7 +188,7 @@ export class CavernsView {
       for (const [k, [dx, dy]] of ([[0, -1], [-1, 0], [0, 1], [1, 0]] as const).entries()) {
         if (!rock(dx, dy) || hash2(x * 4 + k, y, 10) > share) continue;
         const from = 0.5 - (share < 1 ? 0.17 : 0.13);
-        out.push({ x: x + 0.5 + dx * from, y: SEA / 2, z: y + 0.5 + dy * from, quarters: k });
+        out.push({ x: x + 0.5 + dx * from, y: floorOf(a, tile), z: y + 0.5 + dy * from, quarters: k });
       }
     }
     return out;

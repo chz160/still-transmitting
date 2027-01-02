@@ -1,7 +1,7 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
-import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
+import { G, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
@@ -12,6 +12,7 @@ import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometr
 import { BARRIER_REMAINS } from './models/underground.ts';
 import { CHUNK, chunksOf, type Box } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
+import { groundY } from './sunk.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m4 = new Matrix4();
@@ -298,7 +299,7 @@ export class PropsView {
   private casting: Item[] = [];
 
   private item(area: Area, n: MapNode): Item {
-    const y = heightAt(area, Math.floor(n.x), Math.floor(n.y)) / 2;
+    const y = groundY(area, n.x, n.y);
     const it: Item = { batch: null!, m: new Float32Array(16), x: n.x, y, z: n.y, r: 0, h: 0, i: -1, rank: 0, node: n, standing: true };
     this.dress(it, true);
     return it;
