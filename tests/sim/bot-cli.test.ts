@@ -154,6 +154,10 @@ it('judges what several runs have written as one, and plays nothing for it', () 
     // Nothing that is missing may pass for good.
     for (const files of [`${a},${join(dir, 'gone.json')}`, `${a},${write('none.json', [])}`, `${a},${a}`]) expect(bot('--read', files, '--need', '0.5').code, files).toBe(2);
     expect(bot('--read', a).code).toBe(2);
+    // A machine that stopped half way: what is there would do, but not all of it is there.
+    expect(bot('--read', `${a},${b}`, '--games', '8', '--need', '0.625')).toMatchObject({ code: 0, err: '' });
+    expect(bot('--read', `${a},${b}`, '--games', '9', '--need', '0.625')).toMatchObject({ code: 2, err: expect.stringContaining('there are only 8 games') });
+    expect(bot('--games', '8').code).toBe(2);
   } finally {
     rmSync(dir, { recursive: true });
   }
