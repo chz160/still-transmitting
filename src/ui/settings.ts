@@ -1,7 +1,9 @@
 import { BUTTON_SIZES, SIZES, type ButtonSize } from '../data/controls.ts';
+import { DIFFICULTIES, type Difficulty } from '../data/difficulty.ts';
 import type { Bus } from '../data/sounds.ts';
 import { canVibrate } from '../platform/screen.ts';
 import { QUALITIES, settings, type Quality, type Settings } from '../platform/settings.ts';
+import { DIFFICULTY_WORDS } from './difficulty.ts';
 import { homeSteps, needsHome, type Takes } from './homeGuide.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
@@ -11,7 +13,7 @@ type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }
 
 /** One button, so that a thumb can hit it anywhere. */
 const flip = (key: Switch, words: string) => `<button class="switch" role="switch" data-flip="${key}"><span>${words}</span><i></i></button>`;
-const choice = (key: 'buttons' | 'quality', name: string, options: readonly (readonly [string, string])[]) => `
+const choice = (key: 'buttons' | 'quality' | 'difficulty', name: string, options: readonly (readonly [string, string])[]) => `
   <div class="choice" role="radiogroup" aria-label="${name}">
     <span>${name}</span>
     <div>${options.map(([to, word]) => `<button role="radio" data-choose="${key}" data-to="${to}">${word}</button>`).join('')}</div>
@@ -37,7 +39,10 @@ const TABS = {
     ${needsHome() ? '<button class="switch" data-act="home"><span>Play in full screen</span><b aria-hidden="true">›</b></button>' : ''}
     <button class="switch" data-act="credits"><span>Credits</span><b aria-hidden="true">›</b></button>`,
   sound: () => '',
-  more: () => flip('stats', 'Send anonymous play statistics<small>How far games get, how long they take and how smoothly they run.</small>'),
+  /** How hard it is belongs to the game and not to the phone, so it is there only with a game. */
+  more: (game: boolean) => `${game ? `${choice('difficulty', 'Difficulty', DIFFICULTIES.map((d) => [d, DIFFICULTY_WORDS[d].name]))}
+    <p class="missing hard"></p>` : ''}
+    ${flip('stats', 'Send anonymous play statistics<small>How far games get, how long they take and how smoothly they run.</small>')}`,
 };
 export type SettingsTab = keyof typeof TABS;
 export const SETTINGS_TABS = Object.keys(TABS) as SettingsTab[];
@@ -62,8 +67,8 @@ export class SettingsPage {
   private list = this.root.querySelector<HTMLElement>('.list')!;
   private volumes: VolumeRows;
 
-  /** `louder` when one of the volumes was changed. `takes` and `backup` are for whoever takes a game to the home screen; without one it is null. `credits` opens a page of its own. */
-  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private takes: () => Takes | null, backup: () => void, credits: () => void) {
+  /** `louder` when one of the volumes was changed. `takes` and `backup` are for whoever takes a game to the home screen; without one it is null. `credits` opens a page of its own. `game` is the one that is open, and how hard it is; null without one. */
+  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private takes: () => Takes | null, backup: () => void, credits: () => void, private game: { difficulty(): Difficulty | null; set(to: Difficulty): void }) {
     this.volumes = new VolumeRows((volumes, bus) => {
       settings.set({ volumes });
       louder(bus);
@@ -78,6 +83,10 @@ export class SettingsPage {
       if (act) return act === 'backup' ? backup() : back();
       if (tab) return this.open(tab as SettingsTab);
       if (flip) settings.set({ [flip]: !settings.now[flip as Switch] });
+      if (choose === 'difficulty') {
+        game.set(to as Difficulty);
+        return this.update();
+      }
       if (choose) settings.set({ [choose]: to });
     });
   }
@@ -85,9 +94,9 @@ export class SettingsPage {
   open(tab = this.tab): void {
     this.tab = tab;
     if (tab === 'sound') {
-      this.volumes.show(settings.now.volumes);
+      this.volumes.show(settings.now.volumes, this.game.difficulty());
       this.list.replaceChildren(this.volumes.root);
-    } else this.list.innerHTML = TABS[tab]();
+    } else this.list.innerHTML = TABS[tab](this.game.difficulty() !== null);
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-pressed', `${b.dataset.tab === tab}`);
     this.update();
   }
@@ -101,8 +110,11 @@ export class SettingsPage {
   /** Shows what counts now. */
   update(): void {
     const now = settings.now;
+    const hard = this.game.difficulty();
+    const line = this.list.querySelector('.hard');
+    if (line && hard) line.textContent = DIFFICULTY_WORDS[hard].line;
     for (const b of this.list.querySelectorAll<HTMLElement>('[data-flip]')) b.setAttribute('aria-checked', `${now[b.dataset.flip as Switch]}`);
-    for (const b of this.list.querySelectorAll<HTMLElement>('[data-choose]')) b.setAttribute('aria-checked', `${now[b.dataset.choose as 'buttons' | 'quality'] === b.dataset.to}`);
+    for (const b of this.list.querySelectorAll<HTMLElement>('[data-choose]')) b.setAttribute('aria-checked', `${(b.dataset.choose === 'difficulty' ? hard : now[b.dataset.choose as 'buttons' | 'quality']) === b.dataset.to}`);
     this.list.querySelector<HTMLElement>('.sample')?.style.setProperty('--part', `${BUTTON_SIZES[now.buttons]}`);
     const low = this.list.querySelector<HTMLElement>('.low');
     if (low?.isConnected) low.hidden = this.hasRoom();

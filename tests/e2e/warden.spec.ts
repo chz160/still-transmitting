@@ -6,7 +6,7 @@ import { WARDEN_MET } from '../../src/data/wardenScene.ts';
 import type { Scene } from '../../src/data/scenes.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { idleInput, type GameState } from '../../src/sim/types.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { standAt } from '../helpers/build.ts';
 import { him, inTheRoom, ROOM } from '../helpers/chamber.ts';
 import { countGl, holdFrames } from '../helpers/page.ts';
@@ -17,7 +17,7 @@ import { at, AWAY, button, frames, long, mode, state, until, type SceneWindow } 
 declare const window: SceneWindow & { __game: { show(sim: object): void } };
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;

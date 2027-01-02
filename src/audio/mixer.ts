@@ -1,7 +1,7 @@
 import { SOUND_CUES, type SoundName } from '../data/cues.ts';
 import type { Figure, Instrument } from '../data/music.ts';
 import { CROSS } from '../data/music.ts';
-import { BED_NAMES, BUSES, DUCK, DULLED, ECHO, FEET, FEET_UNDER, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
+import { BED_NAMES, BEHIND, BUSES, DUCK, DULLED, ECHO, FEET, FEET_UNDER, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
 import { build, secondsOf, type Bank, type ClipName } from './clips.ts';
 import { TUNED } from './recipes.ts';
 import { noiseFor } from './voice.ts';
@@ -21,6 +21,8 @@ export interface PlayOptions {
   own?: boolean;
   /** Out of the fog, where nobody can tell what or where it is (`DULLED`). `pan` and the distance do not count then. */
   dull?: boolean;
+  /** How far it comes from behind, 0 to 1: the more, the less is left of what is high in it (`BEHIND`). */
+  behind?: number;
   /** Seconds until it begins. For strokes that follow each other faster than the game looks. */
   after?: number;
 }
@@ -136,7 +138,7 @@ export class Mixer {
     for (const p of [...this.music]) this.stop(p, this.music, CROSS / 3);
   }
 
-  play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false, dull = false, after = 0 }: PlayOptions = {}): void {
+  play(name: SoundName, { gain = 1, pan = 0, behind = 0, rate = 1, as, own = false, dull = false, after = 0 }: PlayOptions = {}): void {
     if (dull) [gain, pan] = [gain * DULLED.gain, 0];
     if (gain < AUDIBLE) return;
     const cue = SOUND_CUES[name];
@@ -152,7 +154,7 @@ export class Mixer {
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;
     if (this.effects.length >= VOICES.effects && !this.makeRoom(this.effects, urgency, gain)) return;
-    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency, dull, after);
+    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency, dull ? DULLED.above : behind > BEHIND.from ? BEHIND.above ** behind * BEHIND.open ** (1 - behind) : 0, after);
   }
 
   /** `note` counts half tones from the A below middle C. */
@@ -180,17 +182,17 @@ export class Mixer {
     return true;
   }
 
-  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number, dull = false, after = 0): void {
+  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number, above = 0, after = 0): void {
     const { ctx } = this;
     const out = ctx.createGain();
     const side = ctx.createStereoPanner();
     out.gain.value = gain;
     side.pan.value = Math.max(-1, Math.min(1, pan));
     const through: AudioNode[] = [side];
-    if (dull) {
+    if (above) {
       const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
-      f.frequency.value = DULLED.above;
+      f.frequency.value = above;
       through.unshift(f);
     }
     through.reduce((from: AudioNode, n) => from.connect(n), out).connect(to);

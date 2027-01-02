@@ -1,3 +1,4 @@
+import { DIFFICULTIES } from '../../data/difficulty.ts';
 import { SIGNAL } from '../../data/signal.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { RECIPES } from '../../data/recipes.ts';
@@ -20,6 +21,8 @@ import { tooWet } from './weather.ts';
 
 /** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
 export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
+  // It belongs to the world and not to whoever is in it, so it works whatever has become of them.
+  for (const c of input.commands as (Command | null | undefined)[]) if (c?.type === 'difficulty' && DIFFICULTIES.includes(c.to)) sim.state.difficulty = c.to;
   if (sim.state.player.defeated) {
     if (isFinal(sim) && input.commands.some((c) => c?.type === 'next')) nextSurvivor(sim);
     return;

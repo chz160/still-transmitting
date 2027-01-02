@@ -105,7 +105,7 @@ export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200, feet: 0.6
 export const FEET_UNDER: Partial<Record<Part, number>> = { 'step/cave': 0.65, 'step/roots': 0.6, 'step/water': 0.44, 'step/wood': 0.78, 'step/growth': 0.83 };
 
 /** What is heard only a few times in a whole game. It is made when it is wanted, which costs a phone a few voices for a moment, and not kept in its memory all the time. */
-export const LIVE: ReadonlySet<string> = new Set<SoundName>(['mains', 'thin', 'clack', 'drops', 'cage', 'slides', 'bellLong', 'bellShort', 'burns', 'winds']);
+export const LIVE: ReadonlySet<string> = new Set<SoundName>(['mains', 'thin', 'clack', 'drops', 'safe', 'slides', 'bellLong', 'bellShort', 'burns', 'winds']);
 
 /** What is always there. Nothing in them is alive: a cricket that sang on beside one of the Kept would lie, and one that stopped would be a sign that nobody can see. */
 export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir';
@@ -141,6 +141,10 @@ export const TORCH_FIRE = 0.35;
  * gives nothing much below 500 Hz, so it may not be any duller than this.
  */
 export const DULLED = { gain: 0.6, above: 1000 };
+/**
+ * What comes from behind where the player has to go by ear: nothing above so many Hz is left of what is right behind them, and of the rest it goes by how far behind it is. Less than `from` is not worth a filter.
+ */
+export const BEHIND = { from: 0.15, above: 1700, open: 16000 };
 
 /** How much each weather lets through of the rest, and which bed it brings. */
 export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.2 } };

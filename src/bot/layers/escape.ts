@@ -173,7 +173,7 @@ export class Escape implements Layer {
       // It has been there, and it is not there any more: taken, or looked at.
       if (away(at) < 2 && ![...v.drops, ...v.clues].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
       else if (!memory.avoided(key)) {
-        // What was behind wire still stands in it, and is reached for from beside.
+        // What was locked up still stands in its safe, and is reached for from beside.
         const act = (key.startsWith('clue') ? null : go(key, at, 0, at.why)) ?? go(key, at, 1, at.why);
         if (act) return act;
         // It may not know the way yet.

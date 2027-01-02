@@ -257,11 +257,14 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('triangle', 1568, 1568, 0.22, 0.09, 0.02, 0.01, 0.03);
     v.noise('bandpass', 2500, 2300, 6, 0.02, 0.5, 0.11);
   },
-  /** An electric bolt goes back, and a door of wire swings open and shakes. */
-  cage: (v) => {
-    v.tone('square', 190, 185, 0.05, 0.1, 0, 0.004, 0.2);
-    v.noise('bandpass', 1700, 1500, 3, 0.05, 1.2, 0.27);
-    for (let i = 0; i < 6; i++) v.tone('triangle', 1900 + (i % 3) * 430, 1850 + (i % 3) * 430, 0.09, 0.1 - i * 0.012, 0.4 + i * 0.085, 0.002);
+  /** An electric bolt goes back, a wheel is let go, and a heavy door of steel turns and comes to rest. */
+  safe: (v) => {
+    v.tone('square', 620, 590, 0.07, 0.06, 0, 0.004, 0.03);
+    v.noise('bandpass', 1500, 1150, 2.5, 0.09, 1.1, 0.3);
+    // The hinges, and the door when it comes to rest.
+    v.noise('bandpass', 720, 960, 6, 0.6, 0.75, 0.45, 0.3, 0.3);
+    v.tone('triangle', 190, 110, 0.32, 0.2, 1.55, 0.004);
+    v.noise('bandpass', 1000, 620, 1.4, 0.16, 0.8, 1.55);
   },
   /** Bolts, and planks that run up in their groove. */
   slides: (v) => {

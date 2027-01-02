@@ -1,5 +1,7 @@
 import { BUSES, VOLUME, type Bus } from '../data/sounds.ts';
+import type { Difficulty } from '../data/difficulty.ts';
 import type { Volumes } from '../platform/volumes.ts';
+import { DIFFICULTY_WORDS, SOUND_ANYWHERE } from './difficulty.ts';
 import { make } from './hud.ts';
 
 const NAMES: Record<Bus, string> = { effects: 'Effects', music: 'Music', ambience: 'Ambience' };
@@ -12,18 +14,17 @@ const row = (b: Bus) => `
     <button data-by="1" aria-label="${NAMES[b]} louder"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
   </div>`;
 
-/** Said where it matters: that nothing is lost, but for what fog takes (GAME_DESIGN section 10). */
-const marks = (heard: boolean) => `Marks at the screen edge show what you ${heard ? '' : 'would '}hear, except what fog hides.`;
+/** Said where it matters: what is lost with the effects turned off. On Easy that is only what fog takes (GAME_DESIGN section 10). */
+const says = (on: Difficulty | null, heard: boolean) => (on ? DIFFICULTY_WORDS[on].sound[heard ? 'on' : 'off'] : SOUND_ANYWHERE);
 
 /** The three volumes, for the page with the settings. A thumb can tap the ends or pull along the bar. */
 export class VolumeRows {
   readonly root = make(`<div class="volumes">${BUSES.map(row).join('')}<p class="dim"><span></span></p></div>`);
   private now: Volumes = { ...VOLUME.first };
+  private difficulty: Difficulty | null = null;
 
   /** `changed` after every step, so that it can be heard. */
   constructor(private changed: (v: Volumes, bus: Bus) => void) {
-    // Keeps room for the longer words, or the rows would move under the thumb that has just turned the effects off.
-    this.root.querySelector<HTMLElement>('.dim')!.dataset.longest = marks(false);
     for (const track of this.root.querySelectorAll<HTMLElement>('.pull')) {
       const bus = track.closest<HTMLElement>('.volume')!.dataset.bus as Bus;
       let finger = -1;
@@ -48,8 +49,12 @@ export class VolumeRows {
     }
   }
 
-  show(v: Volumes): void {
+  /** `on`: how hard the game is that is open, or null without one. */
+  show(v: Volumes, on: Difficulty | null): void {
     this.now = { ...v };
+    this.difficulty = on;
+    // Keeps room for the longer words, or the rows would move under the thumb that has just turned the effects off.
+    this.root.querySelector<HTMLElement>('.dim')!.dataset.longest = says(on, false);
     this.draw();
   }
 
@@ -77,6 +82,6 @@ export class VolumeRows {
       [...track.children].forEach((bar, i) => bar.classList.toggle('on', i < n));
       el.classList.toggle('mute', !n);
     }
-    this.root.querySelector('.dim span')!.textContent = marks(this.now.effects > 0);
+    this.root.querySelector('.dim span')!.textContent = says(this.difficulty, this.now.effects > 0);
   }
 }

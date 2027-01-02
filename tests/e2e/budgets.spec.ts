@@ -235,9 +235,13 @@ test.describe('on the island', () => {
         const { sim } = window.__game;
         sim.state.tick = 300 * 30;
         sim.state.visits!.lull = 1e6;
+        // On Easy some of them stay away, and each run has another seed. What is measured is Easy again, with all that it shows.
+        const was = sim.state.difficulty;
+        sim.state.difficulty = 'normal';
         window.__game.resume();
         window.__frames(2);
         window.__game.pause();
+        sim.state.difficulty = was;
         return sim.state.kept.length;
       })).toBeGreaterThan(0);
       const s = await worstScene(page, 5, REGION_IDS.indexOf(region));

@@ -11,7 +11,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { sceneAtBeacon } from '../../src/ui/placeScenes.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { compare } from '../helpers/page.ts';
 import { atMouth, nearMast, NIGHT } from '../helpers/places.ts';
 import { at, AWAY, button, frames, long, mode, open, state, until, type SceneWindow } from '../helpers/scenes.ts';
@@ -22,7 +22,7 @@ import { CAVE_IDS } from '../helpers/underground.ts';
 declare const window: SceneWindow & { __game: { show(sim: object): void } };
 const expect = strict.configure({ timeout: 20_000 });
 // The scenes, but none of the cards that explain the game.
-test.use({ storageState: stored({ tips: 'off' }) });
+test.use({ storageState: stored({ ...EASY, tips: 'off' }) });
 test.describe.configure({ timeout: 280_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;

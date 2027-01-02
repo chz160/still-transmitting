@@ -8,7 +8,7 @@ import { whoGeometry } from '../../src/render/scenes/models.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { Cause, GameState } from '../../src/sim/types.ts';
 import { TO_GET_OUT } from '../../src/ui/captured.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { at, AWAY, button, frames, long, mode, open, running, state, until, type SceneWindow } from '../helpers/scenes.ts';
 
 /** From the first fall to the cell, as a player comes to it. capture.spec.ts goes past the scene, and is about everything else. */
@@ -20,7 +20,7 @@ type Told = Omit<SceneWindow['__game'], 'engine'> & {
 declare const window: SceneWindow & { __asked: number };
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;

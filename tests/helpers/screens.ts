@@ -5,6 +5,7 @@ import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { TALK_IDS, TALKS } from '../../src/data/vale.ts';
+import { DIFFICULTIES } from '../../src/data/difficulty.ts';
 import { ENDS, type EndId } from '../../src/data/after.ts';
 import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { VALE_MET } from '../../src/data/valeScene.ts';
@@ -34,7 +35,9 @@ import { holdFrames, type TestWindow } from './page.ts';
 
 type Game = TestWindow['__game'] & {
   react(events: object[]): void;
+  looksInside(dt: number): void;
   restart(): void;
+  ask(back: () => void, go: () => void): void;
   offer(state: object): void;
   showTitle(wait?: boolean, note?: string): void;
   showSilent(older?: object): void;
@@ -369,6 +372,8 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'journal, before there is anything in it', open: (s) => s.bag('journal'), sees: '.notes .none' },
   { name: 'journal, and something new in it', open: (s) => ((s.g.sim.state.known.clues = ['marks', 'storeBook', 'pumpLog']), (s.g.sim.state.story.noted = 1), s.bag('journal')), sees: '.entry i' },
   { name: 'journal, full, and what lies in somebody else’s bag', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 15), s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'island', x: 90, y: 90, pack: [{ item: 'filterMask', n: 1 }], weapon: null, quick: null }), s.bag('journal')), sees: '.goal' },
+  { name: 'journal, where reading the goal brings the signal again', open: (s) => ((s.g.sim.state.difficulty = 'hard'), s.bag('journal')), sees: '.again' },
+  { name: 'journal, a cave that has been begun, where reading the goal brings the signal again', open: (s) => ((s.g.sim.state.difficulty = 'normal'), s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.noted = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.outside(), Object.assign(s.g.sim.state.player, s.g.sim.area.spawn), s.bag('journal')), sees: '.again' },
   { name: 'journal, further down', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 13), s.bag('journal'), (document.querySelector('.notes')!.scrollTop = 1e4)), sees: '.entry i' },
   { name: 'something new in the bag, seen from another page of it', open: (s) => (s.bag('bag'), s.tap('.menu [data-do=close]'), s.g.sim.state.known.clues.push('marks'), s.bag('bag')), sees: '.news' },
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
@@ -399,6 +404,9 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
+  { name: 'how hard a new game should be', open: (s) => s.g.ask(() => {}, () => {}), sees: '.level em' },
+  { name: 'how hard a new game should be, asked again', open: (s) => (localStorage.setItem('still-transmitting/opening', '1'), s.g.ask(() => {}, () => {})), sees: '.level' },
+  { name: 'how hard a new game should be, tapped before the game is ready', open: (s) => (Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.g.ask(() => {}, () => {}), s.tap('[data-act=normal]')), sees: '.level.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
   ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
@@ -407,7 +415,9 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
+  ...DIFFICULTIES.flatMap((d) => [0, 8].map((n) => ({ name: `settings, sound, on ${d}${n ? '' : ', without effects'}`, open: new Function('s', `s.g.sim.state.difficulty = '${d}'; window.__settings.set({ volumes: { effects: ${n}, music: 4, ambience: 10 } }); s.g.pause(); s.tap('[data-act=settings]'); s.tap('.settings [data-tab=sound]')`) as Screen['open'], sees: '.volumes .dim' }))),
   { name: 'settings, more', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=more]')) },
+  ...DIFFICULTIES.map((d) => ({ name: `settings, more, on ${d}`, open: new Function('s', `s.g.sim.state.difficulty = '${d}'; s.g.pause(); s.tap('[data-act=settings]'); s.tap('.settings [data-tab=more]')`) as Screen['open'], sees: '.settings .hard' })),
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   // In a browser that cannot put a page in full screen.
   { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },
@@ -511,6 +521,10 @@ export const BACKUP_SCREENS: Screen[] = Object.entries({
 export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
   { name: 'panels that nobody has a reason to clean', open: (s) => (s.outside(), s.hush(), s.on({ type: 'station', station: 'tidePanel2', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a safe without power', open: (s) => (s.cave('M'), s.hush(), s.play(3, true)), sees: '.toast' },
+  { name: 'a safe with power', open: (s) => (s.power('tideAsk'), s.on({ type: 'station', station: 'tideSafe', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'what is in the safe, as it opens', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'gate', puzzle: 'tidewell', x: 0, y: 0 }), s.g.looksInside(9)), sees: '.toast' },
+  { name: 'what is in the safe, looked at again', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideSafe', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
   { name: 'a breaker that is flipped', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
   { name: 'a breaker that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
   { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },

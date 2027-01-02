@@ -56,7 +56,7 @@ describe('what the player wears', () => {
 describe('a decoy on the ground', () => {
   /** How far its ring is out and how much the tin leans, at the beginning of a beat and later in it. */
   const at = (beat: number, { calm = false, steady = false } = {}) => {
-    const sim = newGame({ seed: 1, peaceful: true });
+    const sim = newGame({ seed: 1, peaceful: true, difficulty: 'easy' });
     const { x, y } = sim.state.player;
     sim.state.decoys = [{ id: 1, area: sim.area.id, x: x + 1, y, from: { x, y }, air: 0, left: DECOY.rattles - 3 - beat, blows: 3, told: false }];
     const view = new DecoysView(new MeshBasicMaterial());
@@ -88,7 +88,7 @@ describe('a decoy on the ground', () => {
   });
 
   it('is three draw calls with its shadow, however many there are, and none when they are gone', () => {
-    const sim = newGame({ seed: 1, peaceful: true });
+    const sim = newGame({ seed: 1, peaceful: true, difficulty: 'easy' });
     const { x, y } = sim.state.player;
     const view = new DecoysView(new MeshBasicMaterial());
     const drawn = () => (view.group.children as Mesh[]).filter((m) => m.visible).length;

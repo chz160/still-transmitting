@@ -1,5 +1,6 @@
 import { Color, Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
 import { GLIMPSE, SIGHT } from '../data/cues.ts';
+import { tells } from '../data/difficulty.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { SOAKS } from '../data/needs.ts';
@@ -375,6 +376,6 @@ export class KeptView extends ActorView {
     // The blind do not look at anyone.
     o.look = def.blind || k.mode === 'flee' || k.mode === 'down' || k.mode === 'drag' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
     this.act();
-    this.light(0xa9b8ad, o.windup, this.swept ? SWEEP_COLOR : WINDUP_COLOR);
+    this.light(0xa9b8ad, tells(sim.state.difficulty, 'glow') ? o.windup : 0, this.swept ? SWEEP_COLOR : WINDUP_COLOR);
   }
 }

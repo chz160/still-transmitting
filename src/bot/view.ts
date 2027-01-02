@@ -1,5 +1,6 @@
 import { SCREEN, BOT } from '../data/bot.ts';
 import { HEARING } from '../data/cues.ts';
+import { SHOWN, tells, type Row } from '../data/difficulty.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { ANIMALS, type AnimalKind } from '../data/animals.ts';
 import type { KeptType } from '../data/enemies.ts';
@@ -14,13 +15,13 @@ import { incoming, isPeaceful } from '../sim/systems/foes.ts';
 import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
-import { isCaged, isDone, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
+import { gateOpen, isDone, isLocked, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
 import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
 import { ROUND, STATIONS, type StationId, type StationLabel } from '../data/puzzles.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
-import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, SimEvent, Structure } from '../sim/types.ts';
+import type { AnimalMode, Body, Drop, Kept, KeptMode, LostPack, Player, SimEvent, Structure } from '../sim/types.ts';
 
 /**
  * Everything that the bot knows about the present moment. Whatever is not in here or in its memory it must not use: this file and `memory.ts` are
@@ -41,13 +42,15 @@ export interface View {
   target: Target | null;
   /** The Dodge button is lit. */
   lit: boolean;
+  /** A blow is shown by more than the body: the button, the glow, the marks (`data/difficulty.ts`). */
+  warned: boolean;
   kept: SeenKept[];
   /** The living ones. */
   animals: SeenAnimal[];
   heard: Heard[];
-  /** What lies in sight and can be taken. And whether something does that is behind wire. */
+  /** What lies in sight and can be taken. And whether there is a safe that is shut. */
   drops: Readonly<Drop>[];
-  caged: boolean;
+  locked: boolean;
   /** The stations of the puzzles that are in sight. */
   stations: SeenStation[];
   /** What can be seen of a cable that leads away from the mouth of a cave. `far`: how many of its pieces lie between there and here. */
@@ -132,10 +135,12 @@ export interface SeenAnimal extends Point {
 /** Whether it is one of a kind that attacks people. */
 export const isBeast = (kind: AnimalKind): boolean => ANIMALS[kind].fights !== undefined;
 
-/** A sound that has a mark at the edge of the screen. The last two are those of a boar: about to charge, and in a peaceful mood. */
+/** A sound that has a mark at the edge of the screen, or is only heard where the game is harder. The last two are those of a boar: about to charge, and in a peaceful mood. */
 export interface Heard extends Point {
   what: 'windup' | 'charge' | 'call' | 'sign' | 'snort' | 'grunt';
   at: number;
+  /** By ear alone: from about there. */
+  rough: boolean;
 }
 
 /**
@@ -147,6 +152,20 @@ export interface Ears {
 }
 
 const EVENTS: Record<string, Heard['what']> = { keptWindup: 'windup', keptCharge: 'charge', keptSpot: 'charge', keptCall: 'call', animalWindup: 'snort' };
+
+/** Which row of what is shown each of them belongs to. */
+const ROW_OF: Record<Heard['what'], Row> = { windup: 'attack', snort: 'attack', charge: 'kept', call: 'kept', sign: 'kept', grunt: 'around' };
+
+/** An angle as well as two ears tell it, when one of so many directions is all that they can tell. */
+const roughly = (way: number, ways: number): number => (Math.round((way / (2 * Math.PI)) * ways) / ways) * 2 * Math.PI;
+
+/** Where somebody thinks that a sound has come from who has no mark for it. */
+export function byEarAt(me: Point, at: Point): Point {
+  const d = Math.hypot(at.x - me.x, at.y - me.y);
+  const far = BOT.ears.far.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a));
+  const way = roughly(Math.atan2(at.y - me.y, at.x - me.x), BOT.ears.ways);
+  return { x: me.x + Math.cos(way) * far, y: me.y + Math.sin(way) * far };
+}
 
 const [SIN, COS] = [Math.sin(SCREEN.yaw), Math.cos(SCREEN.yaw)];
 /** Whether a place that far from the player is in the picture. */
@@ -185,10 +204,16 @@ const lampsNow = (sim: Sim): View['lamps'] => {
   });
 };
 
-const signalNow = ({ events, state: { player: p } }: Sim): number | null => {
+const signalNow = ({ events, state: { difficulty, player: p } }: Sim): number | null => {
   const e = events.find((o) => o.type === 'signal');
-  return e?.type === 'signal' ? Math.atan2(e.y - p.y, e.x - p.x) : null;
+  if (e?.type !== 'signal') return null;
+  const way = Math.atan2(e.y - p.y, e.x - p.x);
+  return SHOWN.signal[difficulty] ? way : roughly(way, BOT.ears.turning);
 };
+
+/** In what the Warden is about to hit, or so near to its edge that nobody could tell without a mark. */
+const nearly = (sim: Sim, k: Kept, p: Point): boolean =>
+  [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => depthIn(sim, k, { x: p.x + x! * BOT.ears.room, y: p.y + y! * BOT.ears.room }) > 0);
 
 export class Senses {
   private heard: Heard[] = [];
@@ -202,28 +227,32 @@ export class Senses {
     const away = (at: Point) => Math.hypot(at.x - p.x, at.y - p.y);
     const shown = (b: Body) => b.area === p.area && exposed(sim, b);
     this.heard = this.heard.filter((h) => state.tick - h.at < BOT.hears * TICK_RATE && h.at <= state.tick);
+    const hear = (what: Heard['what'], at: Point) => {
+      const rough = !SHOWN[ROW_OF[what]][state.difficulty];
+      this.heard.push({ what, ...(rough ? byEarAt(p, at) : { x: at.x, y: at.y }), at: state.tick, rough });
+    };
     // What the fog hides comes from no side, so there is nothing that it could do about it.
     for (const e of sim.events) {
       const what = e.type === 'animalAlert' && isBeast(e.kind) ? 'grunt' : EVENTS[e.type];
-      if (what && 'x' in e && away(e) < HEARING.earshot && !lostInFog(sim, e)) this.heard.push({ what, x: e.x, y: e.y, at: state.tick });
+      if (what && 'x' in e && away(e) < HEARING.earshot && !lostInFog(sim, e)) hear(what, e);
     }
     for (const ears of this.ears) {
       const sign = ears.step(sim, () => {});
       // Of the peaceful animals only a boar matters. The others do nobody any harm.
-      if (sign && sign.sound !== 'forage' && !lostInFog(sim, sign)) this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
+      if (sign && sign.sound !== 'forage' && !lostInFog(sim, sign)) hear(sign.sound === 'grunt' ? 'grunt' : 'sign', sign);
     }
     const just = <T extends SimEvent['type']>(type: T) => sim.events.find((e): e is Extract<SimEvent, { type: T }> => e.type === type);
     const [laid, lever] = [just('station'), just('lever')];
     return {
-      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), wet: rainedOn(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
+      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), wet: rainedOn(sim), me: p, target: pickTarget(sim), lit: tells(state.difficulty, 'dodge') && incoming(sim, true) !== null, warned: tells(state.difficulty, 'glow'),
       kept: state.kept
         .filter((k) => !k.dead && shown(k))
         .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' || k.mode === 'sweep' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck'), calm: isPeaceful(k) }))
         .sort((a, b) => a.d - b.d),
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
-      drops: state.drops.filter((d) => d.area === p.area && !isCaged(sim, d) && visible(sim, d.x, d.y)),
-      caged: state.drops.some((d) => d.area === p.area && isCaged(sim, d) && visible(sim, d.x, d.y)),
+      drops: state.drops.filter((d) => d.area === p.area && !isLocked(sim, d) && visible(sim, d.x, d.y)),
+      locked: sim.area.stations.some((s) => s.id === 'tideSafe' && visible(sim, s.x, s.y)) && !gateOpen(sim, 'tidewell'),
       stations: stationsNow(sim), cable: cableNow(sim), lamps: lampsNow(sim), round: () => (sim.area.cave ? roundSeen(sim, sim.area.cave.id) : null), hum: sim.events.some((e) => e.type === 'hum'),
       hands: {
         laid: laid?.station ?? null, label: laid?.job ?? null, lever: lever ? (lever.holds ? 'holds' : lever.burns ? 'burns' : 'drops') : null,
@@ -251,7 +280,8 @@ export class Senses {
     return {
       vale: cave.later.vale!, unheard: !isSilent(sim) && !finale.talks.includes(talkNow(sim)),
       warden: { ...this.tread, d: Math.hypot(this.tread.x - p.x, this.tread.y - p.y), doing: k.mode, up: isUp(k), beaten: finale.stage === 4 },
-      mark: blow && { blow, since: tick - Math.round(k.t * TICK_RATE), inside: depthIn(sim, k, p) > 0, out: (incoming(sim) ?? k.facing) + Math.PI },
+      // With no mark on the ground it goes by his body, and keeps a little more room than it takes.
+      mark: blow && { blow, since: tick - Math.round(k.t * TICK_RATE), inside: tells(sim.state.difficulty, 'ground') ? depthIn(sim, k, p) > 0 : nearly(sim, k, p), out: (incoming(sim) ?? k.facing) + Math.PI },
       relays: cave.relays.map(({ x, y }, index) => ({ index, x, y, on: relayRuns(sim, index) })),
       root: rootAt(sim), asked: sim.events.some((e) => e.type === 'root'),
     };

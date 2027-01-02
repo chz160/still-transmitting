@@ -1,5 +1,5 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { ROUND, SAID } from '../../src/data/puzzles.ts';
+import { ROUND, SAFE, SAID } from '../../src/data/puzzles.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { TERMINALS } from '../../src/data/terminals.ts';
 import { rightCount } from '../../src/sim/systems/puzzles.ts';
@@ -132,7 +132,10 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await begin(page);
   await goIn(page);
 
-  // Dead, and the wire holds what is behind it.
+  // Dead, and so is the lock of the safe.
+  await beside(page, 'tideSafe', 'Look');
+  await press(page);
+  await expect(toast(page)).toHaveText(SAID.safe);
   await beside(page, 'tideScreen', 'Look');
   await press(page);
   await expect(toast(page)).toHaveText(SAID.dead);
@@ -211,10 +214,31 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   expect(await stepsOf(page)).toContain('tideCount');
   await tapOn(page, 'on');
   await expect(page.locator('.station.read')).toContainText(TERMINALS.rennPower.text[0]!);
+  // All the time that they read, the safe is shut, and nobody has said what is in it.
+  const door = () => page.evaluate(() => (window.__game.engine.stations as unknown as { things: Map<string, { rotation: { y: number } }> }).things.get('door')!.rotation.y);
+  const inThere = () => page.evaluate((item) => {
+    const g = window.__game;
+    const { drops } = g.engine as unknown as { drops: Map<number, { visible: boolean }> };
+    return drops.get(g.sim.state.drops.find((d) => d.item === item)!.id)!.visible;
+  }, 'machete');
+  expect(await door()).toBe(0);
+  expect(await heard(page)).not.toContain('safe');
+  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(0);
+
+  // It opens when they look up, where they see it: the bolt, then the door, and only then is it said what there is.
   await tapOn(page, 'back');
   await frames(page, 3);
+  expect(await heard(page)).toContain('safe');
+  expect(await door()).toBe(0);
+  await frames(page, 24);
+  const halfway = await door();
+  expect(halfway).toBeGreaterThan(0.1);
+  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(0);
+  await frames(page, 40);
+  expect(await door()).toBeCloseTo((SAFE.to * Math.PI) / 180, 3);
+  await expect(page.locator('.toast', { hasText: SAID.safeOpens })).toHaveCount(1);
+  expect(await inThere()).toBe(true);
 
-  // The wire is open.
   await page.evaluate(() => {
     const { sim } = window.__game;
     const d = sim.state.drops.find((o) => o.item === 'machete')!;

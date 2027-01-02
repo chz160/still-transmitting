@@ -1,11 +1,12 @@
 import type { MarkLook } from '../data/cues.ts';
+import { tells } from '../data/difficulty.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { GOALS_MET } from '../data/story.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
-import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
+import { SIGNAL, SIGNAL_BY_EAR, SIGNAL_WORDS } from '../data/signal.ts';
 import { PROMPTS, type PromptId } from '../data/teaching.ts';
 import { PACK, PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
@@ -19,9 +20,9 @@ import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import { SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
+import { SAFE, SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
 import { count } from '../sim/pack.ts';
-import { canDo, poweredAt, stationJob } from '../sim/systems/puzzles.ts';
+import { canDo, gateOpen, poweredAt, stationJob } from '../sim/systems/puzzles.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
@@ -46,7 +47,7 @@ const STRUCK = 1.5;
 
 /** What is said of a station at which there is no more to do than to look. */
 const stationSays = (sim: Sim, id: StationId, job: StationLabel): keyof typeof SAID | null =>
-  job !== 'Look' ? null : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
+  job !== 'Look' ? null : id === 'tideSafe' ? (gateOpen(sim, 'tidewell') ? 'safeOpen' : poweredAt(sim, 'tidewell') === undefined ? 'safe' : 'safeShut') : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
 
 /** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
 const STATION_SAID = 4500;
@@ -94,7 +95,7 @@ const WARDEN_SAID = { 1: 'He gets up. Strike when he has missed', 2: 'He is loos
 const BARK = 'Only bark. Wait until he has missed';
 const NAMES = { rain: 'Rain', fog: 'Fog' };
 /** What the signal is there for, with what the player is here to do now. */
-const signalWords = (find: string) => SIGNAL_WORDS.replace(GOALS_MET.find, find);
+const signalWords = (find: string, arrow: boolean) => (arrow ? SIGNAL_WORDS : SIGNAL_BY_EAR).replace(GOALS_MET.find, find);
 
 /** What is said when the weather is on its way: what it will do, in time to do something about it. */
 const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
@@ -364,7 +365,7 @@ export class Hud {
   private showOpenings(sim: Sim, target: Target | null): void {
     const p = sim.state.player;
     const ready = canDodge(p);
-    const lit = ready && incoming(sim, true) !== null;
+    const lit = ready && tells(sim.state.difficulty, 'dodge') && incoming(sim, true) !== null;
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
     this.dodge.classList.toggle('now', (this.warns = lit));
@@ -493,7 +494,7 @@ export class Hud {
       }
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'signal' && e.first) {
-        this.toast(signalWords(find), false, SIGNAL.explained);
+        this.toast(signalWords(find, !sim || tells(sim.state.difficulty, 'beacon')), false, SIGNAL.explained);
         this.arrowWords = this.toasts.lastElementChild;
       }
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
@@ -515,7 +516,7 @@ export class Hud {
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
       const says = e.type === 'station' && sim && stationSays(sim, e.station, e.job);
-      if (says) this.toast(SAID[says], false, STATION_SAID);
+      if (says) this.toast(SAID[says], false, says === 'safeOpen' ? SAFE.reads : STATION_SAID);
       if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burns : SAID.drops, false, STATION_SAID);
       if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
       if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);
@@ -660,7 +661,7 @@ export class Hud {
   /** Whether there is room for the arrow of the signal beside the words that speak of it, and beside everything else that is there. */
   hasRoomForArrow(right: number, up: number, find: string): boolean {
     const words = make(`<div class="toast once"></div>`);
-    words.textContent = signalWords(find);
+    words.textContent = signalWords(find, true);
     this.toasts.append(words);
     const room = this.marks.hasRoom(right, up, 'beacon');
     words.remove();

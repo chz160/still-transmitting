@@ -10,7 +10,7 @@ They do not show whether the game is fun, and none of them is a person: what the
 | Whole stories, somebody careful | `npm run bot -- --story --seeds 20 --patience 1500` (CI plays them on every merge, and six reckless ones) |
 | Whole stories, somebody who plays for the first time | `npm run bot -- --story --seeds 12 --style newcomer --patience 1500` |
 | Somebody who lives on the island and builds in stone | `npm run bot -- --days 15 --seeds 6 --style settler --need 0` |
-| How dangerous it is for somebody careless | `npm run bot -- --style careless --from 21 --seeds 52 --days 10 --patience 1500` (CI plays the first 20 of them on every merge, and fails if fewer than 13 live) |
+| How dangerous it is for somebody careless | `npm run bot -- --style careless --from 21 --seeds 52 --days 10 --patience 1500` (CI plays the first 40 of them on every merge, and fails if fewer than 26 live) |
 | Weapons, bases, food | `npx tsx scripts/scales.ts` |
 | Raids on the bases on other nights | `npx tsx scripts/scales.ts bases 4 8 12` (some ten minutes) |
 
@@ -178,7 +178,7 @@ None of them had a raid in three days. In ten days those who stay awake beside a
 
 **The careless are the ones to look at.** They see half of the blows, treat no wound before it is late, run into boars and lose about 195 health to blows in ten days, before (197) as well as after. That is so near to the edge that a little more ends many of their games.
 With the first numbers of this pass, which made interest fade by 1 a minute, only 14 of the first 26 lived, where main had 23 and now it is 22. Fire counted for less then, and work and fights by day for more. So they were scouted on half of their evenings and probed on every sixth, and were worn down:
-most of them fell to a boar in the end, and lost 243 health to blows. Three days and four careful games of ten did not show it. That is why CI plays twenty careless games of ten days now.
+most of them fell to a boar in the end, and lost 243 health to blows. Three days and four careful games of ten did not show it. That is why CI plays careless games of ten days now, forty since #231.
 
 ## Raids
 
@@ -456,3 +456,65 @@ Two caves have a puzzle now, so a game takes longer. Measured with the newcomer,
 The careful one, measured without #216, has none in 20 games, as before. It is through by day 11.
 
 **No number was changed.** The second puzzle has brought nobody another raid. Whether one in every second game is right is for the playtest.
+
+## Easy, Normal and Hard (#231)
+
+What differs between them is how much is shown, and on Easy how many come only to watch or to scout (`STAY_AWAY`). No other number depends on it. The automated player gets what its difficulty shows: without marks it knows only roughly where something is, and on Hard it takes a quarter longer to notice a blow.
+**How roughly and how much longer is a guess** (`BOT.ears`, `BOT.unwarned`), so the differences between the three say in which direction they go and not how far.
+
+**Who comes.** The newcomer, 8 days on the island on seeds 1 to 24, 192 days together. The first column is Easy before anybody stayed away.
+
+| | Easy, today's numbers | Easy | Normal | Hard |
+|---|---:|---:|---:|---:|
+| Visits by day | 593 | 456 | 593 | 600 |
+| Visits in the evening, to watch or to scout | 189 | 153 | 187 | 187 |
+| Both, a day | 4.1 | 3.2 | 4.1 | 4.1 |
+| Evenings: watch, scout, probe, raid | 79, 55, 48, 10 | 78, 63, 41, 9 | 76, 53, 54, 9 | 82, 52, 51, 7 |
+| Interest at dusk, mean | 35 | 35 | 36 | 34 |
+| Hit, times | 151 | 178 | 166 | 237 |
+| Health lost | 2354 | 2719 | 2580 | 3544 |
+| Taken alive | 1 | 2 | 0 | 2 |
+| Deaths | 0 | 0 | 0 | 0 |
+| Minutes of play, mean | 52 | 52 | 52 | 52 |
+
+- **On Easy 22 % fewer come to watch or to scout, and there are as many raids,** as far as 24 games can tell: 9 or 10 is chance, and so are 41 or 48 evenings with a probe.
+- **A longer pause between visits was tried first** and brought 6 raids instead of 10. Whoever comes is fought, which is heard, so fewer visits also made the Kept less interested. Now what a visit brings comes without it (`brings`). 2.5 a visit was too much (53 evenings with a probe, interest 38), 1.5 is about right.
+- **Health lost goes up and down by a few hundred between two runs that differ in nothing that matters,** because one visit more or less changes everything after it. So 2354 and 2719 on Easy do not mean that it became harder.
+- **Is Easy harder than it was?** The reviewer played 72 games and found 8099 health lost on Easy and 6876 on main, 17 more a game (0.3 to 34), a little more than half of it to boars. So it was measured again on 96 games of 8 days (seeds 1 to 32, 49 to 80, 97 to 128), each once with the rule and once without, which is the same as main game for game:
+
+  | 96 games | Without the rule, as on main | Easy |
+  |---|---:|---:|
+  | Health lost, all | 9927 | 9896 |
+  | to boars | 6104 | 6460 |
+  | to the Kept | 3512 | 3225 |
+  | Animals hunted down | 951 | 1032 |
+  | Charges of boars, and those that hit | 1081, 382 | 1170, 408 |
+  | Hours in a fight | 5.0 | 4.2 |
+  | Hours with one of the Kept within 15 m | 14.8 | 12.0 |
+  | Raids, deaths | 32, 0 | 30, 0 |
+
+  In all nothing changed: 0.3 less a game, give or take 13. The 17 of the reviewer lie at the edge of that and were mostly chance. **What does change is who does it.** With fewer visitors the bot is called away from its hunt less often and brings down 0.8 more animals a game (0.3 to 1.4). Each of them costs as many charges as before, 1.1, and so boars hurt it a little more and the Kept a little less;
+  both of these differences are within chance. Nothing about the boar differs between the three. A person on Easy who hunts more in the quiet will meet more boars too.
+- **Hard costs this bot about 40 % more health than Normal,** and it still does not die: it runs when it is badly hurt, and it eats.
+
+**Whole stories,** the careful one, seeds 1 to 6, with the panels of the Tidewell where they are since #235. All came to the end and nobody died:
+
+| | Easy | Normal | Hard |
+|---|---:|---:|---:|
+| Came to the end | 6 of 6 | 6 of 6 | 6 of 6 |
+| On day, middle | 10 (8 to 14) | 12 (9 to 18) | 11 (9 to 17) |
+| Minutes, middle | 44 (37 to 61) | 53 (41 to 87) | 49 (40 to 79) |
+| Taken alive | 1 | 1 | 0 |
+| Raids | 0 | 0 | 0 |
+| Evenings: watch, scout, probe, raid | 47, 17, 2, 0 | 59, 16, 2, 0 | 53, 21, 0, 0 |
+| Health lost to the Kept and to the Warden | 513 | 1171 | 486 |
+
+The two long games are both seed 3, and neither has to do with what is shown. On Hard a boar lived at the mouth of the Sump for eight days, and this bot keeps away from boars. On Normal it lost 720 to the Warden in one game and came back until it had him.
+
+**The Warden,** 120 fights with the machete on each: 119 won on Easy and on Normal with the same losses, 33 in the mean, and 117 on Hard with 43.
+
+**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. The reviewer played seeds 21 to 80 on Normal: 14, 16 and 18 of each twenty, 48 of 60 in all. On the version that goes to main it was 33 of 40 on seeds 21 to 60 (16 and 17). CI asks for 26 of 40.
+
+The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
+
+To measure again: `npm run bot -- --story --seeds 6 --level hard --patience 1500`. **No person has played Normal or Hard yet.**

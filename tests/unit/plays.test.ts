@@ -99,7 +99,7 @@ describe('a game', () => {
     p.look(state);
     await run(p, state, 2);
     expect(server.games()).toEqual([{
-      v: 1, id: expect.stringMatching(/^[0-9a-f]{32}$/), n: 2, build: '2f3efc0', began: true, play: expect.any(Number), pages: 0, day: 1, area: 'island', region: '', nth: 1, quality: 'auto', level: 'high', fps: 0,
+      v: 2, id: expect.stringMatching(/^[0-9a-f]{32}$/), n: 2, build: '2f3efc0', began: true, play: expect.any(Number), pages: 0, day: 1, area: 'island', region: '', nth: 1, difficulty: 'normal', quality: 'auto', level: 'high', fps: 0,
       moments: [['begun', '', 1, 1, 0]],
     }]);
     const { init } = sent[0]!;

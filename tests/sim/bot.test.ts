@@ -742,6 +742,7 @@ describe('animals', () => {
   it('remembers where one grunts in the dark, until that is long ago or the place turns out to be empty', () => {
     const grunts = (then: (sim: Sim) => void) => {
       const sim = field(DARK);
+      sim.state.difficulty = 'easy';
       const boar = spawnAnimal(sim, 'boar', X + 8, Y);
       const m = new Mind({ seed: 1, ears: [new AnimalSigns()] });
       for (let i = 0; i < 6 * TICK_RATE && !m.memory?.boars.length; i++) {
@@ -758,6 +759,27 @@ describe('animals', () => {
     expect(grunts(() => {})).toBe(1);
     expect(grunts((sim) => (sim.state.tick += BOT.minds * TICK_RATE))).toBe(0);
     expect(grunts((sim) => standAt(sim, X + 6, Y))).toBe(0);
+  });
+
+  it.each(['normal', 'hard'] as const)('knows on %s only roughly where one grunts in the dark, and no longer once that is long ago', (difficulty) => {
+    const sim = field(DARK);
+    sim.state.difficulty = difficulty;
+    const boar = spawnAnimal(sim, 'boar', X + 8, Y);
+    const m = new Mind({ seed: 1, ears: [new AnimalSigns()] });
+    for (let i = 0; i < 6 * TICK_RATE && !m.memory?.boars.length; i++) {
+      m.perceive(sim);
+      sim.step(idleInput());
+    }
+    const [at] = m.memory.boars;
+    const off = Math.hypot(at!.x - boar.x, at!.y - boar.y);
+    expect(off).toBeGreaterThan(0.5);
+    // Half of a distance and of a direction at most: still on that side of the player.
+    expect(off).toBeLessThan(6);
+    expect(at!.x).toBeGreaterThan(X + 2);
+    sim.state.animals.length = 0;
+    sim.state.tick += BOT.minds * TICK_RATE;
+    m.perceive(sim);
+    expect(m.memory.boars).toEqual([]);
   });
 
   /** A boar that has just been provoked, and the bot with these things in its bag. */

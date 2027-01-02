@@ -48,7 +48,7 @@ describe('a game from before the puzzles', () => {
     expect(p.pack).toEqual(was.player.pack);
     expect(sim.state.packs.map((k) => k.pack)).toEqual(was.packs.map((k) => k.pack));
     expect(sim.state.drops.map((d) => d.item)).toEqual(was.drops.map((d) => d.item));
-    // Whoever has had the machete, or stands at it, finds the cage open. For all others it has to be opened.
+    // Whoever has had the machete, or stands at it, finds the safe open. For all others it has to be opened.
     expect(gateOpen(sim, 'tidewell')).toBe(g !== 'before');
     // They stand on something, also those who stood where there is something now.
     expect(canStand(sim, sim.area, p.x, p.y, PLAYER.radius, heightAt(sim.area, Math.floor(p.x), Math.floor(p.y)), 'player')).toBe(true);
@@ -59,7 +59,7 @@ describe('a game from before the puzzles', () => {
     expect(reload(reload(sim)).state).toEqual(sim.state);
   });
 
-  it('machete, cleared, cell: has the machete in its cage again, open, if it is ever brought back there', () => {
+  it('machete, cleared, cell: has the machete in its safe again, open, if it is ever brought back there', () => {
     for (const g of ['machete', 'cleared', 'cell'] as const) {
       const sim = open(stored(g));
       expect(puzzleLine(sim), g).toBeNull();

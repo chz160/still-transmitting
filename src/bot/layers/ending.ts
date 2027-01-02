@@ -83,7 +83,7 @@ export class Ending implements Layer {
   private noticed(m: Mind, since: number): boolean {
     let at = this.notices.get(since);
     if (at === undefined) {
-      at = m.rng.chance(m.style.slips) ? Infinity : since + m.style.react * m.rng.range(0.8, 1.4) * TICK_RATE;
+      at = m.rng.chance(m.style.slips) ? Infinity : since + m.style.react * (m.view.warned ? 1 : BOT.unwarned) * m.rng.range(0.8, 1.4) * TICK_RATE;
       this.notices.set(since, at);
       if (this.notices.size > 20) this.notices.delete(this.notices.keys().next().value!);
     }

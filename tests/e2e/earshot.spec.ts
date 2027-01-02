@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import type { Settings } from '../../src/platform/settings.ts';
+import { DIFFICULTIES, SHOWN } from '../../src/data/difficulty.ts';
 import { NOISE } from '../../src/data/noise.ts';
 import { PLAYER } from '../../src/data/tuning.ts';
 import type { CaveId } from '../../src/data/places.ts';
@@ -153,6 +154,24 @@ for (const id of CAVE_IDS) {
     expect(await now(page), id).toMatchObject({ on: false, drawn: 0, hush: false, seen: 0 });
   });
 }
+
+test('without these marks neither the ring nor the line on the stick is there beside one of the blind, and with them both come back at once', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await goInto(page, 'tidewell', true);
+  await beside(page, 'tidewell');
+  for (const d of DIFFICULTIES) {
+    await page.evaluate((d) => {
+      (window.__game as unknown as { setDifficulty(to: string): void }).setDifficulty(d);
+      window.__frames(40);
+    }, d);
+    const s = await now(page);
+    // The game itself goes on knowing how far the player is heard.
+    expect(s, d).toMatchObject({ on: true, hush: SHOWN.earshot[d] });
+    expect(s.drawn > 0, d).toBe(SHOWN.earshot[d]);
+    expect(s.seen > 0.5, d).toBe(SHOWN.earshot[d]);
+  }
+});
 
 test('the ring can be seen in the dark of a cave, all around the player', async ({ page }) => {
   await countGl(page, true);

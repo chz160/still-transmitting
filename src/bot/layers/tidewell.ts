@@ -25,8 +25,8 @@ export class Tidewell extends Solver {
 
   override notice(v: View): void {
     super.notice(v);
-    const { caged, drops, lamps, hands, hum, cable } = v;
-    if (caged) this.shut = true;
+    const { locked, drops, lamps, hands, hum, cable } = v;
+    if (locked) this.shut = true;
     else if (drops.some((d) => d.item === this.gear)) this.shut = false;
     if (hum || this.seen.get('tideBox')?.wants) this.hums = true;
     for (const l of lamps) {
@@ -73,7 +73,7 @@ export class Tidewell extends Solver {
   within(m: Mind, go: Go, fight: Fights): Act | null {
     const { view: v } = m;
     if (!this.lit) {
-      if (!this.tried) return this.use(m, go, fight, 'tideScreen', 'looks at what is beside the wire');
+      if (!this.tried) return this.use(m, go, fight, 'tideScreen', 'looks at what is beside the safe');
       if (!this.dropped || this.hums) return this.use(m, go, fight, 'tideBox', 'flips the breaker');
       return null;
     }

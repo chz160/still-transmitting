@@ -162,7 +162,7 @@ describe('the panels', () => {
       const at = cave.cave!.gear.find((g) => g.item === 'machete')!;
       standAt(sim, at.x - 2, at.y + 2);
       wait(sim, 0.2);
-      expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideWire[0]);
+      expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideLock[0]);
       goThrough(sim, 'tidewell');
     }],
   ])('can be cleaned by whoever %s, and by all who come after them', (_, meet) => {
@@ -304,7 +304,7 @@ describe('a game from before the panels were moved', () => {
     // They have still not seen it. As soon as they have, it is there.
     expect(puzzleLine(sim)).toBeNull();
     work(sim, 'tideScreen');
-    expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideWire[0]);
+    expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideLock[0]);
   });
 
   it('asked: still has in the journal what somebody had looked at, and the answer is the same', () => {
