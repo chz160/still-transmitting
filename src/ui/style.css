@@ -2682,6 +2682,11 @@ button.tile {
   line-height: 1.42;
   text-wrap: pretty;
 }
+/* The name of a boat. In two lines it would no longer look like one name. */
+.page em {
+  font-style: italic;
+  white-space: nowrap;
+}
 .page .paper .by {
   margin-top: 4px;
   text-align: right;

@@ -32,7 +32,7 @@ export const CLUES: Record<ClueId, ClueDef> = {
   marks: {
     cave: 'tidewell', name: 'Marks on the wall', about: 'Scratched into the rock with a nail.', look: 'wall', by: 'joss', date: '', year: 8,
     note: [
-      'I got out of the cell after 24 tides, and hide here now.',
+      'I got out of the cell after 24 tides, and hide here.',
       'They carried me in and shut the door. Nobody hurt me.',
       'The one who brings water has a jacket from our boat. It is Peter. He does not know me.',
       'Asleep on the floor, I heard singing. After that I slept standing.',
@@ -43,7 +43,7 @@ export const CLUES: Record<ClueId, ClueDef> = {
     cave: 'tidewell', name: 'Half a chart', about: 'A letter on one half of a torn chart.', look: 'halfChart', by: 'bette', date: '24 November', year: 3,
     note: [
       'Do not look for the other half. I tore it off for Dan, so that he could walk north to the beacon and see who was calling. This half is only the shore.',
-      'He came back on the 20th without it, and without a word. He took me by the sleeve and pulled, quite gently, the way that he had come.',
+      'He came back on the 20th without it, and without a word. He took me by the sleeve and pulled, quite gently, the way he had come.',
     ],
   },
   logbook: {
@@ -51,7 +51,7 @@ export const CLUES: Record<ClueId, ClueDef> = {
     note: [
       '12 March. A beacon without a voice, two days now. That is how a ship sounds when nobody is left to speak. We go in.',
       '13 March. A woman on the rocks waved us off with both arms. We took it for joy.',
-      '17 March. Nine slept ashore. None of them will come aboard. I have cut out the last pages for letters home.',
+      '17 March. Nine slept ashore. None will come aboard. I have cut out the last pages for letters home.',
     ],
   },
 
