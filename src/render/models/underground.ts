@@ -159,10 +159,10 @@ export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
     }
     return make(v, 1 / 12, true);
   },
-  /** A pump that has not run for years: a drum, a wheel and a pipe into the floor. */
+  /** A pump: a drum, a pipe into the floor, and the stem of its wheel, which is a thing of its own (`models/sump.ts`) because it turns. */
   pump: () => {
     const v = new Vox(12, 13, 12);
-    v.box(1, 0, 1, 10, 2, 10, 0x4a525a).box(2, 2, 3, 6, 6, 6, IRON).box(3, 8, 4, 4, 1, 4, shade(IRON, 0.15)).box(4, 9, 5, 2, 3, 2, RUST).box(2, 11, 5, 6, 1, 2, 0xb5502f).box(4, 11, 3, 2, 1, 6, 0xb5502f);
+    v.box(1, 0, 1, 10, 2, 10, 0x4a525a).box(2, 2, 3, 6, 6, 6, IRON).box(3, 8, 4, 4, 1, 4, shade(IRON, 0.15)).box(5, 9, 5, 2, 2, 2, RUST);
     v.box(8, 3, 5, 3, 2, 2, RUST).box(9, 0, 5, 2, 5, 2, RUST).box(2, 4, 9, 6, 1, 1, shade(IRON, -0.2)).set(3, 6, 9, 0xe9e4d2).set(6, 6, 9, 0xe9e4d2);
     v.paint((x, y, z, c) => (hash2(x >> 1, y * 3 + (z >> 1), 94) < 0.16 ? shade(RUST, -0.1) : c));
     return make(v, 1 / 12, true);

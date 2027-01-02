@@ -1,10 +1,12 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import { DECOR, type DecorKind } from '../data/caves.ts';
 import { BREATH, type HazardId } from '../data/hazards.ts';
+import { SUMP } from '../data/puzzles.ts';
 import type { CaveId } from '../data/places.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isSilent } from '../sim/systems/after.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
+import { levelAt } from '../sim/systems/water.ts';
 import { G, inLastRoom, SEA, type Area } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { once } from './models/once.ts';
@@ -13,6 +15,7 @@ import { flashes } from './flashes.ts';
 import { patch } from './lighting.ts';
 import { block } from './prepare.ts';
 import { floorOf } from './sunk.ts';
+import { WATER_Y } from './terrain.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m = new Matrix4();
@@ -25,6 +28,8 @@ const REACH = 17;
 const STEP = 1.5;
 /** How bright the spores are that the root blows, for those who want less flashing. They fill a third of a dark picture at once, and their shape says enough. */
 const DULL = 0.22;
+/** How far the floor of a plate of ice is under the surface, in metres. */
+const ICE = WATER_Y - (SEA / 2 - 0.2);
 
 /** How far the root has swollen at a moment, 0 to 1. It draws breath slowly and lets it go at once. */
 export function swollen(t: number): number {
@@ -102,6 +107,8 @@ export class CavernsView {
   /** The pores, which stand up when the root swells, and what comes out of them. */
   private pores: InstancedMesh[] = [];
   private clouds: InstancedMesh | null = null;
+  /** The ice on a water that goes down. */
+  private ice: InstancedMesh[] = [];
   private cloudMat = patch(new MeshLambertMaterial({ name: 'cloud', vertexColors: true, transparent: true, depthWrite: false }));
   /** The clouds are only made in the cave that has them. This is an example for their program. */
   readonly look = new InstancedMesh(block(), this.cloudMat, 1);
@@ -127,6 +134,7 @@ export class CavernsView {
       [this.x, this.z] = [x, y];
       for (const o of this.patches) o.near(x, y);
     }
+    if (this.ice.length) this.float(levelAt(sim));
     if (!this.clouds) return;
     for (const o of this.pores) this.raise(o, 0.8 + swollen(t) * 1.6);
     const blown = (t - BREATH.swell) / BREATH.blows;
@@ -135,6 +143,16 @@ export class CavernsView {
     this.raise(this.clouds, Math.min(1, blown * 5 + 0.1) + blown * 0.25);
     this.cloudMat.color.setScalar(flashes.steady ? DULL : 1);
     this.cloudMat.opacity = Math.min(1, (1.3 - blown) * 2) * 0.8;
+  }
+
+  /** Ice goes with the surface. When there is no more left than one can wade in it is gone with the cold: whoever sees ice has to go by it. */
+  private float(level: number): void {
+    const thick = Math.max(0, Math.min(1, level / SUMP.cold));
+    for (const o of this.ice) {
+      o.visible = thick > 0;
+      o.scale.y = thick;
+      o.position.y = Math.max(0, level - ICE) - (WATER_Y - ICE) * thick;
+    }
   }
 
   /** All of a kind stand on one floor and move as one, so stretching them from there costs nothing. */
@@ -153,12 +171,15 @@ export class CavernsView {
     }
     this.patches = [];
     this.pores = [];
+    this.ice = [];
     this.clouds = null;
     if (!a.cave) return;
     const { hazard: ground, id } = a.cave;
     const decor = scenic(a.cave.decor);
     const floor = SEA / 2;
-    if (ground) this.lay(ground.id, ground.at);
+    // Over the pit there is none, or it would cover what shines in there.
+    const { pit } = a.cave;
+    if (ground) this.lay(ground.id, pit ? ground.at.filter(({ x, y }) => !pit.has(Math.floor(y) * a.w + Math.floor(x))) : ground.at, pit !== null);
     for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: DECOR[kind].faces ?? (DECOR[kind].wall ? backed(a, d) : Math.floor(hash2(d.x, d.y, 5) * 4)) })), undefined, true);
     const wall = wallside(id);
     if (!wall) return;
@@ -169,7 +190,7 @@ export class CavernsView {
     if (all.some(isDead)) this.add(deadThreads(), all.filter(isDead));
   }
 
-  private lay(id: HazardId, tiles: readonly { x: number; y: number }[]): void {
+  private lay(id: HazardId, tiles: readonly { x: number; y: number }[], sinks: boolean): void {
     // Ice is only here and there, and lies on the water. The others cover all of their ground.
     const floor = id === 'chill' ? SEA / 2 - 0.2 : SEA / 2;
     const shown = tiles.filter(({ x, y }) => id !== 'chill' || hash2(x, y, 7) < 0.3);
@@ -178,6 +199,7 @@ export class CavernsView {
       if (!some.length) continue;
       const mesh = this.add(hazard(id, k), some.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 8) * 4) })));
       if (id === 'pores') this.pores.push(mesh);
+      if (sinks) this.ice.push(mesh);
     }
     if (id === 'pores') this.clouds = this.add(cloud(), tiles.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 9) * 4) })), this.cloudMat);
   }

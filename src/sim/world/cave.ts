@@ -17,7 +17,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })), branches: branches.map((line) => line.map(([x, y]) => ({ x: x + m, y: y + m }))), pit: null, table: [], keeper: null };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })), branches: branches.map((line) => line.map(([x, y]) => ({ x: x + m, y: y + m }))), pit: null, runsIn: pit ? { x: pit.runsIn[0] + m, y: pit.runsIn[1] + m } : null, table: [], keeper: null };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {

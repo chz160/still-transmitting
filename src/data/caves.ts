@@ -29,7 +29,7 @@ export interface CavePlan {
   /** Stations that stand where a letter would be in the way of what the ground is there: on planks, under water or in the pit. `holds`: what is locked in it. */
   sits?: Partial<Record<StationId, { at: readonly [x: number, y: number]; holds?: ItemId }>>;
   /** Where the bed of the water goes down further, tile for tile from its north-west corner, in half metres below the floor of the cave. Nobody gets in there before all of the water is gone (`systems/water.ts`). */
-  pit?: { at: readonly [x: number, y: number]; depth: readonly string[] };
+  pit?: { at: readonly [x: number, y: number]; depth: readonly string[]; /** Where what fills it runs in: a point on the face of the rock, north of the water. */ runsIn: readonly [x: number, y: number] };
   /** Where gear lay in games from before there was a puzzle around it, for those who have been near it there. */
   before?: Partial<Record<ItemId, readonly [x: number, y: number]>>;
   /** The tile from which the lamps of the expedition are counted in saved games. It must stay when what gives them power moves. Without it that is where it stands. */
@@ -230,7 +230,7 @@ export const CAVES: Record<CaveId, CavePlan> = {
     stations: { q: 'sumpBoard', k: 'sumpDesk' },
     sits: { sumpGlow: { at: [21, 15] }, sumpWheel: { at: [25, 17] }, sumpScreen: { at: [28, 17] }, sumpCase: { at: [24, 19], holds: 'filterMask' } },
     // Steps go down along its north side, from west to east.
-    pit: { at: [24, 17], depth: ['33455', '55555', '55555', '55555'] },
+    pit: { at: [24, 17], depth: ['33455', '55555', '55555', '55555'], runsIn: [26.5, 10] },
     before: { filterMask: [46, 14] },
     // From the desk of the pumps through the gallery to the board, and from there by way of the room at the mouth to the heater.
     cable: [[46.5, 8.05], [45.4, 8.4], [41, 8.3], [38.2, 7.9], [36, 7.7], [34.9, 6.3], [30, 5.9], [20, 6.2], [10, 5.8], [6.7, 6.3], [6, 7.3], [5.9, 9], [6.3, 10.4], [7.9, 11.3], [9.3, 11.05]],
@@ -238,7 +238,7 @@ export const CAVES: Record<CaveId, CavePlan> = {
     // Wet concrete.
     look: {
       floor: { top: [0x6b737c, 0x616972, 0x78818b], side: 0x4a525a, worn: 0xa9b3ba }, rock: { top: [0x272d34, 0x232930, 0x2d343c], side: 0x59636d },
-      hazard: { top: [0x0d1a26, 0x0b1620, 0x10202e], side: 0x1a2a38 }, sky: 0x9db4da, ground: 0x3f4752, ambient: 1.3, dark: 0x020407,
+      hazard: { top: [0x39454a, 0x333f45, 0x414d50], side: 0x2b353b }, sky: 0x9db4da, ground: 0x3f4752, ambient: 1.3, dark: 0x020407,
     },
     sound: { mood: 'cave', bed: 'drip' },
   },

@@ -102,7 +102,7 @@ describe('who can be seen past a landmark', () => {
 it('landmarks cover somebody behind them from the camera, but not through their openings', () => {
   const view = new LandmarksView(new MeshBasicMaterial());
   const covered = (x: number, y: number, turn: number) => {
-    view.update(area, x, y, 40, new PerspectiveCamera(), 0, 0, { clean: [false, false, false], needle: 0, winch: { down: 0, turn: null } });
+    view.update(area, x, y, 40, new PerspectiveCamera(), 0, 0, { clean: [false, false, false], needle: 0, winch: { down: 0, turn: null }, sluice: { fitted: false, turn: 0 }, rests: false });
     return coveredFromCamera(area, [], x, y, heightAt(area, Math.floor(x), Math.floor(y)) / 2, Math.PI / 4 + (turn * Math.PI) / 2, view.tall(x, y, COVER_REACH));
   };
   // The camera looks from the south-east, then from the north-west.

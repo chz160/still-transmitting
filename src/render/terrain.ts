@@ -5,7 +5,7 @@ import { hash2, noise2 } from '../sim/world/noise.ts';
 import { blockMaterial, patch, SPLASHES } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
 import { block } from './prepare.ts';
-import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
+import { castPart, emptyMesh, setRanges, shade, toGeometry, toLinear, type MeshData } from './voxel.ts';
 import { floorOf, sunkOf } from './sunk.ts';
 
 export const CHUNK = 16;
@@ -25,11 +25,15 @@ export const chunksOf = (x: number, y: number, radius: number, also: Box | null)
 /** Height of the water surface in metres. */
 export const WATER_Y = SEA / 2 - 0.14;
 
+/** What a pit in the bed of a basin is lined with. It has no ground of its own in the map, only these colours. */
+const LINED = 31;
+const LINING = -0.28;
 /** Each cave has a rock of its own. */
 function coloursOf({ cave }: Area): typeof GROUND {
   if (!cave) return GROUND;
   const { floor, rock, hazard } = CAVES[cave.id].look;
-  return { ...GROUND, ...(cave.hazard && hazard && { [HAZARD_GROUND[cave.hazard.id]]: hazard }), [G.cave]: { top: [...floor.top, floor.worn], side: floor.side }, [G.wall]: rock };
+  const lined = { top: floor.top.map((c) => shade(c, LINING)), side: shade(floor.side, LINING) };
+  return { ...GROUND, ...(cave.hazard && hazard && { [HAZARD_GROUND[cave.hazard.id]]: hazard }), [G.cave]: { top: [...floor.top, floor.worn], side: floor.side }, [G.wall]: rock, [LINED]: lined };
 }
 /** The tone of a doorway: the floor is worn there, so that one can see where a room goes on while the next one is black. */
 const WORN = 3;
@@ -115,26 +119,22 @@ function waterColor(h: number, ground: number): number[] {
   return a.map((v, k) => v + (b[k]! - v) * depth);
 }
 
-/** Builds one 16×16 block of ground. Each tile is four small blocks so that the surface has some grain. */
-export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferGeometry; water: BufferGeometry | null } {
+/** In half-metre steps, as in the map, but as it is drawn. */
+const highOf = (area: Area) => (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : floorOf(area, y * area.w + x) * 2);
+
+/** Builds one 16×16 block of ground. Each tile is four small blocks so that the surface has some grain. `shore` is for its water (`meshWater`). */
+export function meshChunk(area: Area, cx: number, cy: number, shore = SEA): { ground: BufferGeometry; water: BufferGeometry | null } {
   const m = emptyMesh();
   const colours = coloursOf(area);
-  const wpos: number[] = [];
-  const wcol: number[] = [];
-  const wfoam: number[] = [];
-  const widx: number[] = [];
   const look = new Int32Array(N * N).fill(-1);
-  /** Water without a shore beside it, by the height of the bottom, or 99. */
-  const open = new Int8Array(CHUNK * CHUNK).fill(99);
   const sunk = sunkOf(area);
-  // In half-metre steps, as in the map, but as it is drawn.
-  const H = (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : floorOf(area, y * area.w + x) * 2);
+  const pit = area.cave?.pit;
+  const H = highOf(area);
   for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
     for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
       const i = ty * area.w + tx;
       const h = H(tx, ty);
-      const wet = sunk?.wet[i] === 1;
-      const ground = area.ground[i]!;
+      const ground = pit?.has(i) ? LINED : area.ground[i]!;
       const up = (dx: number, dy: number) => (H(tx + dx, ty + dy) > h ? 1 : 0);
       const n = up(0, -1);
       const s = up(0, 1);
@@ -157,7 +157,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nh = H(tx + dx, ty + dy);
         // Where water has stood the rock is dark and green, to a hand over it.
-        const damp = sunk?.wet[i + dx + dy * area.w] === 1 ? sunk.surface + 0.3 : -1;
+        const damp = sunk?.wet[i + dx + dy * area.w] === 1 ? sunk.surface + 0.3 : pit && nh < SEA ? WATER_Y : -Infinity;
         for (let k = nh; k < h; k++) {
           const top = k >= h - 1;
           for (let u = 0; u < 2; u++) {
@@ -180,8 +180,37 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           }
         }
       }
-      if (wet || (h < SEA && ground !== G.wall && ground !== G.cave)) {
-        const land = (dx: number, dy: number) => (wet ? 1 - sunk.wet[i + dx + dy * area.w]! : H(tx + dx, ty + dy) >= SEA ? 1 : 0);
+    }
+  }
+  // Flat ground hides nothing from the sun, so only the sides go into the shadow map. They come first in the index.
+  const sides = m.idx.length;
+  mergeTops(m, colours, look, cx * CHUNK, cy * CHUNK);
+  const geometry = toGeometry(m);
+  setRanges(geometry, { main: [0, m.idx.length], whole: [0, m.idx.length], shadow: [0, sides] });
+  return { ground: geometry, water: meshWater(area, cx, cy, shore) };
+}
+
+/**
+ * The water over the same block. Where it stands lower than usual (`TerrainView.flow`), `shore` is the height from which on the ground is out of it, in half metres: what is out of it has none, and the foam
+ * lies along a shore farther in. It is made at the usual height all the same, and the mesh is moved.
+ */
+export function meshWater(area: Area, cx: number, cy: number, shore = SEA): BufferGeometry | null {
+  const wpos: number[] = [];
+  const wcol: number[] = [];
+  const wfoam: number[] = [];
+  const widx: number[] = [];
+  /** Water without a shore beside it, by the height of the bottom, or 99. */
+  const open = new Int8Array(CHUNK * CHUNK).fill(99);
+  const sunk = sunkOf(area);
+  const H = highOf(area);
+  for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
+    for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
+      const i = ty * area.w + tx;
+      const h = H(tx, ty);
+      const wet = sunk?.wet[i] === 1;
+      const ground = area.ground[i]!;
+      if (wet || (h < shore && ground !== G.wall && ground !== G.cave)) {
+        const land = (dx: number, dy: number) => (wet ? 1 - sunk.wet[i + dx + dy * area.w]! : H(tx + dx, ty + dy) >= shore ? 1 : 0);
         if (!wet && !(land(-1, -1) || land(0, -1) || land(1, -1) || land(-1, 0) || land(1, 0) || land(-1, 1) || land(0, 1) || land(1, 1))) {
           open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
           continue;
@@ -229,22 +258,15 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       widx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
-  // Flat ground hides nothing from the sun, so only the sides go into the shadow map. They come first in the index.
-  const sides = m.idx.length;
-  mergeTops(m, colours, look, cx * CHUNK, cy * CHUNK);
-  const geometry = toGeometry(m);
-  setRanges(geometry, { main: [0, m.idx.length], whole: [0, m.idx.length], shadow: [0, sides] });
-  let water: BufferGeometry | null = null;
-  if (widx.length) {
-    water = new BufferGeometry();
-    water.setAttribute('position', new BufferAttribute(new Float32Array(wpos), 3));
-    water.setAttribute('normal', new BufferAttribute(new Float32Array(wpos.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
-    water.setAttribute('color', new BufferAttribute(new Float32Array(wcol), 3));
-    water.setAttribute('glow', new BufferAttribute(new Float32Array(wfoam), 1));
-    water.setIndex(widx);
-    water.computeBoundingSphere();
-  }
-  return { ground: geometry, water };
+  if (!widx.length) return null;
+  const water = new BufferGeometry();
+  water.setAttribute('position', new BufferAttribute(new Float32Array(wpos), 3));
+  water.setAttribute('normal', new BufferAttribute(new Float32Array(wpos.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
+  water.setAttribute('color', new BufferAttribute(new Float32Array(wcol), 3));
+  water.setAttribute('glow', new BufferAttribute(new Float32Array(wfoam), 1));
+  water.setIndex(widx);
+  water.computeBoundingSphere();
+  return water;
 }
 
 /** Water uses the `glow` attribute as nearness to land and turns it into moving foam. */
@@ -297,6 +319,9 @@ export class TerrainView {
   /** Chunk range last asked for, and whether any of it is still to be built. */
   private range = [0, -1, 0, -1];
   waiting = false;
+  /** How high the water stands, in metres, and from which half metre on the ground is out of it. */
+  private level = WATER_Y;
+  private shore: number = SEA;
   private floor = new Mesh(new BufferGeometry(), blockMaterial('none'));
   private floorAt = -1;
 
@@ -370,6 +395,42 @@ export class TerrainView {
     return [x0, Math.min(Math.ceil(area.w / CHUNK) - 1, x1), y0, Math.min(Math.ceil(area.h / CHUNK) - 1, y1)];
   }
 
+  /**
+   * Where the water stands in an area. Only its surface moves, and what is under it was there from the start. When ground comes out of it or goes under, which is three times on the whole way, the water is meshed
+   * anew, for the foam along its shore.
+   */
+  flow(area: Area, level = WATER_Y): void {
+    this.enter(area);
+    if (level === this.level) return;
+    this.level = level;
+    const shore = Math.ceil(level * 2);
+    const other = shore !== this.shore;
+    this.shore = shore;
+    for (const [key, list] of this.chunks) {
+      const [ground, old] = list;
+      if (other && old) {
+        old.geometry.dispose();
+        this.group.remove(old);
+      }
+      const water = other ? this.pour(area, key % 1000, Math.floor(key / 1000)) : old;
+      if (other) this.chunks.set(key, water ? [ground!, water] : [ground!]);
+      if (water) this.sink(water);
+    }
+  }
+  private sink(water: Mesh): void {
+    water.position.y = this.level - WATER_Y;
+    water.updateMatrix();
+  }
+  private pour(area: Area, cx: number, cy: number, geometry = meshWater(area, cx, cy, this.shore)): Mesh | null {
+    if (!geometry) return null;
+    const water = new Mesh(geometry, this.water);
+    water.renderOrder = 1;
+    water.matrixAutoUpdate = false;
+    this.sink(water);
+    this.group.add(water);
+    return water;
+  }
+
   /** What the first `update` in an area would have to make all at once, one piece at a time. */
   pieces(area: Area, x: number, y: number, radius: number, also: Box | null = null): (() => void)[] {
     this.enter(area);
@@ -417,23 +478,16 @@ export class TerrainView {
   }
 
   private build(area: Area, cx: number, cy: number): void {
-    const { ground, water } = meshChunk(area, cx, cy);
+    const { ground, water: surface } = meshChunk(area, cx, cy, this.shore);
     const mesh = new Mesh(ground, this.mat);
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     mesh.renderOrder = GROUND_ORDER;
     castPart(mesh);
-    const list = [mesh];
-    if (water) {
-      const wm = new Mesh(water, this.water);
-      wm.renderOrder = 1;
-      list.push(wm);
-    }
-    for (const o of list) {
-      o.matrixAutoUpdate = false;
-      this.group.add(o);
-    }
-    this.chunks.set(cy * 1000 + cx, list);
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    const water = surface && this.pour(area, cx, cy, surface);
+    this.chunks.set(cy * 1000 + cx, water ? [mesh, water] : [mesh]);
   }
 
   clear(): void {

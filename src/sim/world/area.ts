@@ -103,6 +103,8 @@ export interface Cave {
   branches: { x: number; y: number }[][];
   /** The tiles of a hole in the bed of the water, which is shut until the last of it is gone (`systems/water.ts`). Null where there is none: the water of such a cave stands still. */
   pit: Set<number> | null;
+  /** Where the water runs in, at the rock. Only to look at. */
+  runsIn: { x: number; y: number } | null;
   /** The middles of the tiles of a long table, and where somebody stands who lets nobody through. */
   table: { x: number; y: number }[];
   keeper: { x: number; y: number; tile: number } | null;
