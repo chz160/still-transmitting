@@ -9,6 +9,7 @@ import { getArea } from '../world/world.ts';
 import { sendOff, spawnKept } from './keptArrive.ts';
 import { enter } from './keptBrain.ts';
 import { litRooms } from './puzzles.ts';
+import { sourceOf } from './required.ts';
 import { leaveTable } from './supper.ts';
 
 /**
@@ -67,10 +68,10 @@ export function layOut(sim: Sim): void {
   const { cave } = sim.area;
   if (!cave) return;
   const { laid } = caveState(sim, cave.id);
-  for (const { item, x, y } of cave.gear) {
+  for (const { item } of cave.gear) {
     if (laid.includes(item)) continue;
     laid.push(item);
-    sim.state.drops.push({ id: sim.id(), area: cave.id, x, y, item, n: 1, delay: 0 });
+    sim.state.drops.push({ id: sim.id(), ...sourceOf(sim, item)!, item, n: 1, delay: 0 });
   }
 }
 

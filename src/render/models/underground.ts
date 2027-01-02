@@ -5,7 +5,7 @@ import type { NodeKind } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
-import { casesGeometry, coilsGeometry, rackGeometry, tinsGeometry } from './store.ts';
+import { casesGeometry, coilsGeometry, heaterGeometry, rackGeometry, shelfGeometry, tinsGeometry } from './store.ts';
 
 /** What makes each cave look like itself, and what closes the gaps in them. */
 
@@ -173,6 +173,8 @@ export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
   coils: coilsGeometry,
   rack: rackGeometry,
   cases: casesGeometry,
+  shelf: shelfGeometry,
+  heater: heaterGeometry,
 };
 
 /** Alive, or burnt out: the same bark, and nothing behind it that shines. */

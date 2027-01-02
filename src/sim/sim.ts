@@ -73,8 +73,11 @@ export class Sim {
   leans = 0;
   /** The tick at which they last took what was in a safe, for as long as the line about that is read (`reads`). A game that is loaded has no line on the screen, so not saved. */
   tookOut = -Infinity;
+  /** How wet the bed of the Sump was in the last tick, as far as anybody goes another way for it (`stepWater`), and when somebody last stood at the edge of its pit. In the same way. */
+  wet: number | null = null;
+  brink = -Infinity;
   /** The lights of the cave with its power back, for as many lamps as have come on (`withRound`), and the rooms that those hang in. Rebuilt when that changes. */
-  round: { id: CaveId; n: number; lamps: readonly Lamp[]; rooms: number } | null = null;
+  round: { id: CaveId; n: number; lamps: readonly Lamp[]; rooms: number; hot: boolean } | null = null;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */

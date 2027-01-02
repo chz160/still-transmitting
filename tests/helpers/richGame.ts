@@ -138,12 +138,15 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.finale = { stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick], seeks: true, end: { choice: 'silence', tick: s.tick - 5, by: { nth: 1, name: 'Tomas Farrow' }, at: 'back', told: 1 } };
   // The first cave has its power back since a moment ago, and they have looked at one lamp. Two parts are about, one of them where it was wanted.
   s.puzzles = { tidewell: { steps: { tideWipe1: 900, tideWipe2: 1000, tideWipe3: 1100, tideSun: 1100, tideLever: s.tick - 90, tideAsk: s.tick - 60, tideCount: s.tick - 30 }, seen: ['tidePanel2', 'tideBox', 'tideScreen'], idle: 12.5, day: 2, noted: 5, open: false, by: 'Tomas Farrow' },
-    rootcellar: { steps: { rootHandle: 700, rootWind: 760, rootBurnt: 900, rootFit: 950, rootLever: 960, rootBell: s.tick - 400 }, seen: ['rootTable', 'rootBox', 'rootHook', 'towerWinch'], idle: 3.5, day: 2, noted: 63, open: false, by: 'Maren Quist' } };
+    rootcellar: { steps: { rootHandle: 700, rootWind: 760, rootBurnt: 900, rootFit: 950, rootLever: 960, rootBell: s.tick - 400 }, seen: ['rootTable', 'rootBox', 'rootHook', 'towerWinch'], idle: 3.5, day: 2, noted: 63, open: false, by: 'Maren Quist' },
+    sump: { steps: { sumpPump: 1000, sumpWire: 1040, sumpMast: 1050, sumpHalf: 2000, sumpWheel: 2100 }, seen: ['sumpGlow', 'sumpBoard'], idle: 1.5, day: 1, noted: 3, open: false, by: null } };
+  // The pumps of the Sump run as long as the lever of the mast is down.
+  s.sump = { up: ['lamps', 'pumpA', 'pumpB'], mast: s.tick + 400, water: { from: 0.42, since: s.tick - 100 } };
   // They have been called to the table, and one of them is on the way there.
   s.supper = { day: 2, from: s.tick - 400, until: s.tick + 1850 };
   const guest = spawnKept(sim, 'hollow', 43.5, 27.5);
   Object.assign(guest, { area: 'rootcellar', mode: 'comes', until: 1.4, seat: 3, post: { x: 43.5, y: 27.5 } });
-  s.parts = { handle: 'held', breaker: 'fitted' };
+  s.parts = { handle: 'held', breaker: 'fitted', wheel: 'held' };
   s.thin = { from: s.tick - 90, until: s.tick + 510, gone: false };
 
   const rest = { t: 0.1, dur: 0.6, done: false };

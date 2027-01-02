@@ -159,7 +159,7 @@ export class CavernsView {
     const decor = scenic(a.cave.decor);
     const floor = SEA / 2;
     if (ground) this.lay(ground.id, ground.at);
-    for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: DECOR[kind].wall ? backed(a, d) : Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
+    for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: DECOR[kind].faces ?? (DECOR[kind].wall ? backed(a, d) : Math.floor(hash2(d.x, d.y, 5) * 4)) })), undefined, true);
     const wall = wallside(id);
     if (!wall) return;
     const all = this.walls(a, WALL_MODELS[id]!.share);

@@ -1,7 +1,7 @@
 import { CAVE_KEEPER, CAVE_LAMP, CAVE_TABLE, DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
-import { STATIONS } from '../../data/puzzles.ts';
+import { STATIONS, type StationId } from '../../data/puzzles.ts';
 import { addNode, createArea, G, HAZARD_GROUND, inLastRoom, SEA, shutCracks, type Area, type Cave } from './area.ts';
 import type { Lamp } from '../systems/light.ts';
 import { hash2 } from './noise.ts';
@@ -12,12 +12,12 @@ export function buildCave(id: CaveId): Area {
 }
 
 /** The same for any plan. A mistake in one is an error here, and not something that a player finds. */
-export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable = [], lampsFrom }: CavePlan): Area {
+export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable = [], lampsFrom, branches = [], sits = {}, pit, before = {} }: CavePlan): Area {
   const m = CAVE_GROUND.margin;
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })), table: [], keeper: null };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [], round: [], cable: cable.map(([x, y]) => ({ x: x + m, y: y + m })), branches: branches.map((line) => line.map(([x, y]) => ({ x: x + m, y: y + m }))), pit: null, table: [], keeper: null };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {
@@ -99,8 +99,26 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
       else if (!water && !CAVE_FLOOR.includes(c)) throw new Error(`${id}: nobody knows what ${c} is`);
     });
   });
+  pit?.depth.forEach((row, dy) => [...row].forEach((depth, dx) => {
+    const tile = (pit.at[1] + dy + m) * a.w + pit.at[0] + dx + m;
+    if (a.ground[tile] !== G.chill) throw new Error(`${id}: the pit is not in the water`);
+    a.height[tile] = SEA - Number(depth);
+    (cave.pit ??= new Set()).add(tile);
+  }));
   for (const [what, all, there] of [['gear', gear, cave.gear], ['clue', clues, cave.clues], ['station', stations, a.stations]] as const) {
     if (Object.keys(all).length !== there.length) throw new Error(`${id}: some ${what} of the list is not in the plan, or twice`);
+  }
+  for (const [name, { at: [x, y], holds }] of Object.entries(sits) as [StationId, NonNullable<(typeof sits)[StationId]>][]) {
+    const tile = (y + m) * a.w + x + m;
+    if (a.ground[tile] === G.wall || a.solid[tile]) throw new Error(`${id}: there is no room for ${name}`);
+    const at = { x: x + m + 0.5, y: y + m + 0.5 };
+    a.stations.push({ id: name, ...at });
+    if (!STATIONS[name].wall) a.solid[tile] = 1;
+    if (holds) cave.gear.push({ item: holds, ...at });
+  }
+  for (const g of cave.gear) {
+    const was = before[g.item];
+    if (was) g.before = { x: was[0] + m + 0.5, y: was[1] + m + 0.5 };
   }
   const { table } = cave;
   // It hangs over the middle, from no rock.

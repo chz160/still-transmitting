@@ -11,7 +11,7 @@ import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { LOOKS } from '../data/survivors.ts';
 import { PLAYER } from '../data/tuning.ts';
-import { PART_IDS, STATION_IDS, STEP_IDS } from '../data/puzzles.ts';
+import { LEVER_IDS, PART_IDS, STATION_IDS, STEP_IDS } from '../data/puzzles.ts';
 import { TALKS } from '../data/vale.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
@@ -25,7 +25,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -198,6 +198,27 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   20: (s) => {
     s.difficulty = 'easy';
   },
+  // #207. The filter mask lies in a case at the bottom of the basin of the Sump now, which has to be pumped out. Whoever has been near it where it lay, in any way, finds it there still, and so does everybody in a
+  // game in which that, or what it opens, tells that somebody has had it. For them the case is empty. Everything else about that puzzle can still be played. One that nobody has seen moves into the case.
+  21: (s) => {
+    s.sump = { up: ['mast'], mast: null, water: { from: 0.86, since: 0 } };
+    const at = s.caves.sump;
+    const things = [...s.player.pack, ...s.packs.flatMap((k: OldState) => k.pack), ...s.structures.flatMap((o: OldState) => o.box ?? []), ...[s.player.lost, ...s.fallen.flatMap((f: OldState) => f.bags)].flatMap((b: OldState) => b?.carried ?? [])];
+    const lies = s.drops.filter((d: OldState) => d.item === 'filterMask');
+    const source = (d: OldState) => d.area === 'sump' && Math.hypot(d.x - 62.5, d.y - 30.5) < 0.1;
+    const had = things.some((o: OldState) => o.item === 'filterMask') || lies.some((d: OldState) => !source(d) || d.left) || (at?.laid.includes('filterMask') && !lies.length);
+    // The pump house is room 3. It notes down by itself that somebody has been in there, but for the very tick in which they come in.
+    const near = ((at?.rooms ?? 0) & (1 << 3)) !== 0 || (s.player.area === 'sump' && s.player.x > 54 && s.player.x < 66 && s.player.y > 23 && s.player.y < 35);
+    const behind = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'choir' || c.cleared === '3-4'));
+    if (had || near || behind || s.caves.choir || s.finale.end) s.puzzles.sump = { steps: {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
+    else for (const d of lies) Object.assign(d, { x: 40.5, y: 35.5 });
+    // A row of shelves stands where somebody kept watch in the workshop. They do so on the other side of it now, unless they lie there.
+    for (const k of s.kept) {
+      if (k.area !== 'sump' || k.post?.x !== 22.5 || k.post.y !== 33.5) continue;
+      k.post = { x: 20.5, y: 28.5 };
+      if (k.mode === 'guard') Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, route: [] });
+    }
+  },
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -322,9 +343,10 @@ function isKnown(s: GameState): boolean {
     [p, ...s.fallen].every(({ look }) => (Object.keys(LOOKS) as (keyof typeof LOOKS)[]).every((part) => (LOOKS[part] as readonly string[]).includes(look[part]))) &&
     s.finale.talks.every((id) => Object.hasOwn(TALKS, id)) &&
     Object.entries(s.puzzles).every(([id, o]) => isArea(id) && Object.keys(o.steps).every((step) => (STEP_IDS as string[]).includes(step)) && o.seen.every((k) => STATION_IDS.includes(k))) &&
+    s.sump.up.every((id) => LEVER_IDS.includes(id)) &&
     [...Object.keys(s.parts), ...s.fallen.flatMap((o) => o.ring)].every((part) => (PART_IDS as string[]).includes(part)) &&
     (s.finale.end === null || ENDS.includes(s.finale.end.choice)) &&
-    [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
+    [s.tick, s.nextId, p.x, p.y, p.hp, s.sump.water.from, s.sump.water.since].every(Number.isFinite)
   );
 }
 
@@ -380,7 +402,7 @@ function fitToMap(s: GameState, id: AreaId): void {
   // The remains lie where the pack does.
   for (const o of s.fallen.flatMap((f) => [f, f.journal])) if (o.area === id && !free(o.x, o.y, PLAYER.radius)) Object.assign(o, a.spawn);
   const home = (d: Drop) => {
-    const from = sourceOf(d.item);
+    const from = sourceOf(sim, d.item);
     return from?.area === d.area && Math.hypot(from.x - d.x, from.y - d.y) < 0.1;
   };
   for (const d of s.drops) {

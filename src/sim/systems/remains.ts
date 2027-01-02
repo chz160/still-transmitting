@@ -7,7 +7,9 @@ import type { Sim } from '../sim.ts';
 import type { AreaId } from '../types.ts';
 import { G, HAZARD_GROUND, heightAt, isWater, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import { isDone } from './puzzles.ts';
 import { bringBack, isAtHand, reachFrom } from './required.ts';
+import { groundNow } from './water.ts';
 
 /**
  * What the dead leave behind has to be within reach of whoever comes next, who has nothing but their hands: no machete for the growth, no mask for the spores, and no way over
@@ -19,7 +21,8 @@ const HARMFUL: ReadonlySet<number> = new Set(Object.values(HAZARD_GROUND));
 function lies(sim: Sim, a: Area, reach: Uint8Array, x: number, y: number, dry: boolean): boolean {
   const tile = Math.floor(y) * a.w + Math.floor(x);
   if (!reach[tile] || sim.base.at(a, tile)) return false;
-  const ground = a.ground[tile]!;
+  // Ground that is dry for an hour is not: whoever comes for it may find it under water again.
+  const ground = a.cave?.pit && isDone(sim, 'sumpDry') ? groundNow(sim, a, x, y) : a.ground[tile]!;
   if (dry && (isWater(ground) || (HARMFUL.has(ground) && ground !== G.roots))) return false;
   return canStand(sim, a, x, y, PLAYER.radius, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, PLAYER.radius, 'player') === 0;
 }

@@ -54,7 +54,7 @@ export function leadOf(sim: Sim): Lead {
         const inside = getArea(there.area).cave?.id;
         if (!inside || !shutBy(sim, inside) || leftInside(sim, inside) || inside === sim.state.player.area || seen.has(inside)) return { area: there.area, item: need, held: there.in !== 'source', at: { x: there.x, y: there.y } };
         cave = inside;
-      } else cave = sourceOf(need)!.area;
+      } else cave = sourceOf(sim, need)!.area;
       item = need;
     }
     if (seen.has(cave)) break;

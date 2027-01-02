@@ -1,6 +1,6 @@
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
-import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, SAFE, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
+import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, SAFE, STATION, STATIONS, STEP_IDS, STEPS, SUMP, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, PLACE, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
@@ -10,8 +10,10 @@ import type { Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { FIGHTS } from './foes.ts';
 import type { Lamp } from './light.ts';
+import { heaterOf, isUp, knowsSluice, stepSump } from './sump.ts';
 import { callSupper, hasRung, seatFree, supperOn } from './supper.ts';
 import { darkAt, dayNumber, dayTime } from './time.ts';
+import { bedDry, inShutPit, levelAt, settle } from './water.ts';
 
 /**
  * The puzzles of the caves (docs/PUZZLES.md): steps, stations, parts, and the note that gets thin. What there is to do is data (`data/puzzles.ts`). Here is what it means that a step is done,
@@ -29,17 +31,23 @@ export interface Progress<S extends string = StepId> {
   steps: Partial<Record<S, number>>;
   parts: Partial<Record<PartId, 'held' | 'fitted'>>;
 }
-export type Steps<S extends string = StepId> = Readonly<Record<S, { needs: readonly S[]; gives?: PartId; fits?: PartId }>>;
+export type Steps<S extends string = StepId> = Readonly<Record<S, { needs: readonly S[]; gives?: PartId; leans?: true; fits?: PartId }>>;
 
-/** Whether a step does not have to be done any more. One that gives a part is done for as long as somebody has it: whoever dies with it leaves it to be taken again. */
+/** Whether a step does not have to be done any more. One that gives a part is done for as long as somebody has it: whoever dies with it leaves it to be taken again, unless it leans where it is wanted from then on. */
 export const isDoneIn = <S extends string>(table: Steps<S>, at: Progress<S>, step: S): boolean => {
-  const { gives } = table[step];
-  return gives ? at.parts[gives] !== undefined : at.steps[step] !== undefined;
+  const { gives, leans } = table[step];
+  return gives && !leans ? at.parts[gives] !== undefined : at.steps[step] !== undefined;
+};
+/** Whether a part is where somebody can fit it: on their ring, or leaning right there since somebody has died with it. */
+const isThere = <S extends string>(table: Steps<S>, { steps, parts }: Progress<S>, part: PartId): boolean => {
+  if (parts[part]) return parts[part] === 'held';
+  for (const s in table) if (table[s].leans && table[s].gives === part && steps[s] !== undefined) return true;
+  return false;
 };
 /** Whether a step can be done now. */
 export const canDoIn = <S extends string>(table: Steps<S>, at: Progress<S>, step: S): boolean => {
   const { needs, fits } = table[step];
-  return !isDoneIn(table, at, step) && needs.every((s) => isDoneIn(table, at, s)) && (!fits || at.parts[fits] === 'held');
+  return !isDoneIn(table, at, step) && needs.every((s) => isDoneIn(table, at, s)) && (!fits || isThere(table, at, fits));
 };
 /** Notes a step down, with the part that goes with it. */
 export function doIn<S extends string>(table: Steps<S>, at: Progress<S>, step: S, tick: number): void {
@@ -82,8 +90,8 @@ export function gateOpen(sim: Sim, id: CaveId): boolean {
   const gate = GATES[id];
   return !gate || isDone(sim, gate.step) || progress(sim, id)?.open === true || sim.state.finale.end !== null;
 }
-/** Whether somebody stands on a tile who lets nobody through. It is no matter of where his body is, so nobody slips past him. */
-export const isBarred = (sim: Sim, a: Area, tile: number): boolean => a.cave?.keeper?.tile === tile && !gateOpen(sim, a.cave.id);
+/** Whether somebody stands on a tile who lets nobody through, or it is under water that nobody can stand in. The first is no matter of where his body is, so nobody slips past him. */
+export const isBarred = (sim: Sim, a: Area, tile: number): boolean => a.cave !== undefined && ((a.cave.keeper?.tile === tile && !gateOpen(sim, a.cave.id)) || inShutPit(sim, a, tile));
 /** Whether a loose thing is where its cave has it in a safe, open or not. */
 export function inSafe(d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean {
   const { cave } = getArea(d.area);
@@ -94,11 +102,12 @@ export function inSafe(d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean {
 /** Whether the door of a safe has been unlocked and is still on its way. It goes by the ticks since then, so a game that is loaded in the middle only waits for what is left of it. */
 export function safeMoves(sim: Sim, id: CaveId): boolean {
   const at = progress(sim, id);
-  const since = GATES[id]?.safe && at?.steps[GATES[id].step];
+  const { safe, step, opens = 0 } = GATES[id] ?? {};
+  const since = safe && at?.steps[step!];
   // Whoever found it open has no door to wait for.
   if (since === undefined || at!.open || sim.state.finale.end) return false;
   const gone = sim.state.tick - since;
-  return gone >= 0 && gone < Math.round((SAFE.bolt + SAFE.swings) * TICK_RATE);
+  return gone >= 0 && gone < Math.round(opens * TICK_RATE);
 }
 /** Whether the line that tells what was in a safe is still there to be read by whoever has just taken it. */
 const reads = (sim: Sim): boolean => sim.state.tick - sim.tookOut < (SAFE.reads / 1000) * TICK_RATE;
@@ -149,6 +158,8 @@ const dueAt = (since: number, turn: number): number => since + Math.round((ROUND
 
 /** How many lamps of the round have had their turn. */
 export function turnsGone(sim: Sim, id: CaveId): number {
+  // There they hang on a lever, all together, and nobody sees them come on one by one a second time.
+  if (id === 'sump') return isUp(sim, 'lamps') ? getArea(id).cave!.round.length : 0;
   const since = poweredAt(sim, id);
   if (since === undefined) return 0;
   const { length } = getArea(id).cave!.round;
@@ -161,14 +172,15 @@ export function turnsGone(sim: Sim, id: CaveId): number {
 /** All lights of a cave that burn now: those that always do, and those of the expedition as far as they have come on. Asked for every tile that is looked at, so the list is made once for each number of them. */
 export function withRound(sim: Sim, id: CaveId, always: readonly Lamp[]): readonly Lamp[] {
   const n = turnsGone(sim, id);
-  return n ? roundOf(sim, id, n, always).lamps : always;
+  return n || heaterOf(sim) ? roundOf(sim, id, n, always).lamps : always;
 }
 function roundOf(sim: Sim, id: CaveId, n: number, always: readonly Lamp[] = getArea(id).cave!.lamps): NonNullable<Sim['round']> {
   const known = sim.round;
-  if (known?.id === id && known.n === n) return known;
+  const heater = heaterOf(sim);
+  if (known?.id === id && known.n === n && known.hot === (heater !== null)) return known;
   const whole = wholeLamps(sim.state.seed, id);
   const burn = getArea(id).cave!.round.filter((l, k) => l.turn < n && whole[k]);
-  return (sim.round = { id, n, lamps: [...always, ...burn.map(({ x, y }): Lamp => ({ kind: 'watch', area: id, x, y }))], rooms: burn.reduce((bits, l) => bits | bitOf(getArea(id), l), 0) });
+  return (sim.round = { id, n, hot: heater !== null, lamps: [...always, ...burn.map(({ x, y }): Lamp => ({ kind: 'watch', area: id, x, y })), ...(heater ? [heater] : [])], rooms: burn.reduce((bits, l) => bits | bitOf(getArea(id), l), 0) });
 }
 /** The rooms of a cave in which a lamp of the expedition burns by now, as bits. What their light falls on can be seen from elsewhere, also by somebody who has never been in them. */
 export function litRooms(sim: Sim, id: CaveId): number {
@@ -223,6 +235,19 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
   switch (id) {
     // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before what is in a safe that stood open from before.
     // Nor while the door of the safe moves, or a thumb that taps on has the letters in front of it. Nor over the line about what was in there.
+    case 'sumpGlow': return levelAt(sim) > SUMP.head ? look(seen) : null;
+    // Nobody waits at it any more once the basin is dry, but the lamps and the heater still hang on it.
+    case 'sumpBoard': return look(isDone(sim, 'sumpDry'));
+    case 'sumpDesk': return look(seen && (!isDone(sim, 'sumpPump') || (at!.noted & NOTED.desk) !== 0));
+    case 'sumpWheel': return canDo(sim, 'sumpWheel') && bedDry(sim) ? job() : null;
+    case 'sumpSluice':
+      if (canDo(sim, 'sumpFit')) return { idle: false, label: 'Fit', seconds: STATION.fits };
+      return canDo(sim, 'sumpShut') ? job() : look(isDone(sim, 'sumpShut') || !knowsSluice(sim) || seen);
+    // Nobody reaches over the edge of the pit for these, and nothing is offered while she goes and the lid is on its way.
+    case 'sumpScreen': return !isDone(sim, 'sumpDry') || safeMoves(sim, puzzle) || reads(sim) ? null : look(isDone(sim, 'sumpShift'));
+    case 'sumpCase':
+      if (!isDone(sim, 'sumpDry') || safeMoves(sim, puzzle)) return null;
+      return inOpenSafe(sim, puzzle) ? { idle: false, label: 'Take', seconds: 0 } : look(gateOpen(sim, puzzle) || seen);
     case 'tideScreen': return safeMoves(sim, puzzle) || reads(sim) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
     case 'tideSafe':
       if (safeMoves(sim, puzzle)) return null;
@@ -270,7 +295,7 @@ export function useStation(sim: Sim, id: StationId): void {
   // One that has no mark on the map is still known to have been looked at.
   const { puzzle, step, mark = id } = STATIONS[id];
   // Nothing begins with a look at what means nothing yet, neither in the journal nor on the map.
-  if (STATIONS[id].label === 'Wipe' && job.label === 'Look') return sim.emit({ type: 'station', station: id, job: job.label, x: at.x, y: at.y });
+  if ((STATIONS[id].label === 'Wipe' || (id === 'sumpSluice' && !knowsSluice(sim))) && job.label === 'Look') return sim.emit({ type: 'station', station: id, job: job.label, x: at.x, y: at.y });
   const p = begin(sim, puzzle);
   if (!p.seen.includes(mark)) p.seen.push(mark);
   p.day = dayNumber(sim);
@@ -307,6 +332,20 @@ export function useStation(sim: Sim, id: StationId): void {
         finish(sim, 'rootBurnt');
       }
       break;
+    case 'sumpDesk':
+      if (isDone(sim, 'sumpPump')) p.noted |= NOTED.desk;
+      break;
+    case 'sumpScreen':
+      p.noted |= NOTED.screen;
+      break;
+    case 'sumpSluice':
+      if (job.label === 'Fit') finish(sim, 'sumpFit');
+      else if (job.label === 'Turn') {
+        // From here on nothing runs in any more.
+        settle(sim);
+        finish(sim, 'sumpShut');
+      }
+      break;
     // The first time somebody has to know how it goes, and tells it (`ring`). After that the bell does.
     case 'rootTable':
       if (job.label === 'Ring' && isDone(sim, 'rootBell')) callSupper(sim);
@@ -320,8 +359,9 @@ export function useStation(sim: Sim, id: StationId): void {
 export function reachIn(sim: Sim, id: StationId): void {
   const at = sim.area.stations.find((s) => s.id === id)!;
   const p = begin(sim, STATIONS[id].puzzle);
-  if (p.noted & NOTED.safe) return;
-  p.noted |= NOTED.safe;
+  const bit = id === 'sumpCase' ? NOTED.case : NOTED.safe;
+  if (p.noted & bit) return;
+  p.noted |= bit;
   sim.emit({ type: 'station', station: id, job: stationJob(sim, id)!.label, x: at.x, y: at.y });
 }
 
@@ -340,7 +380,7 @@ export function report(sim: Sim, count: readonly unknown[]): void {
 }
 
 /** Somebody has taken power from the beacon. */
-function thinOut(sim: Sim, seconds: number): void {
+export function thinOut(sim: Sim, seconds: number): void {
   const { finale, tick } = sim.state;
   // There is nothing left that it could be taken from.
   if (finale.end) return;
@@ -375,7 +415,7 @@ export function stepPuzzles(sim: Sim): void {
   if (sim.state.thin && tick >= sim.state.thin.until) sim.state.thin = null;
   const { cave } = sim.area;
   // Whoever has seen a lock that does not open has begun, whether or not they have touched anything.
-  if (cave && GATES[cave.id]?.safe && !puzzles[cave.id] && sawLock(sim, cave.id)) begin(sim, cave.id);
+  if (cave?.id === 'tidewell' && !puzzles.tidewell && sawLock(sim, cave.id)) begin(sim, cave.id);
   for (const step of STEP_IDS) {
     if (STEPS[step].by !== 'daylight' || !canDo(sim, step)) continue;
     const { puzzle, needs } = STEPS[step];
@@ -384,6 +424,7 @@ export function stepPuzzles(sim: Sim): void {
     finish(sim, step);
     sim.emit({ type: 'hum', at: wayToSun(sim, STEPS[step]) });
   }
+  stepSump(sim);
   const today = dayNumber(sim);
   for (const [id, at] of Object.entries(puzzles) as [CaveId, PuzzleState][]) if ((p.area === id || at.day === today) && at.idle < HINT_AFTER) at.idle += DT;
   if (cave) stepRound(sim, cave.id);
@@ -438,12 +479,26 @@ function rootLine(sim: Sim, at: PuzzleState): PuzzleLine | null {
   if (at.seen.includes('rootTable')) return 'rootDead';
   return !gateOpen(sim, 'rootcellar') && at.noted & NOTED.keeper ? 'rootDoor' : null;
 }
+/** And for the Sump. */
+function sumpLine(sim: Sim, at: PuzzleState): PuzzleLine | null {
+  const saw = (id: StationId) => at.seen.includes(id);
+  if (isDone(sim, 'sumpShift')) return null;
+  if (isDone(sim, 'sumpDry')) return at.noted & NOTED.screen ? 'sumpAsks' : 'sumpDry';
+  if (isDone(sim, 'sumpShut')) return 'sumpShut';
+  if (isDone(sim, 'sumpWheel')) return sim.state.parts.wheel === 'held' ? 'sumpHeld' : 'sumpLeans';
+  if (isDone(sim, 'sumpHalf')) return 'sumpHalf';
+  if (isDone(sim, 'sumpMast')) return 'sumpSinks';
+  if (isDone(sim, 'sumpWire')) return 'sumpLever';
+  if (at.noted & NOTED.wire) return 'sumpWire';
+  if (saw('sumpBoard')) return 'sumpBoard';
+  return saw('sumpGlow') || saw('sumpDesk') ? 'sumpGlow' : null;
+}
 /** The one sentence about a puzzle that stands under the goal, or null: about the cave that the player is in, or else about the first that they have begun. */
 export function puzzleLine(sim: Sim): string | null {
   const { player: p, puzzles } = sim.state;
   for (const id of [...new Set([p.area, ...Object.keys(puzzles)])] as CaveId[]) {
     const at = puzzles[id];
-    const line = !at ? null : id === 'tidewell' ? tideLine(sim, at) : id === 'rootcellar' ? rootLine(sim, at) : null;
+    const line = !at ? null : id === 'tidewell' ? tideLine(sim, at) : id === 'rootcellar' ? rootLine(sim, at) : id === 'sump' ? sumpLine(sim, at) : null;
     if (line) return PUZZLE_LINES[line][at!.idle >= HINT_AFTER ? 1 : 0];
   }
   return null;
@@ -463,5 +518,8 @@ export const stationsSeen = (sim: Sim): { id: StationId; place: PlaceId; finishe
 /** Whether there is still something to do at a station that somebody has touched, for the map. */
 export const isFinished = (sim: Sim, id: StationId): boolean => {
   const { mark = id } = STATIONS[id];
-  return (Object.keys(STATIONS) as StationId[]).filter((s) => STATIONS[s].mark === mark).every((s) => STATIONS[s].step === undefined || isDone(sim, STATIONS[s].step!));
+  return (Object.keys(STATIONS) as StationId[]).filter((s) => STATIONS[s].mark === mark).every((s) => {
+    const last = STATIONS[s].until ?? STATIONS[s].step;
+    return last === undefined || isDone(sim, last);
+  });
 };

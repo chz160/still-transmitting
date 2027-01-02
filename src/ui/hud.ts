@@ -60,7 +60,7 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide', station: 'Look',
 };
 /** The picture on the button for each thing that is done at a station. */
-const STATION_ICONS: Record<StationLabel, IconName> = { Look: 'look', Flip: 'flip', Wipe: 'wipe', Press: 'press', Fit: 'fit', Take: 'pickup', Wind: 'wind', Ring: 'ring', Sit: 'sit' };
+const STATION_ICONS: Record<StationLabel, IconName> = { Look: 'look', Flip: 'flip', Wipe: 'wipe', Press: 'press', Fit: 'fit', Take: 'pickup', Wind: 'wind', Ring: 'ring', Sit: 'sit', Turn: 'turn' };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */

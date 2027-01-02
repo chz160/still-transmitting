@@ -1,3 +1,4 @@
+import { SUMP } from '../data/puzzles.ts';
 import { SUGGESTED, type Difficulty } from '../data/difficulty.ts';
 import { SIGNAL } from '../data/signal.ts';
 import { TICK_RATE } from '../data/tuning.ts';
@@ -57,6 +58,7 @@ export function newGame({ seed, area = 'test', peaceful = false, difficulty = SU
     parts: {},
     thin: null,
     supper: null,
+    sump: { up: ['mast'], mast: null, water: { from: SUMP.full, since: 0 } },
   };
   const sim = new Sim(state);
   state.attention.turned = turnOf(sim);
