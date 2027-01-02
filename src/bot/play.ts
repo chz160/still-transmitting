@@ -124,6 +124,8 @@ export interface Result {
 
 /** Seconds in one place, while it wants to go somewhere or get something done, that count as a broken game or a broken bot. */
 const STUCK = 60;
+/** And for one that waits for the time to pass. The longest wait that there is in the game is for the whole basin of the Sump, which takes two pumps a minute and a half. */
+const WAITS = 110;
 const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'puzzles', 'goals', 'explore']);
 /** The same for one that is busy and gets nothing done. That is longer than a night, in which somebody may keep it from its bed. And how long it minds what was. */
 const RUT = { limit: 300, minds: 900 };
@@ -311,7 +313,7 @@ export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, 
       // At work it does not stay in one place for long either, even if it does not walk.
       const walks = Math.hypot(input.move.x, input.move.y) > 0.2 || BUSY.has(layer);
       if (!walks || Math.hypot(p.x - still.x, p.y - still.y) > 1.5) still = { x: p.x, y: p.y, since: tick };
-      else if (tick - still.since > STUCK * TICK_RATE) throw new Stood(`stuck for ${STUCK} s ${where(bot, sim)}`);
+      else if (tick - still.since > (bot.doing.rest ? WAITS : STUCK) * TICK_RATE) throw new Stood(`stuck for ${bot.doing.rest ? WAITS : STUCK} s ${where(bot, sim)}`);
       if (tick % TICK_RATE === 0) {
         const lost = rut.step(sim, bot.mind.memory.seen, bot.doing.rest);
         if (lost > RUT.limit) throw new Stood(`stuck, with nothing new for ${RUT.limit} s, ${where(bot, sim)}`);

@@ -446,7 +446,8 @@ export const puzzleModels: Partial<Record<CaveId, readonly (() => void)[]>> = {
     () => void tableGeometry(TABLE_LONG), () => void stoolGeometry(), () => void chairGeometry(), () => void saltGeometry(), () => void handleGeometry(), () => void deskGeometry(),
     ...[false, true].flatMap((on) => [() => void bellGeometry(on), () => void garlandGeometry(TABLE_LONG, on)]),
   ],
-  sump: [() => void watchLamp('dark'), () => void watchLamp('lit'), () => void screenGeometry(false), () => void screenGeometry(true), ...sumpModels],
+  // The lamps of the watch and the screen are those of the Tidewell.
+  sump: sumpModels,
 };
 /** How many metres the one table there is has. */
 export const TABLE_LONG = Math.max(...CAVES.rootcellar.rows.map((r) => r.split(CAVE_TABLE).length - 1));

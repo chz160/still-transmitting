@@ -629,9 +629,9 @@ describe('whoever is on shift', () => {
     work(sim, 'sumpScreen');
     relieve(sim);
     expect(shiftAt(sim, into)!.facing).toBe(SHIFT.faces);
-    const all = wait(sim, SUMP.shift.looks + 0.2);
-    expect(types(all)).toContain('looksAt');
-    expect(shiftAt(sim, into)!.facing).toBeNull();
+    wait(sim, SUMP.shift.turns + 0.2);
+    expect(shiftAt(sim, into)).toMatchObject({ facing: null, speed: 0 });
+    expect(types(wait(sim, 4))).toContain('looksAt');
     wait(sim, 4);
     const was = { ...shiftAt(sim, into)! };
     expect(was.speed).toBeGreaterThan(0);

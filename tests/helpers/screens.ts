@@ -23,7 +23,7 @@ import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import { FAILED, NO_ROOM, NOT_COPYING, notCopied } from '../../src/ui/backup.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
-import type { StationId, StepId } from '../../src/data/puzzles.ts';
+import type { LeverId, StationId, StepId } from '../../src/data/puzzles.ts';
 import { CARD_IDS, IN_FOG, NEED_CARDS, PROMPTS, SHUT_IN, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
@@ -135,6 +135,8 @@ export interface Stage {
   tell(): void;
   /** Beside a station of the Rootcellar, in there or out on the island, with these steps done. */
   atStation(station: StationId, ...done: StepId[]): void;
+  /** The same in the Sump, with these levers of its board up and the water at this height. */
+  atSump(station: StationId, up: LeverId[], water: number, ...done: StepId[]): void;
   /** On the island again. */
   outside(): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
@@ -552,6 +554,22 @@ export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a winch that is wound', open: (s) => (s.atStation('towerWinch', 'rootHandle'), s.play(40, true)), sees: '.btn.main.works' },
   { name: 'a new part on the ring', open: (s) => (s.atStation('rootHook'), s.play(3, true)), sees: '.ring .part' },
   { name: 'journal, what has been seen of a rhythm', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), (s.g.sim.state.seed = 1), (s.g.sim.state.puzzles.rootcellar!.noted = 0b110111), s.bag('journal')), sees: '.heard .still' },
+  { name: 'the board, as it is found', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.station.board [data-act=wire]' },
+  { name: 'the board, and a lever that drops back', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true), s.tap('[data-lever=pumpA]')), sees: '.station.board .asks' },
+  { name: 'the board, and a lever that somebody has wired down', open: (s) => (s.atSump('sumpBoard', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true), s.tap('[data-lever=mast]')), sees: '.station.board .asks' },
+  { name: 'the board with both pumps, and a lever that will not stay', open: (s) => (s.atSump('sumpBoard', ['lamps', 'pumpA', 'pumpB'], 0.86, 'sumpWire', 'sumpMast', 'sumpPump'), s.play(3, true)), sees: '.station.board' },
+  { name: 'the desk of the pumps without power', open: (s) => (s.atSump('sumpDesk', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.toast' },
+  { name: 'the desk of the pumps', open: (s) => (s.atSump('sumpDesk', ['lamps', 'pumpA', 'mast'], 0.76, 'sumpPump'), s.play(3, true)), sees: '.station.read' },
+  { name: 'a light in the water', open: (s) => (s.atSump('sumpGlow', ['heater', 'lamps', 'mast'], 0.86), s.play(3, true)), sees: '.toast' },
+  { name: 'a wheel on the ring', open: (s) => (s.atSump('sumpWheel', ['lamps', 'mast'], -0.35, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf'), s.play(3, true)), sees: '.ring .part' },
+  { name: 'the screen in the pit, read for the first time', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry'), s.play(3, true)), sees: '.station.read [data-act=newer]' },
+  { name: 'the screen in the pit, the newer page', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry'), s.play(3, true), s.tap('[data-act=newer]')), sees: '.station.read [data-act=on]' },
+  { name: 'the question of the screen in the pit', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry'), s.play(3, true), s.tap('[data-act=newer]'), s.tap('[data-act=on]')), sees: '.station.shift [data-name]' },
+  { name: 'the screen in the pit has somebody else on shift', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry'), s.play(3, true), s.tap('[data-act=newer]'), s.tap('[data-act=on]'), s.tap('[data-name=vale]')), sees: '.station.shift .asks' },
+  { name: 'the screen in the pit, when the shift is over', open: (s) => (s.atSump('sumpScreen', ['lamps', 'mast'], -1.5, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel', 'sumpFit', 'sumpShut', 'sumpDry', 'sumpShift'), s.play(3, true)), sees: '.station.read [data-act=newer]' },
+  { name: 'what is found in the case', open: (s) => (s.hush(), s.on({ type: 'pickup', item: 'filterMask', n: 1, x: 0, y: 0 }, { type: 'station', station: 'sumpCase', job: 'Take', x: 0, y: 0 })), sees: '.toast.once' },
+  { name: 'the water goes down', open: (s) => (s.cave(undefined, 'sump'), s.hush(), s.on({ type: 'springs', drops: true })), sees: '.toast' },
+  { name: 'journal, the water and what it is for', open: (s) => (s.atSump('sumpGlow', ['lamps', 'mast'], -0.35, 'sumpWire', 'sumpMast', 'sumpPump', 'sumpHalf', 'sumpWheel'), (s.g.sim.state.puzzles.sump!.idle = 999), s.bag('journal')), sees: '.puzzle' },
   { name: 'map, a mark at the tower', open: (s) => (s.atStation('towerWinch'), s.bag('map', '.pin[data-place=tower]')), sees: '.pin[data-place=tower] .worked i' },
   { name: 'map, a mark beside the place that it belongs to', open: (s) => (s.power(), (s.g.sim.state.puzzles.tidewell!.steps = {}), s.outside(), s.bag('map')), sees: '.away .worked i' },
   { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
@@ -799,6 +817,25 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (inside) state.caves.rootcellar!.rooms = 0xffff;
         state.puzzles.rootcellar = { steps, seen: ['rootBox', 'rootTable', 'towerWinch'], idle: 0, day: 0, noted: 0, open: false, by: null };
         for (const [part, got, gone] of [['handle', 'rootHandle', undefined], ['breaker', 'rootWind', 'rootFit']] as const) if (done.includes(got)) state.parts[part] = gone && done.includes(gone) ? 'fitted' : 'held';
+        const at = g.sim.area.stations.find((o) => o.id === station)!;
+        s.before([at.x, at.y + 1]);
+        state.player.facing = -Math.PI / 2;
+        g.engine.setSim(g.sim);
+        g.engine.render(1, 10, null);
+        s.hush();
+        s.play(2);
+      },
+      atSump(station, up, water, ...done) {
+        const { state } = g.sim;
+        const inside = station !== 'sumpSluice';
+        if (inside) s.cave(undefined, 'sump');
+        // The fixture is from before the day on which this water could move.
+        const t = state.tick;
+        Object.assign(state.sump, { up, mast: up.includes('mast') ? null : t + 3000, water: { from: water, since: t } });
+        if (inside) state.caves.sump!.rooms = 0xffff;
+        state.puzzles.sump = { steps: Object.fromEntries(done.map((step) => [step, t - 3000])), seen: ['sumpBoard', 'sumpDesk', 'sumpScreen'], idle: 0, day: 0, noted: 0, open: false, by: null };
+        if (done.includes('sumpWheel')) state.parts.wheel = done.includes('sumpFit') ? 'fitted' : 'held';
+        state.kept = [];
         const at = g.sim.area.stations.find((o) => o.id === station)!;
         s.before([at.x, at.y + 1]);
         state.player.facing = -Math.PI / 2;
