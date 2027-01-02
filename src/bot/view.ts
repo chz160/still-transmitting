@@ -15,7 +15,7 @@ import { incoming, isPeaceful } from '../sim/systems/foes.ts';
 import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
-import { gateOpen, inOpenSafe, inSafe, isDone, poweredAt, roundSeen, turnsGone } from '../sim/systems/puzzles.ts';
+import { gateOpen, inOpenSafe, inSafe, isDone, poweredAt, roundSeen, safeMoves, turnsGone } from '../sim/systems/puzzles.ts';
 import { goalOf } from '../sim/systems/signal.ts';
 import { strokesSeen } from '../sim/systems/supper.ts';
 import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
@@ -88,7 +88,7 @@ export interface View {
 /** A station as it looks from a few steps away. */
 export interface SeenStation extends Point {
   id: StationId;
-  /** It shows that there is something to do: a screen or a button that glows, a needle that trembles, panels under a crust. */
+  /** It shows that there is something to do: a screen or a button that glows, a needle that trembles, panels under a crust, a safe whose door swings or has something behind it. */
   wants: boolean;
   /** A lever that is up. */
   on: boolean;
@@ -188,7 +188,8 @@ const stationsNow = (sim: Sim): SeenStation[] =>
   sim.area.stations.filter((s) => visible(sim, s.x, s.y)).map(({ id, x, y }) => {
     const { step, puzzle } = STATIONS[id];
     const on = poweredAt(sim, puzzle) !== undefined;
-    const wants = id === 'tideSafe' ? inOpenSafe(sim, puzzle) !== undefined : id === 'tideScreen' || id === 'cellButton' ? on : id === 'tideBox' ? !on && isDone(sim, 'tideSun') : step !== undefined && !isDone(sim, step);
+    // Whoever is driven off while the door is still on its way has seen that it opens, and comes back for that.
+    const wants = id === 'tideSafe' ? safeMoves(sim, puzzle) || inOpenSafe(sim, puzzle) !== undefined : id === 'tideScreen' || id === 'cellButton' ? on : id === 'tideBox' ? !on && isDone(sim, 'tideSun') : step !== undefined && !isDone(sim, step);
     return { id, x, y, wants, on: on && (id === 'tideBox' || id === 'rootBox'), burnt: id === 'rootBox' && isDone(sim, 'rootBurnt') && !isDone(sim, 'rootFit') };
   });
 const cableNow = (sim: Sim): View['cable'] =>

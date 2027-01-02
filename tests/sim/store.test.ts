@@ -159,6 +159,33 @@ describe('the safe', () => {
     expect(has(sim)).toBe(true);
   });
 
+  it('leaves the line about the rest to be read: the screen beside it offers nothing for so long, and then what it did', () => {
+    const sim = atMouth();
+    solve(sim);
+    const screen = cave.stations.find((s) => s.id === 'tideScreen')!;
+    // Where somebody stands who has just answered: nearer to the screen than to the safe.
+    standAt(sim, screen.x, screen.y + 1);
+    wait(sim, SAFE.bolt + SAFE.swings);
+    // Nobody has taken anything yet, so it can be read.
+    expect(stationJob(sim, 'tideScreen')).toMatchObject({ label: 'Look' });
+    expect(hold(sim, 0.1)).toContainEqual(expect.objectContaining({ type: 'station', station: 'tideSafe', job: 'Take' }));
+    const after: (string | undefined)[] = [];
+    for (let i = 0; i < (SAFE.reads / 1000) * 30 - 10; i++) {
+      sim.step({ ...idleInput(), action: i % 6 < 3 });
+      for (const e of sim.events) if (e.type === 'station') after.push(e.station);
+    }
+    expect(new Set(after)).toEqual(new Set(['tideSafe']));
+    // A game that is opened has no such line on the screen.
+    expect(stationJob(reload(sim), 'tideScreen')).toMatchObject({ label: 'Look' });
+    expect(stationJob(sim, 'tideScreen')).toBeNull();
+    wait(sim, 0.5);
+    expect(stationJob(sim, 'tideScreen')).toMatchObject({ label: 'Look', idle: true });
+    // All that tapping has turned them to the safe.
+    standAt(sim, screen.x, screen.y + 1);
+    sim.state.player.facing = -Math.PI / 2;
+    expect(hold(sim, 0.1)).toContainEqual(expect.objectContaining({ type: 'station', station: 'tideScreen' }));
+  });
+
   it('is as solid as it looks, shut and open', () => {
     const sim = inFront();
     const free = () => canStand(sim, cave, safe.x, safe.y, PLAYER.radius, heightAt(cave, Math.floor(safe.x), Math.floor(safe.y)), 'player');
@@ -211,6 +238,17 @@ describe('the safe', () => {
     expect(has(sim)).toBe(true);
   });
 
+  it('is something that the automated player comes back to from the moment in which its door begins to move, and not after that is empty', () => {
+    const wants = (sim: Sim) => new Senses([]).look(sim).stations.find((s) => s.id === 'tideSafe')!.wants;
+    expect(wants(inFront())).toBe(false);
+    // Whoever is driven off now has seen that it opens (#250).
+    const sim = answered();
+    expect(wants(sim)).toBe(true);
+    wait(sim, SAFE.bolt + SAFE.swings);
+    expect(wants(sim)).toBe(true);
+    takeOut(sim);
+    expect(wants(sim)).toBe(false);
+  });
   it('gives nothing to a thumb that went down before its door had gone round, for as long as that stays there', () => {
     const sim = answered();
     for (let i = 0; i < 90; i++) {

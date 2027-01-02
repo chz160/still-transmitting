@@ -329,7 +329,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       if (t.once) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
       if (seconds) p.act = { kind: 'station', t: 0, dur: seconds, done: false, station: t.station };
       else useStation(sim, t.station);
-      if (held) collect(sim, held);
+      if (held && collect(sim, held)) sim.tookOut = sim.state.tick;
       break;
     }
     case 'enter':

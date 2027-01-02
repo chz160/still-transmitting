@@ -39,7 +39,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The bag, its other pages and the storage box can also be used on old small phones, down to 568x260 (#96): nothing to tap is under 48 px, and what does not fit scrolls.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
   puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
-  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, small ones can be moved for free within the base (#131), and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
+  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, small ones can be moved for free within the base (#131), a gate turns with the wall that it stands in (#230), and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
 - Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it. Visitors whom a fire or closed walls keep out give up after about 40 s and go away (#216), so a bed is not refused all evening. Those who give up at a fire tell the others.
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
@@ -304,9 +304,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next
-1. **Noah plays:** the Tidewell puzzle (#223), the Rootcellar puzzle (#225) and the story to its end (#49). Noah answers in the session or on the issue. More questions are at the end of this page.
+1. **Noah plays:** the Tidewell puzzle (#223), the Rootcellar puzzle (#225), Normal and Hard (#245) and the story to its end (#49). What Noah has found so far is merged: gates (#230), what stands outside the Tidewell (#235), its store (#239) and two of its rooms (#241), the names of boats in the notes (#238), and the three levels (#231) with what was left over from all that (#244, #250). Noah answers in the session or on the issue. More questions are at the end of this page.
 2. **The puzzles of the Sump (#207) and the Choir (#208).** They wait for what Noah says about the first two, because they are longer still. The design is in `docs/PUZZLES.md`, which gives everything away. #203 closes with them.
-3. **The release (#43),** last: bot tables measured again, an independent comparison with every requirement in `PROMPT.md`, production, and the final playtest. Notes for it are in a comment on the issue.
+3. **One contrast check was red in CI once** without a known reason (#243). The next red run brings its pictures along.
+4. **The release (#43),** last: bot tables measured again, an independent comparison with every requirement in `PROMPT.md`, production, and the final playtest. Notes for it are in a comment on the issue.
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
