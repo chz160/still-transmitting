@@ -7,7 +7,6 @@ import type { Difficulty } from '../../src/data/difficulty.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { CaveId, PlaceId } from '../../src/data/places.ts';
-import { STATIONS } from '../../src/data/puzzles.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -46,9 +45,8 @@ export function before(id: CaveId, seed: number, difficulty: Difficulty = 'easy'
   p.pack = [...gear.map((item) => ({ item, n: 1 })), ...BAG.map(([item, n]) => ({ item, n }))];
   p.weapon = gear.includes('machete') ? 'machete' : 'spear';
   Object.assign(p.needs, { thirst: 90, hunger: 90, warmth: 90 });
-  // No boar at the very place, or at what the cave needs outside: the bot would rightly not go near, and this is not about that.
-  const at = [p, ...getArea('island').stations.filter((o) => STATIONS[o.id].puzzle === id)];
-  s.animals = s.animals.filter((a) => at.every((o) => Math.hypot(a.x - o.x, a.y - o.y) > 20));
+  // No boar at the very place: the bot would rightly not go near, and this is not about that.
+  s.animals = s.animals.filter((a) => Math.hypot(a.x - p.x, a.y - p.y) > 20);
   sim.paths.prepare(sim.area);
   return sim;
 }
