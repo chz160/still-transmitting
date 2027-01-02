@@ -1188,3 +1188,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Three notes have lost one or two small words each** ("now", "that", "of them"), so that with the longer line below they still have under seventy.
 - **The list in the journal has only the names of people, as before.** Each opens the note with the whole line.
 - No font comes with the game. The ones for paper on iPhones and Android have italics of their own, and a browser slants any other by itself.
+
+## A line that was weak once (#243)
+- **What the contrast test finds weak is measured a second time, and fails all the same.** One line was weak once in CI, on a page that had not changed, and the pictures it was measured by were gone. Now all four are in the report, with both ratios. Trying again until it passes would have hidden a fault that comes and goes, and a player may see one of those.
+- The cause is not known. A browser that is given too little graphics memory leaves pieces out of its picture, and words in them measure 1.0 to 1.3 on a page that is right. That shows that the picture can be wrong, and not that it was so here: other lines went than the one in CI.
