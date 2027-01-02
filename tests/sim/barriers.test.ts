@@ -10,6 +10,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { openSave, seal } from '../../src/sim/save.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { isBarred } from '../../src/sim/systems/puzzles.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { canPlace } from '../../src/sim/systems/structures.ts';
@@ -334,7 +335,7 @@ describe('the order of the key gear', () => {
             const all = flood(sim, a, p, keys);
             const aims = [...s.drops, ...s.packs].filter((d) => d.area === a.id).map((d) => ({ x: d.x, y: d.y })).concat(a.nodes.filter((n) => NODES[n.kind].barrier && sim.nodeOn(a, n.tile)));
             const to = aims.length ? rng.pick(aims) : a.spawn;
-            const spots = [...all].filter((t) => !sim.nodeOn(a, t) && Math.hypot((t % a.w) + 0.5 - to.x, Math.floor(t / a.w) + 0.5 - to.y) < 1.5);
+            const spots = [...all].filter((t) => !sim.nodeOn(a, t) && !isBarred(sim, a, t) && Math.hypot((t % a.w) + 0.5 - to.x, Math.floor(t / a.w) + 0.5 - to.y) < 1.5);
             if (!spots.length) return;
             const t = rng.pick(spots);
             standAt(sim, (t % a.w) + 0.5, Math.floor(t / a.w) + 0.5);

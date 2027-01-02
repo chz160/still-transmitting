@@ -3,6 +3,7 @@ import type { AnimalKind } from './animals.ts';
 import type { MarkLook, SoundName } from './cues.ts';
 import type { ItemId } from './items.ts';
 import type { NodeKind } from './nodes.ts';
+import { SUMP } from './puzzles.ts';
 import type { StructureKind } from './structures.ts';
 import type { Weather } from './weather.ts';
 
@@ -105,10 +106,10 @@ export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200, feet: 0.6
 export const FEET_UNDER: Partial<Record<Part, number>> = { 'step/cave': 0.65, 'step/roots': 0.6, 'step/water': 0.44, 'step/wood': 0.78, 'step/growth': 0.83 };
 
 /** What is heard only a few times in a whole game. It is made when it is wanted, which costs a phone a few voices for a moment, and not kept in its memory all the time. */
-export const LIVE: ReadonlySet<string> = new Set<SoundName>(['mains', 'thin', 'clack', 'drops', 'safe', 'slides', 'bellLong', 'bellShort', 'burns', 'winds']);
+export const LIVE: ReadonlySet<string> = new Set<SoundName>(['mains', 'thin', 'clack', 'drops', 'safe', 'slides', 'bellLong', 'bellShort', 'burns', 'winds', 'pumpUp', 'pumpDown', 'tick']);
 
 /** What is always there. Nothing in them is alive: a cricket that sang on beside one of the Kept would lie, and one that stopped would be a sign that nobody can see. */
-export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir';
+export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir' | 'pumps';
 /** `gain` where it is loudest, how far it carries if it comes from somewhere, and what shows the same on the screen. */
 export const BEDS: Record<Bed, { gain: number; within?: number; seconds: number; seen: string }> = {
   sea: { gain: 1, within: 18, seconds: 4, seen: 'the water' },
@@ -121,6 +122,7 @@ export const BEDS: Record<Bed, { gain: number; within?: number; seconds: number;
   cave: { gain: 1, seconds: 6, seen: 'the rock around' },
   drip: { gain: 1, seconds: 6, seen: 'the basin and its black water' },
   choir: { gain: 1, within: 11, seconds: 4, seen: 'the glow of the root, and the spores in the mouth of its cave' },
+  pumps: { gain: 1, within: SUMP.hum, seconds: 3, seen: 'the wheels of the pumps, which turn for as long as it goes on' },
 };
 export const BED_NAMES = Object.keys(BEDS) as Bed[];
 /**

@@ -13,7 +13,7 @@ import { count, has, keepsOut, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Input, Player } from '../types.ts';
-import { G, groundAt, isWater } from '../world/area.ts';
+import { G, isWater } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
@@ -34,6 +34,7 @@ import { openJournal } from './ruins.ts';
 import { startRelay, talkToVale } from './warden.ts';
 import { airAhead, choke, coughs, letGo, meetSpores, stepCough } from './spores.ts';
 import { goThrough } from './ways.ts';
+import { groundNow } from './water.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -149,7 +150,7 @@ function walk(sim: Sim, p: Player, input: Input, part = 1): void {
       noise = PLAYER.noise.walk;
     }
   }
-  const ground = groundAt(a, p.x, p.y);
+  const ground = groundNow(sim, a, p.x, p.y);
   if (isWater(ground)) speed *= ground === G.chill ? CHILL.wade : PLAYER.wadeFactor;
   speed *= pace(p) * part;
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
@@ -164,7 +165,7 @@ function walk(sim: Sim, p: Player, input: Input, part = 1): void {
   const moved = moveBody(sim, a, p, p.vx * DT, p.vy * DT, PLAYER.radius);
   if (speed > 0 && !p.act) p.facing = turnToward(p.facing, Math.atan2(uy, ux), 14 * DT);
   p.noise = moved > 0.01 ? noise : 0;
-  if (moved > 0.02 && Math.floor((sim.state.tick + 1) / 9) !== before) sim.emit({ type: 'step', x: p.x, y: p.y, ground: groundAt(a, p.x, p.y), loud: noise });
+  if (moved > 0.02 && Math.floor((sim.state.tick + 1) / 9) !== before) sim.emit({ type: 'step', x: p.x, y: p.y, ground: groundNow(sim, a, p.x, p.y), loud: noise });
 }
 
 /**

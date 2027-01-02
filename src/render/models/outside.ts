@@ -5,6 +5,7 @@ import type { Area, Place } from '../../sim/world/area.ts';
 import { groundY } from '../actors.ts';
 import { mergeUpright, type Part } from '../voxel.ts';
 import { landmarkGeometry } from './landmarks.ts';
+import { judithSitsGeometry, SHAFT, shaftGeometry, type Sluice } from './sump.ts';
 import { cableGeometry, panelsGeometry, rackModels, shoreRock, SHORE_ROCK, winchModels, winchParts, type Needle, type Winch } from './puzzles.ts';
 
 /**
@@ -17,6 +18,10 @@ export interface Outside {
   needle: Needle;
   /** The one at the survey tower. */
   winch: Winch;
+  /** The one at the gauge house. */
+  sluice: Sluice;
+  /** Somebody sits at Vale's camp in the sun. */
+  rests: boolean;
 }
 
 const PANELS = STATION_IDS.flatMap((id) => {
@@ -50,8 +55,11 @@ function cableOut(a: Area, p: Place): BufferGeometry {
 }
 /** All that goes with a landmark into the first picture, one at a time. Putting it together is quick then. */
 export const outsideModels = (a: Area, p: Place): (() => void)[] =>
-  p.id === 'tower' ? [...winchModels] : outworkOf(a, p.id) ? [...rackModels, () => void shoreRock(), () => void cableOut(a, p)] : [];
+  p.id === 'tower' ? [...winchModels] : p.id === 'gauge' ? [false, true].map((fitted) => () => void shaftGeometry({ fitted, turn: 0 })) : outworkOf(a, p.id) ? [...rackModels, () => void shoreRock(), () => void cableOut(a, p)] : [];
 const TOWER = STATIONS.towerWinch.outside!;
+const GAUGE = STATIONS.sumpSluice.outside!;
+/** Where she sits at the camp: on the lower of the cases at its east side with her back to the upper one, from its middle, and how far she has turned to the sun. */
+const SEAT = { x: 5.45, y: 0.3, z: 0.62, turn: 0.35 };
 
 /** How far it is from a point to what belongs to a landmark and stands away from it. */
 export function toOutwork(a: Area, p: Place, x: number, y: number): number {
@@ -60,12 +68,12 @@ export function toOutwork(a: Area, p: Place, x: number, y: number): number {
 }
 
 /** A landmark with whatever belongs to it. */
-export function outsideGeometry(a: Area, p: Place, { clean, needle, winch }: Outside): BufferGeometry {
+export function outsideGeometry(a: Area, p: Place, { clean, needle, winch, sluice, rests }: Outside): BufferGeometry {
   const { id } = p;
   const base = landmarkGeometry(id);
   const out = outworkOf(a, id);
-  if (id !== 'tower' && !out) return base;
-  const key = id === 'tower' ? `${winch.down} ${winch.turn}` : `${clean.join()} ${needle}`;
+  if (!out && id !== 'tower' && id !== 'gauge' && !(id === 'camp' && rests)) return base;
+  const key = id === 'tower' ? `${winch.down} ${winch.turn}` : id === 'gauge' ? `${sluice.fitted} ${sluice.turn}` : id === 'camp' ? '' : `${clean.join()} ${needle}`;
   const known = made.get(id);
   if (known?.key === key) return known.geometry;
   const at = { quarters: 0, y: 0 };
@@ -78,7 +86,9 @@ export function outsideGeometry(a: Area, p: Place, { clean, needle, winch }: Out
       { geometry: panelsGeometry(clean, needle), quarters: 0, ...RACK, y: foot + SHORE_ROCK.high, casts: true },
       { geometry: cableOut(a, p), x: 0, z: 0, ...at },
     );
-  } else parts.push(...winchParts(winch, { x: TOWER.dx, z: TOWER.dy }));
+  } else if (id === 'gauge') parts.push({ geometry: shaftGeometry(sluice), ...at, x: GAUGE.dx + SHAFT.out, z: GAUGE.dy, casts: true });
+  else if (id === 'camp') parts.push({ geometry: judithSitsGeometry(), quarters: 0, turn: SEAT.turn, x: SEAT.x, y: SEAT.y, z: SEAT.z, casts: true });
+  else parts.push(...winchParts(winch, { x: TOWER.dx, z: TOWER.dy }));
   const geometry = mergeUpright(parts);
   geometry.computeBoundingSphere();
   known?.geometry.dispose();

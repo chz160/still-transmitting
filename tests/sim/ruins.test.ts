@@ -521,7 +521,7 @@ describe('somebody who is forgotten while their base is still a ruin', () => {
       expect(now).toHaveLength(1);
       if (was[0]!.in !== 'box') continue;
       boxes++;
-      expect(now[0]).toMatchObject({ in: 'source', ...sourceOf('machete') });
+      expect(now[0]).toMatchObject({ in: 'source', ...sourceOf(sim, 'machete') });
     }
     expect(boxes).toBeGreaterThan(2);
   });
@@ -551,7 +551,7 @@ describe('what it takes to finish', () => {
       expect(sim.state.fallen[0]!.left).toBe('grave');
       const at = whereabouts(sim, 'machete');
       expect(at).toHaveLength(1);
-      expect(at[0]).toMatchObject(kept === 'box' ? { in: 'source', ...sourceOf('machete') } : { in: 'loose' });
+      expect(at[0]).toMatchObject(kept === 'box' ? { in: 'source', ...sourceOf(sim, 'machete') } : { in: 'loose' });
       // The sump has not been entered yet, so the modulator lies there from the beginning.
       if (kept === 'box') expect(sim.state.drops.filter((d) => d.item === 'machete')).toHaveLength(1);
     }

@@ -13,6 +13,7 @@ import { isAway } from './after.ts';
 import { choose, seek, stepAway } from './ending.ts';
 import { noteNoises } from './noise.ts';
 import { report } from './puzzles.ts';
+import { pull, relieve } from './sump.ts';
 import { ring } from './supper.ts';
 import { relocate } from './relocate.ts';
 import { signalIn } from './signal.ts';
@@ -57,6 +58,12 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'ring':
       if (Array.isArray(c.rhythm)) ring(sim, c.rhythm);
+      break;
+    case 'pull':
+      pull(sim, c.lever);
+      break;
+    case 'relieve':
+      relieve(sim, c.who);
       break;
     case 'setQuick':
       if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;

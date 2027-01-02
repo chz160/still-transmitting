@@ -1130,8 +1130,8 @@ for (const map of ['island', 'test'] as const) {
         const used = new Set(programs.filter((p) => window.__used.has(p.program)).map((p) => p.name));
         return programs.filter((p) => !window.__used.has(p.program)).filter((p) => p.name.startsWith('block') || p.name === 'water' || !used.has(p.name)).map((p) => p.name);
       });
-      // There is no mast on the test map.
-      expect([...new Set(idle)]).toEqual(map === 'test' ? ['beacon glow'] : []);
+      // There is no mast on the test map, but what shines in the water of the Sump is drawn with the same program as its glow.
+      expect([...new Set(idle)]).toEqual([]);
     });
   });
 }

@@ -24,6 +24,14 @@ export interface CavePlan {
   /** Where its puzzle is worked on, by its letter, which can be that of something that is locked in there, and the line that joins that up: points in the plan, from tile to tile. */
   stations?: Readonly<Record<string, StationId>>;
   cable?: readonly (readonly [x: number, y: number])[];
+  /** More such lines, which leave it somewhere. */
+  branches?: readonly (readonly (readonly [x: number, y: number])[])[];
+  /** Stations that stand where a letter would be in the way of what the ground is there: on planks, under water or in the pit. `holds`: what is locked in it. */
+  sits?: Partial<Record<StationId, { at: readonly [x: number, y: number]; holds?: ItemId }>>;
+  /** Where the bed of the water goes down further, tile for tile from its north-west corner, in half metres below the floor of the cave. Nobody gets in there before all of the water is gone (`systems/water.ts`). */
+  pit?: { at: readonly [x: number, y: number]; depth: readonly string[]; /** Where what fills it runs in: a point on the face of the rock, north of the water. */ runsIn: readonly [x: number, y: number] };
+  /** Where gear lay in games from before there was a puzzle around it, for those who have been near it there. */
+  before?: Partial<Record<ItemId, readonly [x: number, y: number]>>;
   /** The tile from which the lamps of the expedition are counted in saved games. It must stay when what gives them power moves. Without it that is where it stands. */
   lampsFrom?: readonly [x: number, y: number];
   look: CaveLook;
@@ -57,13 +65,14 @@ export const CAVE_KEPT: Record<string, KeptType> = { h: 'hollow', v: 'watcher', 
  * Solid things that are only there for the look of the place: roots that hold up the roof, pumps, and the heart of the root, which is three metres across. And the relays of the beacon, which the Warden can run
  * into (`data/warden.ts`). Then what the expedition had in its store: nobody can take any of it, so none of it looks like what can be taken (`crate`, `wreckage`).
  */
-export type DecorKind = 'trunk' | 'pump' | 'heart' | 'relay' | 'tins' | 'coils' | 'rack' | 'cases';
-/** How many tiles each fills on every side of its own, whether it is too high to see over, and whether it has the rock at its back and its face to the room. */
-export const DECOR: Record<DecorKind, { half: number; high: boolean; wall?: true }> = {
+export type DecorKind = 'trunk' | 'pump' | 'heart' | 'relay' | 'tins' | 'coils' | 'rack' | 'cases' | 'shelf' | 'heater';
+/** How many tiles each fills on every side of its own, whether it is too high to see over, and whether it has the rock at its back and its face to the room, or to which side its face is anyway, in quarters. */
+export const DECOR: Record<DecorKind, { half: number; high: boolean; wall?: true; faces?: number }> = {
   trunk: { half: 0, high: true }, pump: { half: 0, high: false }, heart: { half: 1, high: true }, relay: { half: 0, high: false },
   tins: { half: 0, high: false, wall: true }, coils: { half: 0, high: false, wall: true }, rack: { half: 0, high: false, wall: true }, cases: { half: 0, high: false, wall: true },
+  shelf: { half: 0, high: true, faces: 1 }, heater: { half: 0, high: false, faces: 0 },
 };
-export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart', '&': 'relay', '[': 'tins', ']': 'coils', '|': 'rack', '%': 'cases' };
+export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart', '&': 'relay', '[': 'tins', ']': 'coils', '|': 'rack', '%': 'cases', '/': 'shelf', u: 'heater' };
 /** Where Vale stands and the Warden before somebody wakes him, and a place that is kept free: behind it is the way out, which only the endings show. */
 export type LaterId = 'vale' | 'warden' | 'wayOut';
 export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 'wayOut' };
@@ -181,7 +190,7 @@ export const CAVES: Record<CaveId, CavePlan> = {
     sound: { mood: 'cave', bed: 'cave' },
   },
   // What the expedition built: square rooms around one great basin. Straight through the black water to the pump house, or round by the workshop and the gallery, past everybody. Behind the
-  // spores in its north wall one needs what lies in it.
+  // spores in its north wall one needs what was given out at the bottom of the basin.
   sump: {
     rows: [
       '#####################################################',
@@ -191,19 +200,19 @@ export const CAVES: Record<CaveId, CavePlan> = {
       '###..........2....B..........b.......##...........###',
       '###.......v..........................#######S########',
       '###..................................#######.########',
-      '#####::###########################...:............###',
+      '#####::###########################...:.....i..k...###',
       '#####::###########################...:............###',
       '#####::###############################...p......p.###',
-      '###........L###L..~^^^^^^^^^^^^^^~...#........h...###',
-      '###.c.......###...~^^^^^^^^^^^^^^~...#............###',
-      '###.........###...~^^^^^^^^^^^^^^~...#...p........###',
-      '###.........###...~^^^^^^^^^^^^^^~...:............###',
-      '###.....A...###...~^^^^^^^^^^^^^^~...:...h....F...###',
-      '###.........###..=====~^^^^^^^^^^~...#............###',
-      '###.........###..=====~^^^^^^^^^^~...#...3........###',
-      '###...v.....###...~^^^^^^^^^^^^^^~...#............###',
-      '###.5.......###.1.~^^^^^^^^^^^^^^~...#...........L###',
-      '###.......w.###...~^^^^^^^^^^^^^^~...################',
+      '###....i|q]L###L.i~^^^^^^^^^^^^^^~i..#........h...###',
+      '###.c./.....###...~^^^^^^^^^^^^^^~...#............###',
+      '###.v./.....###...~^^^^^^^^^^^^^^~...#............###',
+      '###.../.....###...~^^^^^^^^^^^^^^~...:............###',
+      '###.../.A...###...~^^^^^^^^^^^^^^~...:...h........###',
+      '###.../.....###..=====~^^^^^^^^^^~...#............###',
+      '###.../.....###..=====~^^^^^^^^^^~...#...3........###',
+      '###.../.....###..u~^^^^^^^^^^^^^^~...#............###',
+      '###.5./.....###.1.~^^^^^^^^^^^^^^~...#...........L###',
+      '###.../...w.###...~^^^^^^^^^^^^^^~...################',
       '###.........###...~^^^^^^^^^^^^^^~...################',
       '######::#######...~^^^^^^^^^^^^^^~...################',
       '######::#######...~^^^^^^^^^^^^^^~..L################',
@@ -216,12 +225,20 @@ export const CAVES: Record<CaveId, CavePlan> = {
       '#####################################################',
       '#####################################################',
     ],
-    gear: { F: 'filterMask', N: 'modulator' },
+    gear: { N: 'modulator' },
     clues: { A: 'pumpLog', B: 'waterMarks', C: 'wiringPlan', E: 'openRadio' },
+    stations: { q: 'sumpBoard', k: 'sumpDesk' },
+    sits: { sumpGlow: { at: [21, 15] }, sumpWheel: { at: [25, 17] }, sumpScreen: { at: [28, 17] }, sumpCase: { at: [24, 19], holds: 'filterMask' } },
+    // Steps go down along its north side, from west to east.
+    pit: { at: [24, 17], depth: ['33455', '55555', '55555', '55555'], runsIn: [26.5, 10] },
+    before: { filterMask: [46, 14] },
+    // From the desk of the pumps through the gallery to the board, and from there by way of the room at the mouth to the heater.
+    cable: [[46.5, 8.05], [45.4, 8.4], [41, 8.3], [38.2, 7.9], [36, 7.7], [34.9, 6.3], [30, 5.9], [20, 6.2], [10, 5.8], [6.7, 6.3], [6, 7.3], [5.9, 9], [6.3, 10.4], [7.9, 11.3], [9.3, 11.05]],
+    branches: [[[9.7, 11.05], [9.9, 12], [9.6, 16], [8.4, 19.2], [7.3, 21], [7.1, 23.5], [8.2, 25.1], [12, 25.6], [15.4, 25], [16, 23.5], [16.1, 21], [16.7, 19], [17.4, 18.05]]],
     // Wet concrete.
     look: {
       floor: { top: [0x6b737c, 0x616972, 0x78818b], side: 0x4a525a, worn: 0xa9b3ba }, rock: { top: [0x272d34, 0x232930, 0x2d343c], side: 0x59636d },
-      hazard: { top: [0x0d1a26, 0x0b1620, 0x10202e], side: 0x1a2a38 }, sky: 0x9db4da, ground: 0x3f4752, ambient: 1.3, dark: 0x020407,
+      hazard: { top: [0x39454a, 0x333f45, 0x414d50], side: 0x2b353b }, sky: 0x9db4da, ground: 0x3f4752, ambient: 1.3, dark: 0x020407,
     },
     sound: { mood: 'cave', bed: 'drip' },
   },

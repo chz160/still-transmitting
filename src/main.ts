@@ -31,7 +31,7 @@ import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
-import { ROUND, SAID, SPOON } from './data/puzzles.ts';
+import { ROUND, SAFE, SAID, SHIFT, SPOON, SUMP } from './data/puzzles.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { AFTER_SCENE, LINES, SHUT_IN, SKIPPED, type CardId } from './data/teaching.ts';
@@ -65,6 +65,9 @@ import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed, shutIn } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
 import { isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
+import { mastBack } from './sim/systems/sump.ts';
+import { pumpsOn } from './sim/systems/water.ts';
+import { deskSays, pumpsSay } from './ui/stationSays.ts';
 import { findOf, heardFrom, signalHour, withoutRadio } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
@@ -97,7 +100,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
-import { bellPage, countPage, lidPage, relieved, relievedPage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
+import { bellPage, boardPage, countPage, lidPage, onShiftPage, relieved, relievedPage, sayNobody, sayNotOn, sayWrong, screenPage, shiftPage, wasOnShift } from './ui/station.ts';
 import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
@@ -1177,6 +1180,83 @@ class Game {
     };
   }
 
+  /** The board of the Sump. A lever moves and is heard at once. What that has set off elsewhere is seen and heard, and told, as soon as they look up again. */
+  private useBoard(): void {
+    const { sim } = this;
+    const before = pumpsOn(sim);
+    const later: SimEvent[] = [];
+    this.useStation((open) => open(boardPage(() => ({ up: sim.state.sump.up, wire: !isDone(sim, 'sumpWire'), left: ((left) => left === null ? null : left / SUMP.back)(mastBack(sim)) }), {
+      back: () => this.shutNote(),
+      pull: (lever) => {
+        const events = applyNow(sim, [{ type: 'pull', lever }]);
+        const did = events.find((e) => e.type === 'board')?.did;
+        later.push(...events.filter((e) => e.type !== 'board'));
+        if (!did) return undefined;
+        const no = did === 'drops' || did === 'wired' || did === 'keeps';
+        this.sound.play(did === 'unwound' ? 'winds' : no ? 'drops' : 'clack', { own: true });
+        this.buzz(no ? 'refused' : lever === 'mast' ? 'treeDown' : 'placed');
+        return did;
+      },
+    })));
+    const shut = this.shutNote;
+    this.shutNote = () => {
+      if (this.pages.name !== 'station') return;
+      shut();
+      const events = later.splice(0);
+      this.engine.onEvents(events);
+      this.react(events);
+      const now = pumpsOn(sim);
+      // They stand in another part of the cave, and come through the rock.
+      if (now !== before) this.sound.play(now > before ? 'pumpUp' : 'pumpDown', { dull: true });
+      const says = pumpsSay(sim, before);
+      if (says) this.hud.tellOf(says);
+    };
+  }
+
+  /** The screen in the pit: two pages, the question, and the change of the shift. What comes of that is seen once the page has gone, and it goes by itself. */
+  private useShift(first: boolean): void {
+    const { sim } = this;
+    let events: readonly SimEvent[] = [];
+    const over = isDone(sim, 'sumpShift');
+    this.useStation((open) => {
+      const on = { does: 'on', says: 'Go on' };
+      const agnes = () => open(screenPage('agnesMasks', [{ does: 'newer', says: 'Newer' }, ...(over ? [] : [on])], over ? wasOnShift(sim.state.puzzles.sump?.by ?? '') : ''), { newer: vale, on: asks });
+      const vale = () => open(screenPage('valeKept', [{ does: 'older', says: 'Older' }, ...(over ? [] : [on])]), { older: agnes, on: asks });
+      const asks = () => {
+        const page = shiftPage({
+          back: () => this.shutNote(),
+          again: agnes,
+          name: (who) => {
+            if (who !== SHIFT.on) {
+              this.react(applyNow(sim, [{ type: 'relieve', who }]));
+              return sayNotOn(page, who);
+            }
+            this.sound.play('agrees');
+            open(onShiftPage(who), { relieve: () => {
+              events = applyNow(sim, [{ type: 'relieve', who }]);
+              this.autosave();
+              this.shutNote();
+            } });
+          },
+        });
+        open(page);
+      };
+      if (over || first) agnes();
+      else asks();
+    });
+    const shut = this.shutNote;
+    this.shutNote = () => {
+      if (this.pages.name !== 'station') return;
+      shut();
+      const now = events;
+      events = [];
+      if (!now.length) return;
+      this.engine.onEvents(now);
+      this.react(now);
+      this.hud.tellOf('relieved', sim.state.player.name);
+    };
+  }
+
   /** The beacon has less for a while. It is heard in the radio, so whoever has none only sees what the Kept do. */
   private hearThin(seconds: number): void {
     const from = heardFrom(this.sim);
@@ -2077,6 +2157,10 @@ class Game {
           else if (e.station === 'rootBox' && e.job === 'Look') this.useStation((open) => open(lidPage()));
           else if (e.station === 'rootDesk') this.useStation((open) => this.readDesk(open));
           else if (e.station === 'rootTable' && e.job === 'Ring' && !isDone(this.sim, 'rootBell')) this.useBell();
+          else if (e.station === 'sumpBoard') this.useBoard();
+          else if (e.station === 'sumpDesk' && isDone(this.sim, 'sumpPump')) this.useStation((open) => open(screenPage('rennSluice', [], `${SAID[deskSays(this.sim)]} ${SAID.painted}`)));
+          else if (e.station === 'sumpScreen') this.useShift(e.first === true);
+          else if (e.station === 'sumpSluice' && e.job === 'Turn') at('winds', e.x, e.y);
           break;
         // A step that is done is not lost by closing the game.
         case 'solved':
@@ -2093,6 +2177,15 @@ class Game {
         case 'lever':
           at(e.burns ? 'burns' : e.holds ? 'clack' : 'drops', e.x, e.y);
           this.buzz(e.holds || e.burns ? 'treeDown' : 'refused');
+          break;
+        // Both only as long as the board is to be seen, where the lever says the same. Elsewhere a line does.
+        case 'ticks':
+          if (this.onScreen(e.x, e.y)) at('tick', e.x, e.y);
+          break;
+        case 'springs':
+          if (this.onScreen(e.x, e.y)) at('clack', e.x, e.y);
+          if (e.drops) this.sound.play('pumpDown', { dull: true });
+          this.buzz('treeDown');
           break;
         case 'lampOn':
           // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
@@ -2111,7 +2204,8 @@ class Game {
         case 'gate':
           // In the Rootcellar it is somebody who walks away.
           if (e.puzzle === 'rootcellar' || e.before) break;
-          at('safe', e.x, e.y);
+          if (e.puzzle === 'sump') this.sound.play('safe', { after: SUMP.shift.lid - SAFE.bolt });
+          else at('safe', e.x, e.y);
           break;
         // Only from somebody in the picture, or it would need a mark, and that would say that he is a danger.
         case 'tap':

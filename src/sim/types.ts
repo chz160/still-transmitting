@@ -11,7 +11,8 @@ import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, CaveId, PlaceId } from '../data/places.ts';
-import type { PartId, StationId, StationLabel, StepId } from '../data/puzzles.ts';
+import type { PersonId } from '../data/story.ts';
+import type { LeverId, PartId, StationId, StationLabel, StepId } from '../data/puzzles.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { TalkId } from '../data/vale.ts';
@@ -52,6 +53,10 @@ export type Command =
   | { type: 'report'; count: number[] }
   /** The bell on the long table, by the four strokes that somebody has given it: long or short. */
   | { type: 'ring'; rhythm: boolean[] }
+  /** A lever of the board in the Sump, or the wire around one of them. */
+  | { type: 'pull'; lever: LeverId | 'wire' }
+  /** Who is on shift, as somebody tells the screen in the pit who takes over from them. */
+  | { type: 'relieve'; who: PersonId }
   /** The choice at the root, which is made once in a game (`ending.ts`). */
   | { type: 'choose'; end: EndId }
   /** They want to be led to the modulator. */
@@ -717,6 +722,11 @@ export interface GameState {
   thin: { from: number; until: number; gone: boolean } | null;
   /** The last time that the bell in the Rootcellar has called them to the table: on which day, and from one tick until another. */
   supper: { day: number; from: number; until: number } | null;
+  /**
+   * What moves by itself in the Sump. `up`: the levers that are up. `mast`: the tick at which its lever goes up again, or null while it is up. `water`: how high it stood when a pump or the sluice last changed, in metres
+   * on the map, and when that was. Where it stands now follows from these (`systems/water.ts`).
+   */
+  sump: { up: LeverId[]; mast: number | null; water: { from: number; since: number } };
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -876,8 +886,8 @@ export type SimEvent =
   | { type: 'wardenCrash'; id: number; x: number; y: number; relay: number }
   /** A step of a puzzle is done. For whoever wants to know how far somebody has got (`steps` in the state has the tick). */
   | { type: 'solved'; puzzle: CaveId; step: StepId }
-  /** A hand has been laid on a station. */
-  | { type: 'station'; station: StationId; job: StationLabel; x: number; y: number }
+  /** A hand has been laid on a station. `first`: nobody has ever read what stands on that screen. */
+  | { type: 'station'; station: StationId; job: StationLabel; x: number; y: number; first?: true }
   /** One stroke of a cloth over a station that takes longer. */
   | { type: 'rubs'; station: StationId; x: number; y: number }
   /** The big lever: it stays up, or drops back. `burns`: something in the box goes up in smoke. */
@@ -891,6 +901,15 @@ export type SimEvent =
   /** What a puzzle guards stands open now. */
   /** `before`: it stood open already, as in a game from before there were puzzles, so there is nothing to see or to hear. */
   | { type: 'gate'; puzzle: CaveId; x: number; y: number; before?: true }
+  /** What a tap on the board has done: to a lever, or to the wire around it. `drops`: that was too much for it. `wired`: it cannot be moved yet. `keeps`: nobody needs its power any more. */
+  | { type: 'board'; lever: LeverId | 'wire'; did: 'up' | 'down' | 'drops' | 'wired' | 'keeps' | 'unwound' }
+  /** The lever of the mast is about to go up by itself. And it has. `drops`: that was too much for the pumps. */
+  | { type: 'ticks'; x: number; y: number }
+  | { type: 'springs'; x: number; y: number; drops: boolean }
+  /** The water sinks no further, or is all gone, and somebody has come to the edge of the pit while it is still full. */
+  | { type: 'water'; now: 'stops' | 'dry' | 'brink' }
+  /** She has turned to whoever has relieved her. */
+  | { type: 'looksAt' }
   /** What was told at the screen was not right. */
   | { type: 'wrong' }
   /** A stroke of a spoon, and where. */

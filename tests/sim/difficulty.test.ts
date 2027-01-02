@@ -32,7 +32,10 @@ describe('the difficulty', () => {
       const old = JSON.parse(readFileSync(`tests/fixtures/saves/${file}`, 'utf8')) as GameState;
       const open = openSave(seal(old, 1, 'a', 'b'), 'b');
       expect('state' in open && open.state.difficulty, file).toBe('easy');
-      if (file.startsWith('v20')) expect('state' in open && open.state).toEqual({ ...old, v: SAVE_VERSION, difficulty: 'easy' });
+      if (!file.startsWith('v20') || !('state' in open)) continue;
+      // What the puzzle of the Sump (#207) has added since is looked at in sump-saves.test.ts.
+      const { sump, puzzles } = open.state;
+      expect(open.state).toEqual({ ...old, v: SAVE_VERSION, difficulty: 'easy', sump, puzzles: { ...old.puzzles, ...(puzzles.sump && { sump: puzzles.sump }) } });
     }
     const now = newGame({ seed: 1, difficulty: 'hard' }).state;
     const same = JSON.parse(JSON.stringify(now)) as GameState;

@@ -99,13 +99,19 @@ export interface Cave {
   round: { x: number; y: number; dx: number; dy: number; turn: number }[];
   /** The line on the floor that joins the stations up. */
   cable: { x: number; y: number }[];
+  /** More of them, which leave it somewhere. */
+  branches: { x: number; y: number }[][];
+  /** The tiles of a hole in the bed of the water, which is shut until the last of it is gone (`systems/water.ts`). Null where there is none: the water of such a cave stands still. */
+  pit: Set<number> | null;
+  /** Where the water runs in, at the rock. Only to look at. */
+  runsIn: { x: number; y: number } | null;
   /** The middles of the tiles of a long table, and where somebody stands who lets nobody through. */
   table: { x: number; y: number }[];
   keeper: { x: number; y: number; tile: number } | null;
   /** Where Vale and the Warden are, and where the way out is, which only the endings show. */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
-  /** What lies there from the beginning. */
-  gear: { item: ItemId; x: number; y: number }[];
+  /** What lies there from the beginning. `before`: where it did in games from before there was a puzzle around it (`sourceOf`). */
+  gear: { item: ItemId; x: number; y: number; before?: { x: number; y: number } }[];
   /** What there is to be looked at and remembered. */
   clues: { id: ClueId; x: number; y: number }[];
   /** Tiles of doors. */

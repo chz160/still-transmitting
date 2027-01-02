@@ -1,3 +1,5 @@
+import type { LeverId } from '../data/puzzles.ts';
+
 /** The line drawings of the screens of the expedition, and of what the journal keeps of them. Rooms seen from the same corner as in the game, with the two walls at the back. */
 
 /** The middle of the back corner, and how wide and high one tile is, in the units of a drawing that is 150 by 88. */
@@ -56,3 +58,14 @@ export const LID_DRAWING = `<svg viewBox="0 0 220 120" fill="none" stroke="curre
   <path d="M138 62h12m-5-5 6 5-6 5"/>
   ${[0, 1, 2].map((k) => `<path d="M${162 + k * 20} 44h13v36h-13zM${168.5 + k * 20} 52v9M${165.5 + k * 20} 71h6"/>`).join('')}
 </svg>`;
+
+/** What hangs on each lever of the board in the Sump, as the thing itself looks. */
+const hangs = (d: string) => `<svg viewBox="0 0 36 30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const PUMP_DRAWING = hangs('<path d="M10 27V16h13v11M6 27h24M23 22h7v5M16.500 16v-5"/><ellipse cx="16.500" cy="7.500" rx="10" ry="3.800"/><path d="M6.500 7.500h20M13 4l7 7"/>');
+export const LEVER_DRAWINGS: Record<LeverId, string> = {
+  lamps: hangs('<path d="M18 2v4M13.500 6h9M14 10h8v9h-8z" /><path fill="currentColor" d="M15.500 11.500h5v6h-5z"/><path d="M8.500 9.500 6 8M27.500 9.500 30 8M8 15H5M28 15h3M9.500 21l-2 2.500M26.500 21l2 2.500"/>'),
+  heater: hangs('<path d="M5 9h26v14H5zM9 23v4M27 23v4M9.500 13h17M9.500 16h17M9.500 19h17"/><path d="M13 5.500c-1.500-1.500 1.500-2.500 0-4M23 5.500c-1.500-1.500 1.500-2.500 0-4"/>'),
+  pumpA: PUMP_DRAWING,
+  pumpB: PUMP_DRAWING,
+  mast: hangs('<path d="M18 2v5M13 28 18 7l5 21M15.800 16.500h4.400M14.300 22.500h7.400M14.300 22.500l5.900-6M21.700 22.500l-5.900-6"/><path fill="currentColor" d="M18 1.500a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/><path d="M11 28h14"/>'),
+};

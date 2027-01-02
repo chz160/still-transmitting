@@ -22,7 +22,7 @@ const BAG: readonly [ItemId, number][] = [['bandage', 4], ['poultice', 2], ['coo
 export const READY: Record<CaveId, { day: number; gear: readonly ItemId[]; long?: readonly PlaceId[] }> = {
   tidewell: { day: 3, gear: ['stoneAxe', 'stonePick', 'spear', 'torch'] },
   rootcellar: { day: 9, gear: ['stoneAxe', 'stonePick', 'machete', 'lantern'], long: ['tower'] },
-  sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'] },
+  sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'], long: [] },
   choir: { day: 25, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick', 'filterMask', 'modulator'] },
 };
 
@@ -94,8 +94,9 @@ export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful', ears
     least = Math.min(least, p.hp);
     if (sim.state.tick % 15 === 0) wrong = wrongWith(sim);
     if (p.area === id) was = true;
-    // What is left to do outside belongs to it. It may think about the way there for a moment, and eat what grows beside it.
-    else idle = was && !['puzzles', 'escape', 'needs'].includes(bot.doing.layer) ? idle + 1 : 0;
+    // What is left to do outside belongs to it. It may think about the way there for a moment, eat what grows beside it, and has to
+    // deal with whoever comes along.
+    else idle = was && !['puzzles', 'escape', 'needs', 'fight'].includes(bot.doing.layer) ? idle + 1 : 0;
     back = idle > PONDERS && until();
   }
   const rooms = sim.state.caves[id]?.rooms ?? 0;

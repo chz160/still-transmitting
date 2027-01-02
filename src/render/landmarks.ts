@@ -20,7 +20,7 @@ const RINGS = [0.12, 0.28, 0.48, 0.72, 1];
 const GLOW_FORWARD = 1.4;
 
 /** A soft round glow that needs no texture: bright in the middle, nothing at the rim. Falls off steeply, because the eye sees the last step to black best. */
-function haloGeometry(): BufferGeometry {
+export function haloGeometry(): BufferGeometry {
   const g = new BufferGeometry();
   const n = 24;
   const pos = [0, 0, 0];

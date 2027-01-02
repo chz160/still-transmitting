@@ -6,8 +6,8 @@ import { ITEM_IDS, ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
-import { GATES, STATION, STATIONS, STATION_IDS, STEP_IDS, STEPS, type PartId, type StationId, type StepId } from '../../src/data/puzzles.ts';
-import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
+import { GATES, SHIFT, STATION, STATIONS, STATION_IDS, STEP_IDS, STEPS, type LeverId, type PartId, type StationId, type StepId } from '../../src/data/puzzles.ts';
+import { DT, PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -17,6 +17,7 @@ import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { canDo, gateOpen, inOpenSafe, isDone, knowsWhy, rightCount } from '../../src/sim/systems/puzzles.ts';
+import { bedDry } from '../../src/sim/systems/water.ts';
 import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
 import { rhythmOf } from '../../src/sim/systems/supper.ts';
@@ -47,7 +48,7 @@ const JUNK = ITEM_IDS.filter((id) => !ITEMS[id].required && id !== 'satchel');
 
 /** Where a step is done. One without a station of its own is on the way to another, and done at the same one: a question is read where its answer is given. */
 const stationFor = (step: StepId): StationId | undefined =>
-  STATION_IDS.find((s) => STATIONS[s].step === step) ?? STEP_IDS.filter((o) => STEPS[o].needs.includes(step)).map(stationFor).find((s) => s !== undefined);
+  STEPS[step].at ?? STATION_IDS.find((s) => STATIONS[s].step === step) ?? STEP_IDS.filter((o) => STEPS[o].needs.includes(step)).map(stationFor).find((s) => s !== undefined);
 
 export function ordeal(seed: number, turns: number, { log, from }: { log?: ((line: string) => void) | undefined; from?: Sim } = {}): Ordeal {
   const rng = Rng.seeded(seed ^ 0x51ab);
@@ -132,18 +133,53 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
       standAt(sim, x, y, facing + (turn * Math.PI) / 4);
       const t = pickTarget(sim);
       if (t?.verb === 'pickup' && t.drop.item === item) return;
-      if (t?.verb === 'station' && t.station === 'tideSafe' && inOpenSafe(sim, 'tidewell')?.item === item) return;
+      if (t?.verb === 'station' && (['tideSafe', 'sumpCase'] as StationId[]).includes(t.station) && inOpenSafe(sim, STATIONS[t.station].puzzle)?.item === item) return;
       if (!part && t && !t.obstacle && t.verb !== 'store') work = facing + (turn * Math.PI) / 4;
     }
     standAt(sim, at.x, at.y, work);
   };
 
+  /** Goes to the board in the Sump, and pulls levers there: each only if that gets it to where it is wanted. */
+  const board = (): boolean => {
+    if (!goIn('sump')) return false;
+    const it = sim.area.stations.find((s) => s.id === 'sumpBoard')!;
+    const reach = around();
+    const { w } = sim.area;
+    const t = [...reach.keys()].find((o) => reach[o] && !sim.blocks(sim.area, o, 'player') && Math.hypot((o % w) + 0.5 - it.x, Math.floor(o / w) + 0.5 - it.y) < STATION.reach);
+    if (t === undefined) return false;
+    standAt(sim, (t % w) + 0.5, Math.floor(t / w) + 0.5);
+    return true;
+  };
+  const pullAll = (levers: readonly (LeverId | 'wire')[]) => {
+    for (const lever of levers) if (lever === 'wire' ? !isDone(sim, 'sumpWire') : sim.state.sump.up.includes(lever) === (lever === 'mast')) run(sim, DT, { commands: [{ type: 'pull', lever }] });
+  };
   /** The next thing that there is to do at a puzzle, with the button and what the page sends. False if they cannot get there now. */
   const solveOn = (id: CaveId): boolean => {
     // A part is of no use any more once it, or the next one that it leads to, is where it belongs.
     const spent = (part?: PartId): boolean => part !== undefined && STEP_IDS.some((s) => isDone(sim, s) && (STEPS[s].fits === part || (STEPS[s].gives && STEPS[s].needs.some((o) => STEPS[o].gives === part) && spent(STEPS[s].gives))));
     const step = mood.pick(STEP_IDS.filter((s) => STEPS[s].puzzle === id && canDo(sim, s) && !spent(STEPS[s].gives)));
-    if (STEPS[step].by) {
+    if (STEPS[step].by === 'water' || (step === 'sumpWheel' && !bedDry(sim))) {
+      // Both pumps, and then something else for a while: the lever of the mast goes up again in between, as it does for everybody.
+      if (!board()) return false;
+      const wheel = step === 'sumpWheel';
+      // If that lever has been down for a while already, it goes up before the water is where it should be. Whoever sees that pulls it again.
+      for (let i = 0; i < 2 && !(wheel ? bedDry(sim) : isDone(sim, step)); i++) {
+        pullAll(['wire', 'mast', 'pumpA', 'pumpB']);
+        sim.state.tick += (wheel ? 40 : 240) * TICK_RATE;
+        run(sim, 0.1);
+      }
+      if (!wheel) {
+        if (!isDone(sim, step)) fail(`${step}: the water has not gone down: ${JSON.stringify(sim.state.sump)} at ${sim.state.tick}`);
+        note('puzzle', step);
+        return true;
+      }
+    } else if (STEPS[step].at === 'sumpBoard') {
+      if (!board()) return false;
+      pullAll(step === 'sumpWire' ? ['wire'] : step === 'sumpMast' ? ['mast'] : ['pumpA']);
+      if (!isDone(sim, step)) fail(`${step} cannot be done at the board`);
+      note('puzzle', step);
+      return true;
+    } else if (STEPS[step].by) {
       // Nobody waits for the morning here.
       sim.state.tick += 240 * TICK_RATE;
       run(sim, 0.1);
@@ -159,7 +195,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     const it = sim.area.stations.find((s) => s.id === station)!;
     const reach = around();
     const { w } = sim.area;
-    const places = [...reach.keys()].filter((t) => reach[t] && !sim.base.blocks(sim.area, t, 'player')).map((t) => ({ x: (t % w) + 0.5, y: Math.floor(t / w) + 0.5 })).filter((o) => Math.hypot(o.x - it.x, o.y - it.y) < STATION.reach);
+    const places = [...reach.keys()].filter((t) => reach[t] && !sim.blocks(sim.area, t, 'player')).map((t) => ({ x: (t % w) + 0.5, y: Math.floor(t / w) + 0.5 })).filter((o) => Math.hypot(o.x - it.x, o.y - it.y) < STATION.reach);
     // Behind the door of the cell. Whether anybody can get there at all is for the check.
     if (!places.length) return false;
     for (const o of places) {
@@ -180,7 +216,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
       const t = pickTarget(sim);
       if (t?.verb !== 'station' || t.station !== station) continue;
       until(sim, STATIONS[station].seconds + 2, done, () => ({ action: true }));
-      if (!done()) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }, { type: 'ring', rhythm: [...rhythmOf(sim)] }] });
+      if (!done()) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }, { type: 'ring', rhythm: [...rhythmOf(sim)] }, { type: 'relieve', who: SHIFT.on }] });
       if (!done()) fail(`${told} cannot be done at ${station}`);
       note('puzzle', told);
       return true;

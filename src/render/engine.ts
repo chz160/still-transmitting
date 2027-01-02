@@ -24,6 +24,7 @@ import { isPeaceful } from '../sim/systems/foes.ts';
 import { darkAt, darkness, dayTime } from '../sim/systems/time.ts';
 import { comfort, type Comfort } from '../sim/systems/needs.ts';
 import { skyOver } from '../sim/systems/weather.ts';
+import { levelAt } from '../sim/systems/water.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
@@ -52,6 +53,7 @@ import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
 import { stationModels, StationsView } from './stations.ts';
+import { SumpView } from './sump.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { animalGeometry } from './models/animals.ts';
@@ -222,6 +224,7 @@ export class Engine {
   readonly stations = new StationsView(this.mat);
   readonly caverns = new CavernsView(this.mat);
   readonly chamber = new ChamberView(this.mat, this.plain);
+  readonly sump = new SumpView(this.mat, this.plain);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player: PlayerView;
@@ -281,7 +284,7 @@ export class Engine {
     this.player = new PlayerView(this.plain, PLAYER_OUTFIT, body);
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh, this.strokes.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.stations.group, this.caverns.group, this.chamber.group, this.sump.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh, this.strokes.group,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -468,6 +471,7 @@ export class Engine {
     this.decoys.reset();
     this.strokes.reset();
     this.chamber.reset();
+    this.sump.reset();
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
@@ -584,6 +588,7 @@ export class Engine {
       if (GLIMPSE.at.includes(e.type) && 'id' in e && tells(this.sim!.state.difficulty, 'glimpse')) this.glimpse(e.id);
       this.chamber.onEvent(e, this.sim!);
       this.stations.onEvent(e);
+      this.sump.onEvent(e);
       this.strokes.onEvent(e);
       switch (e.type) {
         case 'rummage':
@@ -982,6 +987,7 @@ export class Engine {
     this.models.enter(a);
     // From here on whatever is still missing is made by those who need it.
     this.models.first([]);
+    this.terrain.flow(a, a.cave?.pit ? levelAt(sim) : undefined);
     const changed = this.terrain.update(a, p.x, p.y, q.view, false, this.ahead);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
       this.props.refill(sim, a, p.x, p.y, q.view, this.ahead);
@@ -1014,6 +1020,7 @@ export class Engine {
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim, !about);
     this.stations.update(sim, this.time, dt);
+    this.sump.update(sim, this.time, dt);
     this.chamber.update(sim, dt, shot?.shot.without, (this.camera.top - this.camera.bottom) / this.camera.zoom / window.innerHeight);
     // The world stands still in a scene, and the root would hang in the middle of a breath. It draws a slow one, and nothing comes of it.
     const breath = about ? Math.min(shot!.t * DRAWS, BREATH.swell * DRAWN) : breathAt(sim);

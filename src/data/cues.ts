@@ -171,6 +171,11 @@ export const SOUND_CUES = {
   burns: { told: 'smoke over the box, the lever that falls back, and a line' },
   /** A winch that has not turned for years. */
   winds: { told: 'the button that fills up, the handle that turns, and the box that comes down' },
+  /* The machine in the Sump. Its pumps stand in another room than the board, so a line says what they do. */
+  pumpUp: { told: 'a line as soon as the page is closed, and the wheels of the pumps that turn' },
+  pumpDown: { told: 'a line, and the wheels that stand still' },
+  /** The lever of the mast is about to go up by itself. Only heard while the board is in the picture. */
+  tick: { told: 'the lever that trembles, and the bar beside it that runs out' },
 } as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 
@@ -207,7 +212,7 @@ export const EARSHOT = {
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
   'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
-  'rubs', 'lever', 'lampOn', 'gate', 'slides', 'tap', 'bell', 'handed', 'through', 'seat', 'salt',
+  'rubs', 'lever', 'lampOn', 'gate', 'slides', 'tap', 'bell', 'handed', 'through', 'seat', 'salt', 'ticks', 'springs',
 ]);
 
 /**

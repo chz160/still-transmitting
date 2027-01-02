@@ -49,6 +49,7 @@ export const SOUND_ROWS: Record<SoundName, Row | 'told'> = {
   signal: 'signal', thin: 'signal', warning: 'signal',
   ping: 'told', mask: 'told', cough: 'told', eat: 'told', warn: 'told', fizzle: 'told', tap: 'told', defeat: 'told', clack: 'told', drops: 'told', mains: 'told', wipe: 'told', lampOn: 'told', safe: 'told',
   slides: 'told', agrees: 'told', denied: 'told', tapLong: 'told', tapShort: 'told', bellLong: 'told', bellShort: 'told', burns: 'told', winds: 'told',
+  pumpUp: 'told', pumpDown: 'told', tick: 'told',
 };
 
 /** Whatever else is drawn only to tell the player something. What draws one of them asks `tells` with its name, so a new one needs a row here. */

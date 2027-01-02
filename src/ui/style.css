@@ -3079,6 +3079,184 @@ button.tile {
 .page.lid .screen p {
   text-align: center;
 }
+/* The board in the Sump: painted steel, and five levers that are each as wide as a thumb from top to bottom. */
+.board .screen {
+  --glow: #efe8d2;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 14px;
+  border-color: #6d7a73;
+  border-top-color: #83918a;
+  border-bottom-color: #4e5953;
+  background: #2a3330;
+  box-shadow: inset 0 0 0 2px #151a18;
+  font-family: inherit;
+}
+.page.board .asks,
+.page.shift .asks {
+  /* Two lines, or what is below it would move under the thumb. */
+  min-height: 48px;
+  text-align: center;
+  text-wrap: balance;
+}
+/* So much hangs on it, and the thick line is where it ends. */
+.load {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.load span {
+  flex: 0 1 360px;
+  display: flex;
+  gap: 4px;
+  height: 24px;
+  padding: 3px 6px 3px 3px;
+  border-right: 8px solid #e2573e;
+  background: #131816;
+}
+.load i {
+  flex: 1;
+  border-radius: 2px;
+  background: #3b4642;
+}
+.load .on {
+  background: #ffc257;
+}
+.load output {
+  min-width: 24px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 26px;
+}
+.levers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(48px, 78px));
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+}
+.levers button {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: min(150px, 100%);
+  padding: 6px 0 9px;
+  border: 2px solid #efe8d250;
+  border-radius: 10px;
+  background: #1b2220;
+  color: inherit;
+  font: inherit;
+}
+.levers .up {
+  border-color: #ffc257;
+}
+.levers svg {
+  height: 32px;
+}
+.levers b {
+  font-size: 16px;
+  line-height: 18px;
+}
+.track {
+  position: relative;
+  width: 14px;
+  height: 100%;
+  min-height: 40px;
+  border-radius: 7px;
+  background: #0b0e0d;
+}
+.track i {
+  position: absolute;
+  top: calc(100% - 18px);
+  left: 50%;
+  width: 38px;
+  height: 16px;
+  border-radius: 5px;
+  background: #e2573e;
+  box-shadow: 0 3px 0 #8d2f20;
+  transform: translateX(-50%);
+  transition: top 0.14s ease-in;
+}
+.up .track i {
+  top: 0;
+}
+.falls .track i {
+  animation: falls 0.42s ease-in;
+}
+@keyframes falls {
+  30%,
+  45% {
+    top: 0;
+  }
+}
+/* Turns of wire, from the lever up to its stop. */
+.track u {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  display: none;
+  width: 48px;
+  height: 26px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(8deg, #e39a5b 0 3px, #7a4320 3px 5px, transparent 5px 7px);
+  transform: translateX(-50%);
+}
+.wired .track u {
+  display: block;
+}
+/* How long it stays down: a bar that gets shorter from its top. */
+.track s {
+  position: absolute;
+  inset: 0 auto 0 30px;
+  display: none;
+  width: 8px;
+  border-radius: 4px;
+  background: linear-gradient(#0000, #0000 calc(100% - var(--left) * 100%), #ffc257 0), #3b4642;
+}
+.back .track s {
+  display: block;
+}
+.levers em {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+.levers em i {
+  width: 10px;
+  border-radius: 2px;
+  background: #ffc257;
+}
+/* Its place stays, or the button below it would come up to where the thumb still is. */
+.station .unwind.gone {
+  visibility: hidden;
+}
+/* Who is on shift: everybody who was ever asked. */
+.shift .screen {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+.names {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 12px;
+}
+.names button {
+  min-height: 64px;
+  padding: 0 6px;
+  border: 2px solid #93f2ab80;
+  border-radius: 10px;
+  background: #143322;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+}
 /* What somebody has been heard tapping, in the journal. */
 .heard {
   display: grid;
@@ -3119,6 +3297,44 @@ button.tile {
   }
   .knobs button {
     height: 84px;
+  }
+}
+@media (max-width: 800px), (max-height: 380px) {
+  .board .screen,
+  .shift .screen {
+    gap: 5px;
+    padding: 6px;
+  }
+  .load span {
+    height: 18px;
+  }
+  .load output {
+    font-size: 20px;
+    line-height: 20px;
+  }
+  .levers {
+    gap: 4px;
+  }
+  .levers button {
+    min-height: 0;
+    padding: 3px 0 5px;
+  }
+  .levers svg {
+    height: 24px;
+  }
+  /* Bold it is wider than its lever on a phone with a wide font. */
+  .levers b {
+    font-weight: 400;
+  }
+  .track {
+    min-height: 34px;
+  }
+  .names {
+    gap: 8px;
+  }
+  .names button {
+    min-height: 56px;
+    font-size: 16px;
   }
 }
 @media (max-width: 680px), (max-height: 330px) {

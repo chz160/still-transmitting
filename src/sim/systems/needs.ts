@@ -5,10 +5,12 @@ import { DT, PLAYER } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Player } from '../types.ts';
-import { G, groundAt, isWater, regionAt } from '../world/area.ts';
+import { G, isWater, regionAt } from '../world/area.ts';
 import { burningTorch } from './light.ts';
 import { darkness, dayNumber } from './time.ts';
 import { rainedOn, raining, underRoof } from './weather.ts';
+import { heaterOf } from './sump.ts';
+import { groundNow } from './water.ts';
 
 /** In the order that the HUD shows them. */
 export const NEED_IDS: readonly Need[] = ['thirst', 'warmth', 'hunger'];
@@ -56,7 +58,10 @@ function warms({ kind, dist }: Surroundings['heat'][number]): number {
 }
 
 /** Whether they stand near enough to a fire to be warmed by it. The picture asks with every frame, so nothing is made for the garbage collector here. */
-export function byFire({ lamps, state: { player: p } }: Sim): boolean {
+export function byFire(sim: Sim): boolean {
+  const { lamps, state: { player: p } } = sim;
+  const heater = heaterOf(sim);
+  if (heater && (heater.x - p.x) ** 2 + (heater.y - p.y) ** 2 <= WARMTH.heat.heater!.within ** 2) return true;
   for (const l of lamps) {
     const heat = WARMTH.heat[l.kind];
     if (heat && l.area === p.area && (l.x - p.x) ** 2 + (l.y - p.y) ** 2 <= heat.within ** 2) return true;
@@ -80,7 +85,8 @@ export function comfort(sim: Sim, into: Comfort): Comfort {
 
 const heatAround = (sim: Sim): Surroundings['heat'] => {
   const p = sim.state.player;
-  return sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) }));
+  const heater = heaterOf(sim);
+  return [...sim.lamps.filter((l) => l.area === p.area), ...(heater ? [heater] : [])].map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) }));
 };
 
 /** The warmth that the player would settle at if nothing changed, 0 to 100. */
@@ -112,7 +118,7 @@ export const shivering = (p: Player): number => Math.max(0, Math.min(1, (SHIVER.
 
 export function surroundings(sim: Sim): Surroundings {
   const p = sim.state.player;
-  const ground = groundAt(sim.area, p.x, p.y);
+  const ground = groundNow(sim, sim.area, p.x, p.y);
   const rain = raining(sim);
   return {
     dark: darkness(sim),

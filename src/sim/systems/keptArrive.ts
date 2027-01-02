@@ -4,12 +4,13 @@ import { AFTER } from '../../data/after.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Kept } from '../types.ts';
-import { groundAt, isWater, type Area } from '../world/area.ts';
+import { isWater, type Area } from '../world/area.ts';
 import { circle } from './keptBrain.ts';
 import { isHaven, isSilent } from './after.ts';
 import { bind, join } from './keptGroup.ts';
 import { fireAt, fits } from './keptMove.ts';
 import { dayTime } from './time.ts';
+import { groundNow } from './water.ts';
 
 /** How the Kept come into the world. */
 
@@ -36,7 +37,7 @@ export function sendOff(sim: Sim, area: AreaId, who: (k: Kept) => boolean = () =
 export function room(sim: Sim, x: number, y: number, radius: number, a: Area = sim.area): Point | null {
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
-  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && !isWater(groundAt(a, at.x, at.y)) && !isHaven(sim, at, a.id, AFTER.transmit.edge) && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
+  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && !isWater(groundNow(sim, a, at.x, at.y)) && !isHaven(sim, at, a.id, AFTER.transmit.edge) && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
 }
 
 /** The direction that somebody comes from, in radians, and how far to either side of it. */

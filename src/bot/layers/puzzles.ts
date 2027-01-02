@@ -5,12 +5,13 @@ import type { SeenStation, View } from '../view.ts';
 import { goInto } from './quest.ts';
 import { Rootcellar } from './rootcellar.ts';
 import type { Fights, Go, Solver } from './solver.ts';
+import { Sump } from './sump.ts';
 import { Tidewell } from './tidewell.ts';
 
 /** The puzzles of the caves. As a layer it is for what there is to do outside. Under the ground `Escape` has the thumbs, and asks `within`. */
 export class Puzzles implements Layer {
   readonly name = 'puzzles';
-  private solvers: readonly Solver[] = [new Tidewell(), new Rootcellar()];
+  private solvers: readonly Solver[] = [new Tidewell(), new Rootcellar(), new Sump()];
 
   notice(v: View): void {
     for (const s of this.solvers) s.notice(v);

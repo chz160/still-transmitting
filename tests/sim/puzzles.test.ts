@@ -48,11 +48,13 @@ describe('the steps of a puzzle', () => {
       const { puzzle, needs, by } = STEPS[id];
       for (const n of needs) expect(STEPS[n].puzzle, id).toBe(puzzle);
       // Each is done by itself or at a station, or it is a question that is asked at one. Where several are done at the same one, the last of them stands there.
-      if (!by && !['tideAsk', 'rootBurnt', 'rootFit'].includes(id)) expect(STATION_IDS.filter((s) => STATIONS[s].step === id), id).toHaveLength(1);
+      if (STEPS[id].at) expect(STATIONS[STEPS[id].at!].puzzle, id).toBe(puzzle);
+      else if (!by && !['tideAsk', 'rootBurnt', 'rootFit', 'sumpFit'].includes(id)) expect(STATION_IDS.filter((s) => STATIONS[s].step === id), id).toHaveLength(1);
     }
     for (const [puzzle, gate] of Object.entries(GATES)) {
       expect(STEPS[gate.step].puzzle).toBe(puzzle);
-      expect(Object.values(CAVES[puzzle as CaveId].gear)).toContain(gate.gear);
+      const { gear, sits = {} } = CAVES[puzzle as CaveId];
+      expect([...Object.values(gear), ...Object.values(sits).map((s) => s.holds)]).toContain(gate.gear);
     }
   });
 
@@ -419,6 +421,8 @@ describe('a station', () => {
       const sim = atMouth();
       // The door of the cell has a button only once there is power, and nobody sits at a table that nobody has been called to (rootcellar.test.ts).
       if (id === 'cellButton' || id === 'rootSeat') continue;
+      // And what is at the bottom of the Sump, when there is no water in it (sump.test.ts).
+      if (['sumpWheel', 'sumpScreen', 'sumpCase'].includes(id)) continue;
       goTo(sim, id);
       expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: id });
     }
@@ -431,16 +435,16 @@ describe('a station', () => {
     goTo(sim, 'tidePanel2');
     const p = sim.state.player;
     const k = spawnKept(sim, 'watcher', p.x, p.y + 5);
-    expect(openStations(sim).map((s) => s.id)).toEqual([...PANELS, 'towerWinch']);
+    expect(openStations(sim).map((s) => s.id)).toEqual([...PANELS, 'towerWinch', 'sumpSluice']);
     k.mode = 'circle';
     expect(openStations(sim)).toEqual([]);
     k.y = p.y + STATION.foes + 1;
-    expect(openStations(sim)).toHaveLength(4);
+    expect(openStations(sim)).toHaveLength(5);
     // One on another map is not close by, whatever the numbers of its place say.
     k.y = p.y + 5;
     expect(openStations(sim)).toEqual([]);
     k.area = 'tidewell';
-    expect(openStations(sim)).toHaveLength(4);
+    expect(openStations(sim)).toHaveLength(5);
   });
 
   it('is let go of by walking away, and by a blow', () => {

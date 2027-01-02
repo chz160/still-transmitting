@@ -88,3 +88,33 @@ export function casesGeometry(): BufferGeometry {
   v.box(6, 1, 9, 4, 1, 1, LABEL).box(6, 5, 8, 3, 1, 1, LABEL);
   return make(v);
 }
+
+/** A piece of a long shelf that stands free in a workshop, higher than anybody, with a board of sheet metal through its middle. What is on it is open to both sides: boxes of screws, tins of paint, a length of pipe. */
+export function shelfGeometry(): BufferGeometry {
+  const v = new Vox(16, 32, 14);
+  v.box(0, 1, 6, 16, 30, 1, INSIDE);
+  for (const x of [0, 15]) for (const z of [0, 13]) v.box(x, 0, z, 1, 31, 1, FRAME);
+  const boards = [1, 9, 17, 25] as const;
+  for (const y of [...boards, 31]) v.box(0, y - 1, 0, 16, 1, 14, BOARD).box(0, y - 1, 13, 16, 1, 1, shade(BOARD, -0.16)).box(0, y - 1, 0, 16, 1, 1, shade(BOARD, -0.16));
+  boards.forEach((y, k) => {
+    for (const z of [1, 9]) for (let x = 1; x < 14; x += 5) {
+      const r = hash2(x + k * 31, z, 131);
+      if (r < 0.28) continue;
+      const tall = 3 + Math.floor(hash2(x, z + k, 132) * 3);
+      if (r > 0.82) v.box(x, y, z + 1, 2, 5, 2, 0x96a09c).box(x, y + 1, z + 1, 2, 3, 2, [0xa5674a, 0x6c8791, 0xb7a66c][k % 3]!);
+      else v.box(x, y, z, 4, tall, 4, r < 0.5 ? 0x64736c : 0x7a6248).box(x + 1, y + 1, z === 1 ? 0 : 13, 2, 1, 1, LABEL);
+    }
+  });
+  v.box(1, 29, 9, 14, 1, 2, RUST);
+  return make(v);
+}
+
+/** An electric heater: a flat case on two feet, with three bars behind a grid. That they glow is for `stations.ts`, which knows when they do. */
+export function heaterGeometry(): BufferGeometry {
+  const v = new Vox(16, 12, 10);
+  v.box(1, 2, 2, 14, 9, 5, 0x6a7671).box(2, 3, 6, 12, 7, 1, INSIDE).box(1, 11, 2, 14, 1, 5, shade(0x6a7671, 0.14));
+  for (const y of [4, 6, 8]) v.box(2, y, 6, 12, 1, 1, 0x6d5148);
+  for (const x of [2, 12]) v.box(x, 0, 1, 2, 2, 8, FRAME);
+  v.box(13, 9, 7, 1, 1, 1, YELLOW);
+  return make(v);
+}

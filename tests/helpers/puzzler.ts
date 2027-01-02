@@ -1,10 +1,11 @@
-import { SAFE, STATIONS, type StationId } from '../../src/data/puzzles.ts';
+import { SAFE, SHIFT, STATIONS, type LeverId, type StationId } from '../../src/data/puzzles.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { CaveId } from '../../src/data/places.ts';
+import type { PersonId } from '../../src/data/story.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { freshPuzzle, rightCount, stationJob } from '../../src/sim/systems/puzzles.ts';
+import { freshPuzzle, isDone, rightCount, stationJob } from '../../src/sim/systems/puzzles.ts';
 import { rhythmOf } from '../../src/sim/systems/supper.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
@@ -104,4 +105,40 @@ export function clean(sim: Sim): SimEvent[] {
 export function solve(sim: Sim): void {
   for (const id of ['tideBox', 'tidePanel1', 'tidePanel2', 'tidePanel3', 'tideBox', 'tideScreen'] as const) work(sim, id);
   tell(sim);
+}
+/** Taps levers of the board in the Sump, or the wire, with its page open. The player has to stand at it. */
+export function pull(sim: Sim, ...levers: (LeverId | 'wire')[]): SimEvent[] {
+  return levers.flatMap((lever) => {
+    sim.step({ ...idleInput(), commands: [{ type: 'pull', lever }] });
+    return [...sim.events];
+  });
+}
+/** Goes to the board and has both pumps run: with the lever of the mast pulled down, as it has to be. */
+export function pumpBoth(sim: Sim): void {
+  work(sim, 'sumpBoard');
+  if (!isDone(sim, 'sumpWire')) pull(sim, 'wire');
+  if (sim.state.sump.up.includes('mast')) pull(sim, 'mast');
+  for (const id of ['pumpA', 'pumpB'] as const) if (!sim.state.sump.up.includes(id)) pull(sim, id);
+}
+/** All of the Sump up to the wheel on the ring, then up to the sluice that is shut, then up to the dry pit. */
+export function toWheel(sim: Sim): void {
+  pumpBoth(sim);
+  wait(sim, 35);
+  work(sim, 'sumpWheel');
+}
+export function toShut(sim: Sim): void {
+  toWheel(sim);
+  work(sim, 'sumpSluice');
+  work(sim, 'sumpSluice');
+}
+export function toPit(sim: Sim): void {
+  toShut(sim);
+  work(sim, 'sumpBoard');
+  if (!sim.state.sump.up.includes('pumpA')) pull(sim, 'pumpA');
+  wait(sim, 180);
+}
+/** Tells the screen in the pit who is on shift. */
+export function relieve(sim: Sim, who: PersonId = SHIFT.on): SimEvent[] {
+  sim.step({ ...idleInput(), commands: [{ type: 'relieve', who }] });
+  return [...sim.events];
 }

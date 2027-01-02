@@ -8,7 +8,7 @@ import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../mov
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Structure } from '../types.ts';
-import { canWade, groundAt, heightAt, type Area } from '../world/area.ts';
+import { canWade, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { isWounded, type Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
@@ -16,6 +16,7 @@ import { isPeaceful } from './foes.ts';
 import { hurried } from './puzzles.ts';
 import { faceOf, gapTo } from './structures.ts';
 import { darkness } from './time.ts';
+import { groundNow, groundsNow } from './water.ts';
 
 /**
  * How the Kept get around. Routes live on the Kept itself, so a loaded game continues exactly as it would have, and `plan` limits how
@@ -76,7 +77,7 @@ export function ringOf(sim: Sim, k: Kept): { near: number; far: number } {
   return { near, far: near + AI.circleMax - AI.circleMin };
 }
 
-const wet = (a: Area, x: number, y: number) => canWade(groundAt(a, x, y));
+const wet = (sim: Sim, a: Area, x: number, y: number) => canWade(groundNow(sim, a, x, y));
 
 /** Whether a body of this width has room at a point. One that is put down where it has none cannot take a single step. */
 export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
@@ -115,14 +116,14 @@ export function still(k: Kept): void {
 /** The nearest open direction to the one wanted, or null. Dry feet are preferred to wading, unless it already stands in water. */
 function openWay(sim: Sim, k: Kept, want: number, ahead: number): number | null {
   const a = getArea(k.area);
-  const wading = wet(a, k.x, k.y);
+  const wading = wet(sim, a, k.x, k.y);
   // One that already stands in a fire's light may go through it, to get out.
   const shy = sim.lamps.length > 0 && fearsLight(sim, k) && !fireAt(sim, k);
   for (const off of [0, 0.45, -0.45, 0.9, -0.9]) {
     // The first try to each side follows the way it is circling, so it does not dither in front of a tree.
     const ang = want + off * k.spin;
     const to = { x: k.x + Math.cos(ang) * ahead, y: k.y + Math.sin(ang) * ahead };
-    if ((wading || !wet(a, to.x, to.y)) && canWalk(sim, a, k, to) && !(shy && fireAt(sim, to))) return ang;
+    if ((wading || !wet(sim, a, to.x, to.y)) && canWalk(sim, a, k, to) && !(shy && fireAt(sim, to))) return ang;
   }
   return null;
 }
@@ -190,7 +191,7 @@ function planRing(sim: Sim, k: Kept, out: number, near: number, far: number, p: 
     const ang = out + side * sim.rng.range(0.5, last ? Math.PI : 1.6);
     const r = sim.rng.range(near, far);
     const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
-    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(a, at.x, at.y))) continue;
+    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(sim, a, at.x, at.y))) continue;
     const route = sim.paths.find(a, from.at(-1)!, at, { limit: AI.ringSearch, cost: dryCost(sim, a, k) });
     if (!route?.length) continue;
     setOut(sim, k, route, from);
@@ -305,7 +306,8 @@ export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
 
 /** What it would rather not walk through: water, and the light of a fire. */
 export function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
-  const wade = (tx: number, ty: number) => (canWade(a.ground[ty * a.w + tx]!) ? AI.waterCost : 0);
+  const ground = groundsNow(sim, a);
+  const wade = (tx: number, ty: number) => (canWade(ground(ty * a.w + tx)) ? AI.waterCost : 0);
   if (!sim.lamps.length || darkness(sim) < TIME.litUntil || !fearsLight(sim, k)) return wade;
   // A search asks for every tile that it looks at, so what is the same for all of them is worked out once, here. Never keep it for the next search: a
   // fire may be lit, burn out or be broken in between, even within a tick.
@@ -418,7 +420,7 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
     const ang = out + (i * Math.PI) / 8;
     for (const reach of [distance, distance / 2]) {
       const at = { x: k.x + Math.cos(ang) * reach, y: k.y + Math.sin(ang) * reach };
-      if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y)) continue;
+      if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(sim, a, at.x, at.y)) continue;
       const heading = Math.atan2(k.vy, k.vx);
       // Keeps to its present course when choices are close, so it does not zigzag.
       const turn = Math.hypot(k.vx, k.vy) > 1 ? Math.abs(angleDiff(ang, heading)) : 0;
@@ -537,7 +539,7 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     // The middle of the tile, because that is where a route ends.
     const at = { x: Math.floor(p.x + spot.x) + 0.5, y: Math.floor(p.y + spot.y) + 0.5 };
     const walk = Math.hypot(at.x - k.x, at.y - k.y);
-    if (walk < AI.shiftBy || !isLookout(p, at, view) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
+    if (walk < AI.shiftBy || !isLookout(p, at, view) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(sim, a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
     if (shy && fireAt(sim, at, PACK.edge[0])) continue;
     if (taken.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < PACK.watchApart)) continue;
     if (picky && isCovered(a, p, at, view, sim.layout)) continue;

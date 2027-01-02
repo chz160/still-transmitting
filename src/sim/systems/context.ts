@@ -492,12 +492,21 @@ function stations(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const { id, index, x, y, idle, label } of openStations(sim)) {
     const d = Math.hypot(x - p.x, y - p.y);
-    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) {
+    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, faceOf(sim.area, { x, y }, p))) {
       const held = label === 'Take' && inOpenSafe(sim, sim.area.cave!.id);
       const why = held && keepsOut(p, held.item, held.wear);
       offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index, once: STATIONS[id].press === true || label === 'Look', ...(why && { obstacle: why }) });
     }
   }
+}
+
+/** Where a hand gets to something: at its own place, or on the near side of the wall that it sticks out of. */
+function faceOf(a: Area, at: Point, from: Point): Point {
+  const [x, y] = [Math.floor(at.x), Math.floor(at.y)];
+  if (!blindGround(a, y * a.w + x)) return at;
+  const [dx, dy] = [from.x - at.x, from.y - at.y];
+  const out = Math.min(dx ? 0.51 / Math.abs(dx) : Infinity, dy ? 0.51 / Math.abs(dy) : Infinity, 1);
+  return { x: at.x + dx * out, y: at.y + dy * out };
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */

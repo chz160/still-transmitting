@@ -164,7 +164,8 @@ describe('the black water of the Sump', () => {
     expect(Math.max(...far.values()) / wade, 'seconds to the side').toBeLessThan(hurt - warned);
     const a = sim.area;
     const all = flood(sim, a, a.spawn, new Set(['steelPick', 'filterMask']));
-    for (const t of far.keys()) expect(all.has(t)).toBe(true);
+    // The pit in the middle of it is shut for as long as there is water in it, so nobody stands in there.
+    for (const t of far.keys()) if (!a.cave!.pit!.has(t)) expect(all.has(t)).toBe(true);
   });
 });
 

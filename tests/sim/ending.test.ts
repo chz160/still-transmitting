@@ -182,7 +182,7 @@ describe('without the modulator', () => {
   /** Every place that it can be in, what is said about it, and where the signal has to lead for it. */
   const PLACES: [string, (sim: Sim) => void, RegExp, 'mouth' | 'there'][] = [
     ['at its place in the Sump, where nobody has been', (sim) => delete sim.state.caves.sump, /^It lies in the Sump, where it has been for years\.$/, 'mouth'],
-    ['at its place in the Sump', (sim) => void sim.state.drops.push({ id: sim.id(), ...sourceOf(FITS)!, item: FITS, n: 1, delay: 0 }), /^It lies in the Sump, where/, 'mouth'],
+    ['at its place in the Sump', (sim) => void sim.state.drops.push({ id: sim.id(), ...sourceOf(sim, FITS)!, item: FITS, n: 1, delay: 0 }), /^It lies in the Sump, where/, 'mouth'],
     ['in a box of theirs', (sim) => box(sim), /^It is in one of your boxes, in the Pinewood\.$/, 'there'],
     ['in the box of a ruin', (sim) => {
       box(sim);

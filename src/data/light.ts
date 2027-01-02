@@ -42,6 +42,8 @@ export const LIGHTS = {
   embers: { radius: 4.5, color: 0xff7a3c, power: 1.05, height: 0.7, flicker: 0.06 },
   /** A lamp of the expedition, on the rock above everybody's head. White, where all that the Kept have is yellow or red. */
   watch: { radius: 5.5, color: 0xe4f2dc, power: 1.05, height: 2.1, flicker: 0 },
+  /** The heater of the expedition, beside the black water: three bars that glow. It warms (`WARMTH`) more than it lights. */
+  heater: { radius: 3, color: 0xff6a38, power: 0.9, height: 0.6, flicker: 0 },
   /** The root under the mast, which has a light of its own. It swells with every breath (`BREATH`). */
   rootLight: { radius: 5, color: 0xffb648, power: 1, height: 1.2, flicker: 0 },
   /** A relay of the beacon, with its valves lit. The only cold light under the ground. */

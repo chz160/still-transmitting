@@ -31,8 +31,10 @@ for (const id of CAVE_IDS) {
       state.kept = [];
       state.caves[id]!.rooms = 0xffff;
       state.player.pack = [{ item: 'spear', n: 1 }];
-      // What is in a safe is to be found once that is open, and nobody may see it before.
-      state.puzzles[id] = { steps: {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
+      // No lamp hangs where the water of the Sump has been. Whoever has come that far has had the lantern for a long time. Without any light it is only seen from nearer than this looks from.
+      if (id === 'sump') state.player.pack.push({ item: 'lantern', n: 1 });
+      // What is in a safe is to be found once that is open, and nobody may see it before. In the Sump that stands where the water has to be gone first.
+      state.puzzles[id] = { steps: id === 'sump' ? { sumpShut: 0, sumpDry: 0, sumpShift: 0 } : {}, seen: [], idle: 0, day: 0, noted: 0, open: true, by: null };
       if (cave.heap) state.packs = [{ id: 9001, area: id, ...cave.heap, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }];
       engine.render(1, 10, null);
       const { drops } = engine as unknown as { drops: Map<number, { visible: boolean }> };

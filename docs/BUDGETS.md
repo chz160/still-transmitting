@@ -96,7 +96,7 @@ A night slept on the island is one tick of 15 to 40 ms there, with a raid and ev
 instead of 1.17. Fog and the drops on the ground have no pass of their own: they are a few more sums in shaders that run anyway. What they cost a phone has not been measured, because no phone has shown them yet.
 
 **The ring near the blind** is one draw call and 192 triangles, and nothing at all while none of them is within earshot. The heaviest scenes have none, because Hollows stay in caves. There, beside the first Hollow of each cave, the picture
-takes 23 (Tidewell), 20 (Rootcellar), 28 (Sump) and 25 draw calls (Choir) with the ring, and 82,000 triangles at most (`tests/e2e/earshot.spec.ts`).
+takes 27 (Tidewell), 27 (Rootcellar), 32 (Sump) and 27 draw calls (Choir) with the ring, and 85,000 triangles at most (`tests/e2e/earshot.spec.ts`).
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.14 ms a tick on the test machine to find out who of a raid and of 14 animals can be seen, and 0.06 ms in the wood of the
 test map or behind the walls of a base, without animals. `tests/sim/budget-sight.test.ts` allows 0.4 ms as it would be on the test machine, and 1.4 times what it takes now, counted in yards: see below. Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a
@@ -265,6 +265,19 @@ Measured on a computer without a graphics chip.
 | Heaviest view of the Wreck Coast, as above | 173 calls | 174 calls |
 
 What stands away from its landmark is a part of the mesh of that landmark, so it has no draw call of its own.
+
+## The third puzzle (#207)
+
+Measured on a computer without a graphics chip.
+
+| | Before | After |
+|---|---|---|
+| First load, compressed | 652.0 KB | 674.9 KB, of 1,536 |
+| In the Sump, from every place and all four sides | not measured | 44 calls, 67,992 triangles |
+| The same with everybody who lives there right beside the player, at the water | not measured | 48 calls, 70,294 triangles |
+| Memory for sounds | 14.7 MB, the worst along a way through all places | 14.7 MB |
+
+**Water that sinks.** One mesh is moved by its height. Only where ground comes out of it or goes under is it made anew, for the foam along its shore: at most once in each half metre, ten times for all the way down and up again. Such a frame takes 1.1 ms at most and any other 0.5, without the drawing itself (`tests/e2e/sump.spec.ts`; the limit is the one for a piece of ground). The ground itself is never built again.
 
 ## The second puzzle (#206)
 

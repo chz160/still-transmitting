@@ -270,6 +270,11 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   tickle: { type: 'tickle' },
   holdsBreath: { type: 'holdsBreath' },
   swing: { type: 'swing' },
+  board: { type: 'board', lever: 'pumpA', did: 'up' },
+  ticks: { type: 'ticks' },
+  springs: { type: 'springs', drops: true },
+  water: { type: 'water', now: 'dry' },
+  looksAt: { type: 'looksAt' },
   rummage: { type: 'rummage', node: -1, kind: 'bush', dx: 1, dy: 0 },
   nodeHit: { type: 'nodeHit', node: -1, kind: 'pine', dx: 1, dy: 0, weak: false },
   nodeGone: { type: 'nodeGone', node: -1, kind: 'pine', dx: 1, dy: 0 },
@@ -382,9 +387,9 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
  * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message. A station is heard by what it does, a step that is done by the last thing that was
  * done for it, and what comes onto the ring by whatever it was taken out of. The thin note comes from the beacon, which
- * this map does not have: it is heard and marked in puzzles.spec.ts.
+ * this map does not have: it is heard and marked in puzzles.spec.ts. The levers of the board are heard from its page (sump.spec.ts), and what the water does is told by a line and by the picture of it.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'thin'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided', 'station', 'solved', 'part', 'thin', 'board', 'water', 'looksAt'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked', 'wrong', 'bell'];
 /** These only ever happen where the player has a hand on something, or right after it in the same room, and are told by what is seen of it (`told` in SOUND_CUES). A mark would say that somebody is there. */
@@ -420,6 +425,13 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
     if (e.type === 'lampOn') {
       expect(e.right.played.length, 'a lamp in the picture is heard').toBe(1);
       expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => o.marks)).toEqual([]);
+      continue;
+    }
+    // The lever of the mast says by itself what is heard of it, and only as long as the board is in the picture. Otherwise a line does.
+    if (e.type === 'ticks' || e.type === 'springs') {
+      expect(e.right.played.filter((s) => s.pan !== undefined), `${e.type} in the picture is heard`).toHaveLength(1);
+      expect(e.above.played.filter((s) => s.pan !== undefined), `${e.type} outside of it is not`).toEqual([]);
+      expect([e.right, e.above, e.breaker, e.hollow].flatMap((o) => o.marks), e.type).toEqual([]);
       continue;
     }
     if (HARMLESS.includes(e.type)) {

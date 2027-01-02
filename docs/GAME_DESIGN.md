@@ -629,9 +629,9 @@ hall, with the cell and the captive's pack off it, and a passage leads east to t
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
-**Each cave asks for something before it gives up what it keeps.** What is wanted can be seen from the start, and whoever does not know how to get at it is stuck in front of something. The Tidewell and the Rootcellar have theirs; the other two get them later. The second has more layers than the first, and leads out of the cave and back. **How they go is in `docs/PUZZLES.md` and nowhere else, because that gives them away.** What holds for all of them:
+**Each cave asks for something before it gives up what it keeps.** What is wanted can be seen from the start, and whoever does not know how to get at it is stuck in front of something. The first three have theirs; the Choir gets its own later. Each has more layers than the one before it, and the second and third lead out of the cave and back. **How they go is in `docs/PUZZLES.md` and nowhere else, because that gives them away.** What holds for all of them:
 
-- They are required. What needs doing can be done in any order that makes sense, at any hour and in any weather, and no wrong answer costs more than a few seconds or a short walk.
+- They are required. What needs doing can be done in any order that makes sense, at any hour and in any weather, and no wrong answer costs more than a few seconds or a short walk. Whatever takes its time there goes on while the player is elsewhere or asleep, as the rest of the world does.
 - What somebody has done stays done, for them and for everybody who comes after them. Parts that belong to a puzzle take no place in the bag and cannot be dropped, stolen or used up. Whoever dies with one leaves it where it belongs, and the journal says so.
 - Nothing that a puzzle needs can be broken or built over, and it is not offered while one of the Kept near it is after the player.
 - The journal has one sentence about it under the goal, and another one after 8 minutes of play in which nothing has come of it. Neither says what to do. The map marks what somebody has laid a hand on. The signal never leads to any of it.
@@ -678,7 +678,7 @@ No hazard shuts anybody in: every one of these grounds can be left on every side
 **The Rootcellar.** From the mouth a passage leads to the great cellar with the trunk in it. The steel pick lies at the end of the cellar north of that. The eastern cellars are longer to walk, and rubble closes the short way between them and the pick: whoever has just found it can break out there. Growth closes a
 store with a clue and salvage. Four Hollows in the west, two Watchers in the east.
 
-**The Sump.** From the entrance hall north either way: through the basin, or by the workshop and the gallery. The filter mask lies in the pump house at the far side, and spores close the control room north of it, where the modulator is, so the first thing that the mask opens is right there. Rubble closes a store. Two Watchers, two Hollows,
+**The Sump.** From the entrance hall north either way: through the basin, or by the workshop and the gallery. Where the filter mask is kept is for the player to find out (`docs/PUZZLES.md`). Spores close the control room north of the pump house, where the modulator is, so the first thing that the mask opens is right there. Rubble closes a store. How high the water in the basin stands can change, and with it what is cold there, for everybody alike. Two Watchers, two Hollows,
 a Breaker and a Caller.
 
 **The Choir.** Straight north under the mast: porch, nave with a chapel on either side, choir stalls, and the round chamber of the root. The four clues are in the chapels, the nave and the chamber. Two Watchers, a Breaker and a Caller keep the upper nave, three Hollows the rest. The chamber has room for Vale (#33), the Warden and the way out (#34). Until they are there it

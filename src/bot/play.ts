@@ -124,6 +124,8 @@ export interface Result {
 
 /** Seconds in one place, while it wants to go somewhere or get something done, that count as a broken game or a broken bot. */
 const STUCK = 60;
+/** How much more it may be if it has waited there for the time to pass. The longest wait that there is in the game is for the whole basin of the Sump, which takes two pumps a minute and a half. */
+const WAITS = 50;
 const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'puzzles', 'goals', 'explore']);
 /** The same for one that is busy and gets nothing done. That is longer than a night, in which somebody may keep it from its bed. And how long it minds what was. */
 const RUT = { limit: 300, minds: 900 };
@@ -220,7 +222,7 @@ export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, 
   let enough = Infinity;
   let ended: { days: number; cause: Cause | null } | null = null;
   let war = -Infinity;
-  let still = { x: 0, y: 0, since: 0 };
+  let still = { x: 0, y: 0, since: 0, waited: 0 };
   const rut = new Rut();
   try {
     while (dayNumber(sim) - first < days && sim.seconds < enough) {
@@ -241,7 +243,7 @@ export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, 
       for (const e of sim.events) {
         if (e.type === 'returned' && after !== undefined) {
           enough = sim.seconds + after * TIME.day;
-          still = { x: p.x, y: p.y, since: tick };
+          still = { x: p.x, y: p.y, since: tick, waited: 0 };
           loads = tick + (after * TIME.day * TICK_RATE) / 2;
         } else if (e.type === 'playerHurt') {
           blows += e.damage;
@@ -261,7 +263,7 @@ export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, 
           out.cause = e.cause;
           log?.(`taken alive (${e.cause})`);
         } else if (e.type === 'landed') {
-          still = { x: p.x, y: p.y, since: tick };
+          still = { x: p.x, y: p.y, since: tick, waited: 0 };
           look = 'landed';
           log?.(`${p.name} comes ashore at ${e.x.toFixed(0)}, ${e.y.toFixed(0)}`);
         } else if (e.type === 'defeat') look = 'now';
@@ -310,8 +312,11 @@ export function play({ seed, days = 3, area = 'island', difficulty = SUGGESTED, 
       }
       // At work it does not stay in one place for long either, even if it does not walk.
       const walks = Math.hypot(input.move.x, input.move.y) > 0.2 || BUSY.has(layer);
-      if (!walks || Math.hypot(p.x - still.x, p.y - still.y) > 1.5) still = { x: p.x, y: p.y, since: tick };
-      else if (tick - still.since > STUCK * TICK_RATE) throw new Stood(`stuck for ${STUCK} s ${where(bot, sim)}`);
+      if (!walks || Math.hypot(p.x - still.x, p.y - still.y) > 1.5) still = { x: p.x, y: p.y, since: tick, waited: 0 };
+      else {
+        if (bot.doing.rest) still.waited++;
+        if (tick - still.since - Math.min(still.waited, WAITS * TICK_RATE) > STUCK * TICK_RATE) throw new Stood(`stuck for ${((tick - still.since) / TICK_RATE).toFixed(0)} s ${where(bot, sim)}`);
+      }
       if (tick % TICK_RATE === 0) {
         const lost = rut.step(sim, bot.mind.memory.seen, bot.doing.rest);
         if (lost > RUT.limit) throw new Stood(`stuck, with nothing new for ${RUT.limit} s, ${where(bot, sim)}`);

@@ -3,12 +3,13 @@ import { PLACES } from '../../data/places.ts';
 import { DT, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, HAZARD_GROUND } from '../world/area.ts';
 import { isSilent } from './after.ts';
 import { isOpen } from './caves.ts';
 import { hurtPlayer } from './player.ts';
 import { airAhead } from './spores.ts';
 import { barredBy } from './ways.ts';
+import { groundNow } from './water.ts';
 
 /** The hazards of the caves: roots that crack, and the root that breathes. The cold of the black water is a need like any other cold (`needs.ts`). */
 
@@ -68,7 +69,8 @@ function sniff(sim: Sim): void {
 function tell(sim: Sim, id: HazardId, at: readonly { x: number; y: number }[]): void {
   const { player: p, tick } = sim.state;
   if (tick % (TICK_RATE / 5) !== 0) return;
-  const near = at.find((o) => Math.hypot(o.x - p.x, o.y - p.y) < HAZARDS.tellWithin && isOpen(sim, o.x, o.y));
+  // Water that has been pumped out is nothing to be warned of.
+  const near = at.find((o) => Math.hypot(o.x - p.x, o.y - p.y) < HAZARDS.tellWithin && isOpen(sim, o.x, o.y) && groundNow(sim, sim.area, o.x, o.y) === HAZARD_GROUND[id]);
   if (!near) return;
   if (isNews(sim, id)) sim.emit({ type: 'hazard', what: id, ...near });
   sim.told[id] = tick;

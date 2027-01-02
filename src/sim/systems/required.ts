@@ -2,7 +2,7 @@ import { CAVES } from '../../data/caves.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
-import { GATES, STATION_IDS, STATIONS } from '../../data/puzzles.ts';
+import { GATES, STATION_IDS, STATIONS, STEPS } from '../../data/puzzles.ts';
 import { PICKUP, PLAYER } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Point } from '../path.ts';
@@ -33,11 +33,13 @@ export interface Whereabouts extends Point {
   id?: number;
 }
 
-/** The place in a cave where a thing lies from the beginning. */
-export function sourceOf(item: ItemId): (Point & { area: CaveId }) | null {
+/** The place in a cave where a thing lies from the beginning. That is where it used to be in a game in which somebody had been near it there before it was moved: nobody is sent anywhere else for it then. */
+export function sourceOf(sim: Pick<Sim, 'state'>, item: ItemId): (Point & { area: CaveId }) | null {
   for (const area of Object.keys(CAVES) as CaveId[]) {
     const at = getArea(area).cave!.gear.find((g) => g.item === item);
-    if (at) return { area, x: at.x, y: at.y };
+    if (!at) continue;
+    const { x, y } = (sim.state.puzzles[area]?.open && at.before) || at;
+    return { area, x, y };
   }
   return null;
 }
@@ -45,7 +47,7 @@ export function sourceOf(item: ItemId): (Point & { area: CaveId }) | null {
 /** Every place that a thing is in now, once for each of it. One place for each of `REQUIRED` in a game that is as it should be. */
 export function whereabouts(sim: Sim, item: ItemId): Whereabouts[] {
   const { caves, drops, packs, player: p, structures } = sim.state;
-  const source = sourceOf(item);
+  const source = sourceOf(sim, item);
   const holds = (pack: readonly { item: ItemId }[]) => pack.some((o) => o.item === item);
   const out: Whereabouts[] = [];
   if (holds(p.pack)) out.push({ in: 'bag', area: p.area, x: p.x, y: p.y });
@@ -63,7 +65,7 @@ export function whereabouts(sim: Sim, item: ItemId): Whereabouts[] {
 
 /** Puts a thing back to where it came from, as it lay there at first. */
 export function backToSource(sim: Sim, item: ItemId): void {
-  const source = sourceOf(item);
+  const source = sourceOf(sim, item);
   // One that was never laid out there still will be, when somebody first comes. And whatever comes from nowhere has not been in the game.
   if (source && sim.state.caves[source.area]?.laid.includes(item)) sim.state.drops.push({ id: sim.id(), ...source, item, n: 1, delay: 0 });
 }
@@ -113,7 +115,7 @@ export function isAtHand(sim: Sim, reach: Uint8Array, o: Whereabouts): boolean {
 function canBeOpened(sim: Sim, id: CaveId, maps: ReadonlyMap<AreaId, Uint8Array>): boolean {
   if (gateOpen(sim, id)) return true;
   return leftFor(sim, GATES[id]!.step).every((step) => {
-    const at = STATION_IDS.filter((s) => STATIONS[s].step === step);
+    const at = STATION_IDS.filter((s) => STATIONS[s].step === step || s === STEPS[step].at);
     return at.every((s) => {
       const { outside } = STATIONS[s];
       const area = outside ? mouthOf(id).area : id;
@@ -125,9 +127,9 @@ function canBeOpened(sim: Sim, id: CaveId, maps: ReadonlyMap<AreaId, Uint8Array>
 }
 
 /** Whether it lies where a puzzle guards it, open or not. */
-function isGuarded(o: Whereabouts): boolean {
+function isGuarded(sim: Sim, o: Whereabouts): boolean {
   const gate = GATES[o.area as CaveId];
-  const at = gate && sourceOf(gate.gear);
+  const at = gate && sourceOf(sim, gate.gear);
   return at?.x === o.x && at.y === o.y;
 }
 
@@ -155,7 +157,7 @@ export function withinReach(sim: Sim): (o: Whereabouts) => boolean {
   const keys: Stack[] = [];
   const maps = new Map<AreaId, Uint8Array>([[land.area, reachFrom(sim, getArea(land.area), land, keys)]]);
   const gets = (o: Whereabouts): boolean => {
-    if (o.in === 'source' && isGuarded(o) && !canBeOpened(sim, o.area as CaveId, maps)) return false;
+    if (o.in === 'source' && isGuarded(sim, o) && !canBeOpened(sim, o.area as CaveId, maps)) return false;
     // Nothing leads to an open map that is not above the caves.
     const reach = maps.get(o.area);
     return o.in === 'bag' || (reach !== undefined && (isAtHand(sim, reach, o) || (o.in !== 'box' && overSpores(sim, reach, o))));

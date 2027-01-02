@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
   return {
     define,
     plugins: [startInPage(define)],
-    build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+    build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
     test: {
       projects: [
         { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 } },

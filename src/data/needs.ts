@@ -53,7 +53,7 @@ export const WARMTH = {
   torch: 15,
   coat: 30,
   /** What gives off heat, and how near one has to be in metres. */
-  heat: { campfire: { warmth: 80, within: 5 } } as Partial<Record<LightKind, { warmth: number; within: number }>>,
+  heat: { campfire: { warmth: 80, within: 5 }, heater: { warmth: 40, within: 3 } } as Partial<Record<LightKind, { warmth: number; within: number }>>,
   /** Points per second toward that warmth. */
   cooling: 1.2,
   /** The same in that water, and what it takes from health besides, once there is no warmth left. */

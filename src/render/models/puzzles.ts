@@ -4,6 +4,7 @@ import type { CaveId } from '../../data/places.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, mergeUpright, toGeometry, toLinear, Vox, type MeshData, type Part } from '../voxel.ts';
 import { once } from './once.ts';
+import { sumpModels } from './sump.ts';
 
 /** What belongs to the puzzles of the caves: lamps, the box, the screen, the safe, the panels and the cable between them. All of it was bought and brought here, so it is straight and painted, unlike what the Kept have made. */
 
@@ -445,6 +446,8 @@ export const puzzleModels: Partial<Record<CaveId, readonly (() => void)[]>> = {
     () => void tableGeometry(TABLE_LONG), () => void stoolGeometry(), () => void chairGeometry(), () => void saltGeometry(), () => void handleGeometry(), () => void deskGeometry(),
     ...[false, true].flatMap((on) => [() => void bellGeometry(on), () => void garlandGeometry(TABLE_LONG, on)]),
   ],
+  // The lamps of the watch and the screen are those of the Tidewell.
+  sump: sumpModels,
 };
 /** How many metres the one table there is has. */
 export const TABLE_LONG = Math.max(...CAVES.rootcellar.rows.map((r) => r.split(CAVE_TABLE).length - 1));
