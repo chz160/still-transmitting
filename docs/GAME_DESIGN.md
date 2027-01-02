@@ -331,9 +331,32 @@ There is one for every captive who gets out. Others have one again only when the
 - Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there, or for some of them until there is light enough in them. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
+### How hard
+
+The player chooses when a new game begins, and can change it at any time in the settings, under More. It counts at once. **How hard the game is, is mostly how much of it is shown** (#231). chz160 decided on this table (`src/data/difficulty.ts`); it takes the place of the rule that everything that is heard is also seen, which now holds on Easy only.
+
+| What is shown | Easy | Normal | Hard |
+|---|---|---|---|
+| An attack is coming: red mark, lit Dodge button, where the Warden will hit | yes | yes | no |
+| Glow on the side that a raid will come from | yes | yes | no |
+| The Kept nearby whom you cannot see: steps, calls, knocks, and the trace of the radio | yes | no | no |
+| Animals, birds, your own work | yes | no | no |
+| The arrow to the signal | yes | no | no |
+| The ring that shows how far you are heard, only in caves | yes | no | no |
+
+- **Whatever this design says about marks, glows, arrows and rings holds on Easy.** On Normal and Hard it holds as far as the table goes. Which row each of them belongs to stands in `SOUND_ROWS` and `SIGNAL_ROWS`.
+- **Where something stands that is no danger** is in no line of the table: the red flash at the edge for the lamps of the mast, and the mark for what has power again in a puzzle. Easy and Normal have them, Hard does not: there "No marks" is true. The lamps are on the mast itself, which hums and pings from 24 m on, what has power again hums from its side, and the message and the journal say so.
+- **The phone buzzes** for a blow that is coming and for a raid only where those are shown. What has happened to the player, or right beside them, is felt on all three.
+- **On all three:** hunger, thirst and warmth, what every blow does and how long it takes, messages, cards and tips, the map and the journal, the health bar of somebody who was hit, and what the puzzles say and show on the things themselves. Plants that sway, birds that fly up and trees that open before an attacker are the world and no marks, so they stay too.
+- **Every blow is seen coming on all three.** The Kept raise their arms or bend low, the boar lowers its head, and the Warden has a pose for each of his blows. Two things could be seen too late without a mark, so the ground tells them, for everybody: bits of root rise where the Warden's root is about to come up, more and higher the nearer it is, and a boar in the dark throws up earth where it scrapes and runs.
+- **Normal and Hard want sound, best with headphones,** and the page that asks says so. Under Sound in the settings stands what is lost without the effects, and it is another sentence on each of the three. What is not marked there is heard from its side, and duller the more it comes from the lower half of the picture, as if from behind. The signal leads by ear: it is farther to its side than on Easy, and its words say "Listen which side it comes from". Reading the goal in the journal brings it again after 3 s, and there the journal says so under the goal. Without sound Normal and Hard can be played, but one is surprised.
+- **On Easy fewer come only to watch or to scout:** a quarter of those visits, by day and in the evening, does not take place. Those who probe and who raid come as on Normal and Hard. Whoever comes is mostly fought, and that draws more of them, so what a visit brings in attention on average comes without it, and there are as many raids.
+- **It belongs to the world** and is saved with it: the next survivor has the same, and a backup takes it along. Games from before there was a choice go on as they were, on Easy.
+- **The page that asks** has three large buttons with a few words each, Normal in the middle. Somebody who has not played here before reads "Start here" on it. It comes once, after "Play" or "New game", and after a death nobody is asked.
+
 ### Who is heard
 
-Hollows go by noise alone, so while one is near the screen shows how far the player is heard. It says the same in every cave, and is taken from the noises of the simulation, not from the stick.
+Hollows go by noise alone, so on Easy, while one is near, the screen shows how far the player is heard. It says the same in every cave, and is taken from the noises of the simulation, not from the stick.
 
 - **The ring** on the ground has the true radius: close around the feet at rest, 1 m for a quiet step, 4 m for a walk, 8 m for a run, 10 m for a blow of the player that lands (3 m if it hits nobody), an arrow too, 13 m when roots crack. A fine broken line means quiet, a thick whole one loud, so nobody has to tell
   colours apart. From 9 m on, where it would leave the picture, it gets thicker instead of wider. A sudden noise shows for at least 0.35 s.
@@ -343,7 +366,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 
 ### Sound
 
-- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`). Only in fog somebody who hears knows more: that something is out there, though not where (section 10).
+- On Easy all of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`). Only in fog somebody who hears knows more: that something is out there, though not where (section 10).
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
 - **In caves** everything echoes, the player's own steps less than the rest, and they are quieter than outside, so that they stand out no more than on grass or sand. That is only what the player hears: the Kept hear a step as far as anywhere else.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
@@ -365,11 +388,12 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
 
 ### Settings
 
+- **Difficulty**, under More, while a game is open: Easy, Normal or Hard ("How hard" above), with one line on what changes. It is saved with the game and not on the phone.
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
 - **Send anonymous play statistics**, under More, on at first: how far games get, how long they take and how smoothly they run. Off sends nothing more. What exactly is in `docs/ARCHITECTURE.md`, "Play statistics".
 - **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, also when the backup is not of this game or has stopped, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
-- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
+- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well, as far as the difficulty shows it: on Hard neither a blow that is coming nor a raid is felt ("How hard").
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
 ## 7. Death and legacy
@@ -766,7 +790,7 @@ He stands at the root and does nothing until somebody comes within 3.6 m of him 
 **When he can be hurt.** The root covers him, so a blow that comes at any time does a fifth of its damage. After three in a row the game says so. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
 wins with any weapon. While he is open a blow does 9 and 40 % of its own damage: 21 with a machete, 18 with a spear, 15 with an axe, 19 with an arrow. So a good weapon makes the fight shorter, and none makes it hopeless. Nothing interrupts his blows, and nobody can push him aside: whoever walks into him is held up. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
 
-**In the dark** he is always to be seen: the lichen in his coat glows and he shimmers with it, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
+**In the dark** he is always to be seen: the lichen in his coat glows and he shimmers with it, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier. Without the marks (section 6, "How hard") he himself is still to be seen from everywhere in the room, and so is what he does with his arms.
 
 **Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. Until those 3 s are over he still strikes at somebody in the doorway or just beyond it, and nothing hurts him from there. On his way back he is as when he hangs there:
 nothing hurts him, he hurts nobody, and he gets up again if somebody in the room comes within 3.6 m of him or strikes him. The phase then begins anew, and in the third the lights go out again. A phase that has been reached is never lost, and
@@ -836,7 +860,7 @@ Not to be said by anything before the fight is over: that Vale would die with th
 - **It is heard** first 30 s after a survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
 - **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads (5 m in a cave). It comes when that is over. For somebody who was taken alive it is quiet in that cave until they have their pack back, because the radio is in it;
   the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
-- **It is seen** as a mark of its own at the edge of the picture, an arrow to where it leads with two waves behind it, in the pale green of an instrument, for 3 s, and 5 s together with its words. As long as the words are there, so is the arrow: it moves aside for other marks, where any other would become one with them. The warning at the mast, which nobody is to follow, has a point with three waves instead. All other marks are drops.
+- **It is seen,** on Easy, as a mark of its own at the edge of the picture, an arrow to where it leads with two waves behind it, in the pale green of an instrument, for 3 s, and 5 s together with its words. As long as the words are there, so is the arrow: it moves aside for other marks, where any other would become one with them. The warning at the mast, which nobody is to follow, has a point with three waves instead. All other marks are drops.
 - **It is explained** to every survivor, with the first one that they hear, and with two more as long as nobody in this game follows it, the last of them on a later day than the one before. To follow it means: twice they got to where it led within 60 s, from at least 25 m away. Once that is so, or with the tips off, every survivor is told once. The words come only above ground, and never while something else is being explained or if there is no room for the arrow: then a later signal brings them. For whoever has met Vale, or looks for the modulator, they begin like the goal does.
 - **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the signal is being explained, so that nobody has to read about both at once.
 - **After the choice** it is over: there is nowhere left to lead to. While somebody looks for the modulator (section 1, "The choice") it leads to that.

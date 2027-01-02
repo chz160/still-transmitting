@@ -1,4 +1,5 @@
 import { Color, Group, InstancedMesh, Matrix4, Mesh, Vector3, type Material } from 'three';
+import { tells } from '../data/difficulty.ts';
 import type { Shot } from '../data/scenes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isSilent } from '../sim/systems/after.ts';
@@ -100,7 +101,7 @@ export class ChamberView {
     this.group.visible = this.vale !== null;
     if (!this.vale) return;
     const k = wardenOf(sim);
-    this.marks.update(sim, k, dt, pixel);
+    this.marks.update(sim, tells(sim.state.difficulty, 'ground') ? k : undefined, dt, pixel);
     this.light(sim);
     this.talks(sim, dt);
     // With the root she is gone too.
@@ -108,6 +109,7 @@ export class ChamberView {
     this.vale.figure.mesh.visible = without !== 'vale';
     this.hold(sim);
     this.waves = this.waves.filter((w) => (w.age += dt) < RING.lasts);
+    if (!tells(sim.state.difficulty, 'footfall')) this.waves = [];
     this.rings.start(this.waves.length);
     for (const w of this.waves) {
       const t = w.age / RING.lasts;

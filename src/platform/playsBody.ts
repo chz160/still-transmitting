@@ -1,5 +1,6 @@
 import { ENDS } from '../data/after.ts';
 import { CAVES } from '../data/caves.ts';
+import { DIFFICULTIES, type Difficulty } from '../data/difficulty.ts';
 import type { ItemId } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
 import { REGION_IDS } from '../data/regions.ts';
@@ -11,8 +12,11 @@ import type { AreaId, Cause } from '../sim/types.ts';
  * There is no room for a word that somebody has typed, and none for who or where they are.
  */
 
-/** Only for a change that the Worker could not read any more. Another cave or another cause of death is just one more word in a list. */
-export const PLAYS_VERSION = 1;
+/**
+ * Only for a change that the Worker could not read any more. Another cave or another cause of death is just one more word in a list. Version 1 had no `difficulty`. A page that was opened before the update still
+ * sends it, and games of then lie in the database, so it goes on being read.
+ */
+export const PLAYS_VERSION = 2;
 /** Bytes of a message. The longest that the game can make is well below: a test makes it. */
 export const MOST_BYTES = 4096;
 /** Moments of one game. */
@@ -51,7 +55,7 @@ export type Moment = [what: What, of: string, nth: number, day: number | null, p
 
 /** All that is known of one game on one phone, from its beginning until now. The next message has all of it again, so one that is lost or comes twice does no harm. */
 export interface Play {
-  v: typeof PLAYS_VERSION;
+  v: 1 | typeof PLAYS_VERSION;
   /** Made up on the phone for this alone. */
   id: string;
   /** Counts the messages about this game. The highest is the latest. */
@@ -67,6 +71,8 @@ export interface Play {
   area: AreaId;
   region: string;
   nth: number;
+  /** How hard the game is now. It can be changed on the way. Missing in version 1. */
+  difficulty?: Difficulty;
   /** What is chosen in the settings, the level that came of it, and pictures per second. Zero if there have been too few to say. */
   quality: string;
   level: string;
@@ -87,8 +93,8 @@ function isMoment(o: unknown): boolean {
   return day === null ? play === null : DAYS(day) && SECONDS(play);
 }
 
-const VALID: { [K in keyof Play]: (v: unknown) => boolean } = {
-  v: (v) => v === PLAYS_VERSION,
+const VALID: { [K in keyof Required<Play>]: (v: unknown) => boolean } = {
+  v: oneOf([1, PLAYS_VERSION]),
   id: (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v),
   n: whole(1, 1_000_000_000),
   build: (v) => typeof v === 'string' && /^([0-9a-f]{7}\+?)?$/.test(v),
@@ -99,6 +105,7 @@ const VALID: { [K in keyof Play]: (v: unknown) => boolean } = {
   area: oneOf(AREAS),
   region: oneOf(['', ...REGION_IDS]),
   nth: NTH,
+  difficulty: oneOf(DIFFICULTIES),
   quality: oneOf(QUALITY_WORDS),
   level: oneOf(LEVEL_NAMES),
   fps: whole(0, 1000),
@@ -108,7 +115,8 @@ const FIELDS = Object.keys(VALID) as (keyof Play)[];
 
 /** The message, with its fields in their order, if it is one and has nothing else in it. */
 export function playIn(o: unknown): Play | null {
-  if (typeof o !== 'object' || o === null || Array.isArray(o) || Object.keys(o).length !== FIELDS.length) return null;
+  if (typeof o !== 'object' || o === null || Array.isArray(o)) return null;
   const from = o as Record<string, unknown>;
-  return FIELDS.every((k) => Object.hasOwn(from, k) && VALID[k](from[k])) ? (Object.fromEntries(FIELDS.map((k) => [k, from[k]])) as unknown as Play) : null;
+  const fields = from.v === 1 ? FIELDS.filter((k) => k !== 'difficulty') : FIELDS;
+  return Object.keys(o).length === fields.length && fields.every((k) => Object.hasOwn(from, k) && VALID[k](from[k])) ? (Object.fromEntries(fields.map((k) => [k, from[k]])) as unknown as Play) : null;
 }

@@ -38,7 +38,7 @@ function unhurt(sim: Sim): void {
 /** Seven Kept against a base with walls, fires, traps and all that one lives by, in the Pinewood, at night and in heavy rain, among the animals of the region and beside what is left of an older camp. */
 function raid(): Trial {
   const site = SITES[1]!;
-  const sim = newGame({ seed: 5, area: 'island' });
+  const sim = newGame({ seed: 5, area: 'island', difficulty: 'easy' });
   // The twentieth day, when as many come as ever do, a little before the dark.
   sim.state.tick = Math.round((19 * TIME.day + TIME.nightStarts - TIME.start) * TICK_RATE);
   const p = sim.state.player;
@@ -149,7 +149,7 @@ function raise(sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn = 
 /** Where the Pinewood has the most to draw, of all places on the island (`tests/e2e/budgets.spec.ts` looks for it), just before dusk, when the shadows are longest, with animals. */
 const THICKET = { x: 101.5, y: 81.5 };
 function forest(): Trial {
-  const sim = newGame({ seed: 5, area: 'island' });
+  const sim = newGame({ seed: 5, area: 'island', difficulty: 'easy' });
   const p = sim.state.player;
   sim.state.tick = Math.round((2 * TIME.day + TIME.duskStarts - 40 - TIME.start) * TICK_RATE);
   // Nobody comes: this is about the trees. Fog would hide half of them, and the long shadows.
@@ -186,7 +186,7 @@ const PARTS = [20, 40];
 const RELIT = 7;
 /** The whole fight in the last room, one part after the other: tied to the root, loose, and in the dark with the relays failing. */
 function warden(): Trial {
-  const sim = newGame({ seed: 1, area: 'island' });
+  const sim = newGame({ seed: 1, area: 'island', difficulty: 'easy' });
   const room = sim.areaOf('choir').cave!.later.warden!;
   putDown(sim, 'choir', { x: room.x + 0.6, y: room.y + 3.2 }, -Math.PI / 2);
   Object.assign(sim.state, { kept: [], animals: [], finale: { ...sim.state.finale, stage: 1, met: ['vale', 'warden'] } });

@@ -1,6 +1,7 @@
 import type { Material } from 'three';
 import { ANIMALS, type AnimalKind } from '../data/animals.ts';
 import { SIGHT } from '../data/cues.ts';
+import { tells } from '../data/difficulty.ts';
 import type { Sim } from '../sim/sim.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import type { Animal, AnimalMode } from '../sim/types.ts';
@@ -180,7 +181,7 @@ export class AnimalView extends ActorView {
     o.pant = to(o.pant, an.mode === 'recover', 6, 6);
     o.down = an.mode === 'down' ? Math.min(1, Math.max(o.down + dt * FALL, an.t * FALL)) : 0;
     poseAnimal(this.beast, o);
-    this.light(0xd9b9a0, an.mode === 'strike' ? an.t / fights!.windup : an.mode === 'charge' ? 0.4 : -1);
+    this.light(0xd9b9a0, !tells(sim.state.difficulty, 'glow') ? -1 : an.mode === 'strike' ? an.t / fights!.windup : an.mode === 'charge' ? 0.4 : -1);
   }
 }
 const STEPS: Record<AnimalKind, number> = { crab: 5, hare: 1.3, deer: 0.95, boar: 1.35 };

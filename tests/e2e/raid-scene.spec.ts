@@ -14,7 +14,7 @@ import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import type { Stage } from '../../src/render/scenes/stage.ts';
 import type { Placing } from '../../src/ui/placing.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { standAt } from '../helpers/build.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
@@ -36,7 +36,7 @@ declare const window: Window & TestWindow & {
 };
 
 const expect = strict.configure({ timeout: 20_000 });
-test.use({ storageState: stored({}) });
+test.use({ storageState: stored(EASY) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;

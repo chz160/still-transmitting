@@ -141,6 +141,10 @@ export const TORCH_FIRE = 0.35;
  * gives nothing much below 500 Hz, so it may not be any duller than this.
  */
 export const DULLED = { gain: 0.6, above: 1000 };
+/**
+ * What comes from behind where the player has to go by ear: nothing above so many Hz is left of what is right behind them, and of the rest it goes by how far behind it is. Less than `from` is not worth a filter.
+ */
+export const BEHIND = { from: 0.15, above: 1700, open: 16000 };
 
 /** How much each weather lets through of the rest, and which bed it brings. */
 export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.2 } };

@@ -22,6 +22,8 @@ const isOwn = (sim: Sim, n: Noise): boolean =>
 export class Loudness {
   /** One of the blind is near. */
   on = false;
+  /** Whether the ring is drawn at all. What is said when one of them hears the player is said all the same. */
+  shows = true;
   /** Of the ring as it is drawn, in metres, and how much of it is there, 0 to 1. */
   radius = 0;
   share = 0;
@@ -66,7 +68,7 @@ export class Loudness {
 
   /** With every picture. It follows quickly when it gets louder and more softly when it gets quiet, and never jumps. */
   update(dt: number): void {
-    this.share = Math.max(0, Math.min(1, this.share + (this.on ? dt : -dt) / EARSHOT.fade));
+    this.share = Math.max(0, Math.min(1, this.share + (this.on && this.shows ? dt : -dt) / EARSHOT.fade));
     const to = Math.max(EARSHOT.least, this.heard);
     this.radius = this.share ? this.radius + (to - this.radius) * (1 - Math.exp(-dt * (to > this.radius ? EARSHOT.grows : EARSHOT.shrinks))) : to;
   }

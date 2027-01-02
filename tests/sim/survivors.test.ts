@@ -74,7 +74,7 @@ function put(sim: Sim, area: AreaId, at: { x: number; y: number }): void {
  */
 type Whose = 'world' | 'person' | 'changed';
 const WHOSE: Record<keyof GameState, Whose> = {
-  v: 'world', seed: 'world', rng: 'world', tick: 'world', weather: 'world', nodes: 'world', caves: 'world', drops: 'world',
+  v: 'world', seed: 'world', difficulty: 'world', rng: 'world', tick: 'world', weather: 'world', nodes: 'world', caves: 'world', drops: 'world',
   // What the dead have built is a ruin now, and there are no fresh footprints in it (tests/sim/ruins.test.ts).
   structures: 'changed', traces: 'changed',
   // A tin goes on rattling where it lies until its cord has run down. It is on another shore than the next one, and calls nobody who could be after them.

@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import type { Result } from '../../src/bot/play.ts';
+import { blank, type Result } from '../../src/bot/play.ts';
+import { passed } from '../../src/bot/report.ts';
 import { ENDS } from '../../src/data/after.ts';
 import { STYLES } from '../../src/data/bot.ts';
 import { WAITS } from '../helpers/busy.ts';
@@ -130,4 +131,30 @@ it.each([
   expect(err).toContain(says);
   expect(err).toContain('npm run bot -- [options]');
   expect(err).not.toMatch(/^ +at /m);
+});
+
+it('judges what several runs have written as one, and plays nothing for it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bot-'));
+  try {
+    const game = { ...blank(1, 'careless'), survived: true, made: { stoneAxe: 1 }, built: { campfire: 1, shelter: 1 }, eaten: 1, drunk: 1, nights: 1 } satisfies Result;
+    const write = (name: string, games: Result[]) => {
+      writeFileSync(join(dir, name), JSON.stringify(games));
+      return join(dir, name);
+    };
+    // Each of the files on its own would be one good and one bad run.
+    const lost = (seed: number): Result => ({ ...game, seed, survived: false, cause: 'kept' });
+    const a = write('a.json', [1, 2, 3, 4].map((seed) => ({ ...game, seed })));
+    const b = write('b.json', [{ ...game, seed: 5 }, lost(6), lost(7), lost(8)]);
+    expect([passed(game), passed(lost(1))]).toEqual([true, false]);
+    expect(bot('--read', `${a},${b}`, '--need', '0.625')).toMatchObject({ code: 0, err: '' });
+    const bad = bot('--read', `${a},${b}`, '--need', '0.65');
+    expect(bad.code).toBe(1);
+    expect(bad.err).toContain('only 5 of 8 did everything and lived; 6 are needed');
+    expect(bot('--read', `${a},${write('c.json', [{ ...game, seed: 9, broken: 'no' }])}`, '--need', '0')).toMatchObject({ code: 1 });
+    // Nothing that is missing may pass for good.
+    for (const files of [`${a},${join(dir, 'gone.json')}`, `${a},${write('none.json', [])}`, `${a},${a}`]) expect(bot('--read', files, '--need', '0.5').code, files).toBe(2);
+    expect(bot('--read', a).code).toBe(2);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });

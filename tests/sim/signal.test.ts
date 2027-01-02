@@ -15,7 +15,7 @@ import { applyNow } from '../../src/sim/systems/commands.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { backToSource } from '../../src/sim/systems/required.ts';
-import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
+import { comesAgain, goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
 import { goThrough, shutBy } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
@@ -302,6 +302,7 @@ describe('in the cell, where the radio is in the pack that they do not have', ()
       const sim = again(taken());
       expect(wait(sim, SIGNAL.moved + SIGNAL.every.cave)).toEqual([]);
       expect(goalOf(sim)).toBe('Find Vale. The signal comes once you have your things back, and they are in this cave.');
+      expect(comesAgain(sim)).toBe(false);
       // Nor for asking.
       applyNow(sim, [{ type: 'noted' }]);
       expect(wait(sim, SIGNAL.asked + 1)).toEqual([]);
@@ -349,8 +350,11 @@ describe('the goal in the journal', () => {
     // It is long until the next one, so whatever comes has been asked for.
     sim.state.story.next = sim.state.tick + 1000 * TICK_RATE;
     expect(goalOf(sim)).toBe(`Find Vale. ${says}`);
+    // The line under the goal on Normal and Hard promises it, and has to be right about it everywhere.
+    const promised = comesAgain(sim);
     applyNow(sim, [{ type: 'noted' }]);
     const heard = wait(sim, SIGNAL.asked + 1).length;
+    expect(heard, says).toBe(promised ? 1 : 0);
     if (/signal leads/.test(says)) expect(heard, says).toBe(1);
     if (/close to/.test(says)) expect(heard, says).toBe(0);
   }

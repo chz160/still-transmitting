@@ -9,7 +9,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { HEARD_YOU } from '../../src/ui/loudness.ts';
 import { ASLEEP } from '../../src/ui/pages.ts';
-import { stored } from '../helpers/address.ts';
+import { EASY, stored } from '../helpers/address.ts';
 import { atStage } from '../helpers/attention.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { NOTCH } from '../helpers/audit.ts';
@@ -29,7 +29,7 @@ declare const window: Window & TestWindow & {
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Without the opening, but with everything that explains. */
-test.use({ storageState: stored({ scenes: 'off' }) });
+test.use({ storageState: stored({ ...EASY, scenes: 'off' }) });
 test.describe.configure({ timeout: 240_000 });
 
 const frames = (page: Page, n: number, ms = 33) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
@@ -613,7 +613,7 @@ for (const [name, say, look] of [
 }
 
 test.describe('with the scenes', () => {
-  test.use({ storageState: stored({}) });
+  test.use({ storageState: stored(EASY) });
 
   test('the scene before the first raid is followed by what to do, and by no card', async ({ page }) => {
     await open(page);
