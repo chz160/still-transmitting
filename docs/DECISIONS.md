@@ -1171,7 +1171,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **It is asked on a page of its own after "Play"** and not by a switch on the title: a switch is overlooked, and a page before the title would stand in the way of whoever goes on with a game. It is one tap more for a new game and none for any other. The engine is built behind it meanwhile.
 - **"Start here" stands on Normal** only for somebody who has never seen the opening on this phone.
 - **The automated player gets what its difficulty shows.** How well a person hears on a phone is a guess there (`BOT.ears`). CI plays on Normal, because that is what somebody new is given.
-- **Forty careless games in CI and not twenty,** with the same 0.65. On seeds 21 to 80 between 14 and 18 of each twenty lived, and 13 were asked for: a few unlucky seeds would have turned it red, or hidden a real change. They are played on two machines and judged as one (`--read`), because each half on its own would be as unsteady as before.
+- **Forty careless games in CI and not twenty,** with the same 0.65. On seeds 21 to 80 between 14 and 18 of each twenty lived, and 13 were asked for: a few unlucky seeds would have turned it red, or hidden a real change. They are played on two machines and judged as one (`--read`), because each half on its own would be as unsteady as before. `--games 40` asks that all of them are there.
 
 ## Gates in line (#230)
 - **A gate takes the way that its walls say for its own** (`gateTurn` in `systems/structures.ts`), each time something is built or goes, and when a game is opened. So its `rot` is always what is seen, nothing that draws one has to look at its neighbours, no
@@ -1195,3 +1195,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **What is locked up is not named before it is open,** not on the button, in the journal, on the map or by the bot. More about it is in `docs/PUZZLES.md`, section 15, which tells how the puzzle goes.
 - **What is in the safe is shown on a page and taken there** (`safePage`, the command `takeOut`). First it could be picked up in the world. A thumb that went on tapping after the answer had it before the door had moved, and nobody could make out the rifles. Whether the door is still on its way is for the simulation to know (`safeMoves`), by the tick of the last step, so nothing new is saved.
 - **Two seeds in `bot-caves.test.ts` were changed.** In the Tidewell 3 of 120 games went home to rest first and now 4 do, and in the Rootcellar, where nothing has changed, 4 of 120. They are not the same ones each time.
+
+## A line that was weak once (#243)
+- **What the contrast test finds weak is measured a second time, and fails all the same.** One line was weak once in CI, on a page that had not changed, and the pictures it was measured by were gone. Now all four are in the report, with both ratios. Trying again until it passes would have hidden a fault that comes and goes, and a player may see one of those.
+- The cause is not known. A browser that is given too little graphics memory leaves pieces out of its picture, and words in them measure 1.0 to 1.3 on a page that is right. That shows that the picture can be wrong, and not that it was so here: other lines went than the one in CI.

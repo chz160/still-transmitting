@@ -1,16 +1,38 @@
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 
 /** One text as it is drawn: how strongly it stands out from what is behind and close around it. */
 export interface Drawn {
   text: string;
   ratio: number;
+  /** For whatever is weak: the ratio in a second pair of pictures. If that is another one, the page was not drawn the same twice. It excuses nothing. */
+  again?: number;
 }
+
+/** Text that stands out less than this is hard to read. */
+export const LEAST = 4.5;
+
+/** What is weak among them, in words. Only what was measured first counts. */
+export const weakOf = (all: readonly Drawn[]): string[] => all.filter((d) => d.ratio < LEAST).map(({ text, ratio, again = ratio }) => `"${text}" ${ratio.toFixed(2)}${Math.abs(again - ratio) < 0.3 ? '' : `, but ${again.toFixed(2)} when it was drawn again`}`);
 
 /**
  * Measures the contrast of all text on the screen by two pictures of it, one with the letters and one without. So it counts what is really drawn: see-through
  * panels, outlines and faded parts too. In place of the world there is one colour, because the worst that can lie behind is white or black.
+ *
+ * Once in many thousand pictures one line was weak on a page that had not changed (#243). Nobody could say why, because the pictures were gone. So whatever is weak is measured a second time, and all four
+ * pictures go into the report. That is no second chance: it fails all the same.
  */
 export async function contrasts(page: Page, behind: string): Promise<Drawn[]> {
+  const first = await measure(page, behind);
+  if (first.drawn.every((d) => d.ratio >= LEAST)) return first.drawn;
+  const second = await measure(page, behind);
+  for (const [when, { pictures }] of Object.entries({ first, second })) {
+    for (const [what, body] of Object.entries(pictures)) await test.info().attach(`weak over ${behind}, ${when} ${what}`, { body: Buffer.from(body, 'base64'), contentType: 'image/png' });
+  }
+  // The same words in the same order, unless something has come or gone.
+  return first.drawn.map((d, i) => (d.ratio < LEAST && second.drawn[i]?.text === d.text ? { ...d, again: second.drawn[i].ratio } : d));
+}
+
+async function measure(page: Page, behind: string): Promise<{ drawn: Drawn[]; pictures: { inked: string; bare: string } }> {
   const style = await page.addStyleTag({ content: `#view { visibility: hidden } #app { background: ${behind} !important } .no-ink *, .no-ink *::before, .no-ink *::after { -webkit-text-fill-color: transparent !important }` });
   const texts = await page.evaluate(() => {
     for (const a of document.getAnimations()) {
@@ -47,7 +69,7 @@ export async function contrasts(page: Page, behind: string): Promise<Drawn[]> {
   const bare = await take();
   await page.evaluate(() => document.documentElement.classList.remove('no-ink'));
   await style.evaluate((e) => (e as Element).remove());
-  return page.evaluate(async ([pair, texts]) => {
+  const drawn = await page.evaluate(async ([pair, texts]) => {
     const [inked, bare] = await Promise.all(pair.map(async (s) => {
       const map = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
       const c = new OffscreenCanvas(map.width, map.height).getContext('2d')!;
@@ -91,4 +113,5 @@ export async function contrasts(page: Page, behind: string): Promise<Drawn[]> {
       return [{ text, ratio: all[Math.floor(all.length * 0.05)]! }];
     });
   }, [[inked, bare], texts] as const);
+  return { drawn, pictures: { inked, bare } };
 }

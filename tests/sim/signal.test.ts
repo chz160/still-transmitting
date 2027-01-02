@@ -401,6 +401,35 @@ describe('the goal in the journal', () => {
     asks(sim, 'The signal leads out of this cave.');
   });
 
+  it('the line that promises the signal is not there while it waits for something else, and is in a cave in the same night', () => {
+    const sim = fresh();
+    const { x, y } = mouth('tidewell');
+    standAt(sim, x + SIGNAL.near.land + 6, y + 6);
+    const asked = (): [promised: boolean, comes: boolean] => {
+      sim.state.story.next = sim.state.tick + 1000 * TICK_RATE;
+      const promised = comesAgain(sim);
+      applyNow(sim, [{ type: 'noted' }]);
+      return [promised, wait(sim, SIGNAL.asked + SIGNAL.waits * 3).length > 0];
+    };
+    expect(asked()).toEqual([true, true]);
+    // It gathers, it is there, and it is over but not yet morning.
+    for (const raid of [{ at: 1e9, group: 0, over: false }, { at: 0, group: 1, over: false }, { at: 0, group: 1, over: true }]) {
+      sim.state.attention.raid = { since: sim.state.tick, from: 0, ...raid };
+      expect(comesAgain(sim), JSON.stringify(raid)).toBe(false);
+    }
+    sim.state.attention.raid = { since: sim.state.tick, at: 1e9, from: 0, group: 0, over: false };
+    expect(asked()).toEqual([false, false]);
+    sim.state.attention.raid = null;
+    expect(asked()).toEqual([true, true]);
+    goThrough(sim, 'tidewell');
+    give(sim, 'machete');
+    const { heap } = sim.area.cave!;
+    standAt(sim, heap!.x, heap!.y);
+    sim.state.kept = [];
+    sim.state.attention.raid = { since: sim.state.tick, at: 1e9, from: 0, group: 0, over: false };
+    expect(comesAgain(sim)).toBe(true);
+  });
+
   it('can be understood without anything that was said before', () => {
     for (const says of Object.values(GOALS)) expect(says).not.toMatch(/\bfor (that|this|it)\b/);
   });

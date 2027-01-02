@@ -3948,6 +3948,21 @@ button.tile {
   .settings .steps p {
     line-height: 1.2;
   }
+  /* Three rows and three lines of words, above the bar of the phone and the version. */
+  .volumes {
+    row-gap: 4px;
+  }
+  .volumes .dim {
+    line-height: 1.15;
+  }
+  .volume button {
+    width: 48px;
+    height: 48px;
+    padding: 10px;
+  }
+  .pull {
+    height: 48px;
+  }
 }
 /* Backup */
 .page.backup {

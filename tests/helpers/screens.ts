@@ -415,6 +415,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   ...DIFFICULTIES.flatMap((d) => [0, 8].map((n) => ({ name: `settings, sound, on ${d}${n ? '' : ', without effects'}`, open: new Function('s', `s.g.sim.state.difficulty = '${d}'; window.__settings.set({ volumes: { effects: ${n}, music: 4, ambience: 10 } }); s.g.pause(); s.tap('[data-act=settings]'); s.tap('.settings [data-tab=sound]')`) as Screen['open'], sees: '.volumes .dim' }))),
+  // Without a game it says something else, and more of it.
+  { name: 'settings, sound, from the title', open: (s) => (s.g.showTitle(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')), sees: '.volumes .dim' },
   { name: 'settings, more', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=more]')) },
   ...DIFFICULTIES.map((d) => ({ name: `settings, more, on ${d}`, open: new Function('s', `s.g.sim.state.difficulty = '${d}'; s.g.pause(); s.tap('[data-act=settings]'); s.tap('.settings [data-tab=more]')`) as Screen['open'], sees: '.settings .hard' })),
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
