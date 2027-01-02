@@ -320,6 +320,8 @@ for (const [when, moved] of [['while the last page is still open', false], ['whi
   await answer(page);
   const door = () => page.evaluate(() => (window.__game.engine.stations as unknown as { things: Map<string, { rotation: { y: number } }> }).things.get('door')!.rotation.y);
   if (moved) {
+    await tapOn(page, 'on');
+    await expect(page.locator('.station.read')).toContainText(TERMINALS.rennPower.text[0]!);
     await tapOn(page, 'back');
     await frames(page, 24);
     expect(await door()).toBeGreaterThan(0.1);
@@ -340,8 +342,10 @@ for (const [when, moved] of [['while the last page is still open', false], ['whi
 
 test('no picture tells what is in the safe while it is shut', async ({ page }) => {
   await page.setViewportSize({ width: 458, height: 206 });
-  await begin(page);
-  await goIn(page);
+  // Unlike the others here it needs the pictures themselves.
+  await countGl(page, true);
+  await holdFrames(page);
+  await goInto(page, 'tidewell');
   const { pairs, shown, differ, open } = await page.evaluate(() => {
     const g = window.__game;
     const { sim, engine } = g;
@@ -377,6 +381,13 @@ test('no picture tells what is in the safe while it is shut', async ({ page }) =
       for (let i = 0; i < there.length; i += 4) if (there[i] !== gone[i] || there[i + 1] !== gone[i + 1] || there[i + 2] !== gone[i + 2]) n++;
       return n;
     };
+    // The first pictures are still being put together. It begins when two in a row are the same.
+    Object.assign(state.player, { x: it.x, y: it.y + 1.1, prevX: it.x, prevY: it.y + 1.1 });
+    for (let i = 0; i < 20; i++) {
+      engine.render(1, 10, null);
+      const [a, b] = [picture(), picture()];
+      if (i > 2 && a.every((v, k) => v === b[k])) break;
+    }
     for (const [name, steps, open] of [['dead', {}, false], ['with power', clean, false], ['asked', { ...clean, tideAsk: t }, false], ['open', {}, true]] as const) {
       state.puzzles.tidewell = { steps: { ...steps }, seen: ['tideBox', 'tideScreen', 'tideSafe'], idle: 0, day: 0, noted: 0, open, by: null };
       for (let turn = 0; turn < 4; turn++) {

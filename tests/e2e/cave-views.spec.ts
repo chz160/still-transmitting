@@ -39,7 +39,7 @@ for (const id of CAVE_IDS) {
       // All packs are one mesh, so it is taken away in the game itself.
       const { packs } = state;
       const pack = { set visible(on: boolean) { state.packs = on ? packs : []; } };
-      // In a safe it is in a thing with a back. From behind that there is the glint over it, which goes with what it stands for, so that is taken away as a whole.
+      // In a safe it is in a thing with a back. From behind that there is the glint of the safe over it, for as long as there is something to be had from that, so the thing is taken away as a whole.
       const { drops: all } = state;
       const whole = (item: string) => ({ set visible(on: boolean) { state.drops = on ? all : all.filter((d) => d.item !== item); } });
       const safe = (at: { x: number; y: number }) => area.stations.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < 0.1);
@@ -66,9 +66,14 @@ for (const id of CAVE_IDS) {
           for (const at of [spots[0]!, spots.at(-1)!]) {
             Object.assign(state.player, { x: at.x, y: at.y, prevX: at.x, prevY: at.y });
             engine.render(1, 10, null);
-            // The glint comes and goes. The picture is taken when it is there.
-            const d = safe({ x, y }) && all.find((o) => o.item === name);
-            if (d) engine.render(1, (((0.3 - (engine as unknown as { time: number }).time - d.id * 0.7) % 2.4) + 2.4) % 2.4, null);
+            // The glint comes and goes. The picture is taken in the middle of it.
+            if (safe({ x, y })) {
+              const { group } = (engine as unknown as { glints: { group: { children: { visible: boolean; position: { x: number; z: number } }[] } } }).glints;
+              const glints = () => group.children.some((o) => o.visible && Math.hypot(o.position.x - x, o.position.z - y) < 0.8);
+              for (let i = 0; i < 48 && glints(); i++) engine.render(1, 0.1, null);
+              for (let i = 0; i < 48 && !glints(); i++) engine.render(1, 0.1, null);
+              engine.render(1, 0.2, null);
+            }
             const on = engine.onScreen(x, y, 0.3);
             const corner = [Math.round((on.x / window.innerWidth) * gl.drawingBufferWidth - n / 2), Math.round((1 - on.y / window.innerHeight) * gl.drawingBufferHeight - n / 2)] as const;
             const read = (into: Uint8Array) => gl.readPixels(...corner, n, n, gl.RGBA, gl.UNSIGNED_BYTE, into);
