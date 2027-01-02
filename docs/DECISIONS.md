@@ -1202,4 +1202,4 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Half a metre lower, twenty centimetres of water.** So deep it is clearly below its two ways in, and the water still holds up what lies there so far that the rock in front hides none of it that it did not hide before, from all four sides (`tests/unit/sunk.test.ts`).
 - **Steps in there sound like steps on rock,** although there is water to be seen. A splash tells players that they are being heard from farther off, and here they are not.
 - **The drawing of the long room** is open at both ends, where its walls turn away. The other two and everything else on the screen stay as vague as they were, as Noah wants it: no lamps, nothing that says what to count.
-- **The arrows beside a number make room for it.** On phones of about 740 to 850 px with a notch they had lain on it.
+- **The arrows beside a number make room for it.** On phones of about 740 to 850 px with a notch they had lain on it. Below 740 px there is no room for both in one row, so the number stands above its arrows there, as it did up to 680.

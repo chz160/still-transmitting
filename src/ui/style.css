@@ -2954,8 +2954,8 @@ button.tile {
     min-height: 52px;
   }
 }
-/* With a notch on both sides all of this is needed for six buttons as wide as a thumb, and that goes for the somewhat wider ones as well. */
-@media (max-width: 680px), (max-height: 330px) {
+/* With a notch on both sides all of this is needed for six buttons as wide as a thumb, and that goes for the somewhat wider ones as well: from 740 on a number has room between its arrows. */
+@media (max-width: 739px), (max-height: 330px) {
   .page.count {
     grid-template-columns: minmax(0, 1fr) 118px;
     gap: 10px;
