@@ -1189,6 +1189,14 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **The list in the journal has only the names of people, as before.** Each opens the note with the whole line.
 - No font comes with the game. The ones for paper on iPhones and Android have italics of their own, and a browser slants any other by itself.
 
+## The store in the Tidewell (#239)
+- **The room was built around what stood in it,** and not the other way round: the rock has come closer, and nothing that a saved game knows by its place has moved. So there is no new save version, and nobody who has begun the puzzle has to do any of it again.
+- **Furniture of the expedition is painted, straight and at the walls,** so that it is told from what can be taken. It is solid and lower than what would hide somebody.
+- **What is locked up is not named before it is open,** not on the button, in the journal, on the map or by the bot. More about it is in `docs/PUZZLES.md`, section 15, which tells how the puzzle goes.
+- **What is in the safe is taken with one press at the safe, and a line tells of the rifles** (Noah). For a while a page with a large drawing of the open safe came instead, because the rifles can hardly be made out in the room. Noah found it too far from the tone of the rest of the game, and not needed: "Just interacting with the safe should give you the machete."
+- **Nothing can be done at the safe until its door has gone round,** or a thumb that taps on after the answer would have the machete before the door had moved. Whether the door is still on its way is for the simulation to know (`safeMoves`), by the tick of the last step, so nothing new is saved.
+- **One seed in `bot-caves.test.ts` was changed.** In the Tidewell 3 of 120 games went home to rest first and now 4 do, not the same ones, and 21 is one of them.
+
 ## A line that was weak once (#243)
 - **What the contrast test finds weak is measured a second time, and fails all the same.** One line was weak once in CI, on a page that had not changed, and the pictures it was measured by were gone. Now all four are in the report, with both ratios. Trying again until it passes would have hidden a fault that comes and goes, and a player may see one of those.
 - The cause is not known. A browser that is given too little graphics memory leaves pieces out of its picture, and words in them measure 1.0 to 1.3 on a page that is right. That shows that the picture can be wrong, and not that it was so here: other lines went than the one in CI.

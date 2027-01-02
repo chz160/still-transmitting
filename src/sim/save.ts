@@ -384,7 +384,7 @@ function fitToMap(s: GameState, id: AreaId): void {
     return from?.area === d.area && Math.hypot(from.x - d.x, from.y - d.y) < 0.1;
   };
   for (const d of s.drops) {
-    // What lies where the cave has it from the beginning is in its right place, also in a cage that was not there before.
+    // What lies where the cave has it from the beginning is in its right place, also in a safe that was not there before.
     if (home(d)) continue;
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;

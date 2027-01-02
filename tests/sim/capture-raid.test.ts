@@ -5,6 +5,7 @@ import { ATTENTION, BY_NIGHT, PROBE, RAID, STAGES, type Stage } from '../../src/
 import { CAPTURE } from '../../src/data/caves.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
+import { STATION_IDS } from '../../src/data/puzzles.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../src/data/regions.ts';
 import { SNARE, STRUCTURES } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -12,6 +13,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { gathering, turnOf } from '../../src/sim/systems/attention.ts';
 import { aimAt, pickTarget } from '../../src/sim/systems/context.ts';
+import { inSafe } from '../../src/sim/systems/puzzles.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
@@ -27,7 +29,7 @@ import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
 import { raise, settle, shelf, standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
-import { openCage } from '../helpers/puzzler.ts';
+import { openSafe } from '../helpers/puzzler.ts';
 
 /** How being taken alive meets attention, raids and the camp: GAME_DESIGN section 7. */
 
@@ -636,7 +638,7 @@ describe('a raid on a base whose player slips away into the cave and comes back'
     const { sim } = besieged();
     const p = sim.state.player;
     goThrough(sim, 'tidewell');
-    openCage(sim);
+    openSafe(sim);
     sim.state.kept = [];
     p.pack = [{ item: 'wood', n: 9 }];
     const plan = cave.cave!;
@@ -645,7 +647,8 @@ describe('a raid on a base whose player slips away into the cave and comes back'
     expect(lying.length).toBeGreaterThan(1);
     const all = [
       ...plan.clues.map((c, i) => ({ at: c, wants: { on: 'clue', id: i } })),
-      ...lying.map((d) => ({ at: d, wants: { on: 'drop', id: d.id } })),
+      // What is in the safe is got by the safe.
+      ...lying.map((d) => ({ at: d, wants: inSafe(d) ? { on: 'station', id: STATION_IDS.indexOf('tideSafe') } : { on: 'drop', id: d.id } })),
       { at: door, wants: { on: 'node', id: door.tile } },
       { at: cave.spawn, wants: { on: 'place', id: 0 } },
     ];

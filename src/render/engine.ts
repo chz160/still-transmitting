@@ -44,7 +44,7 @@ import { fittingModels, FittingsView } from './fittings.ts';
 import { ROUND, SUPPER } from '../data/puzzles.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { BLOWS } from '../data/warden.ts';
-import { poweredAt } from '../sim/systems/puzzles.ts';
+import { gateOpen, inSafe, poweredAt } from '../sim/systems/puzzles.ts';
 import { isSeated, supperOn } from '../sim/systems/supper.ts';
 import { blowDue, wardenOf } from '../sim/systems/warden.ts';
 import { flashes } from './flashes.ts';
@@ -629,7 +629,7 @@ export class Engine {
           break;
         // That of the Rootcellar is somebody who walks away.
         case 'gate':
-          if (e.puzzle !== 'rootcellar') this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
+          if (e.puzzle !== 'rootcellar' && !e.before) this.particles.burst(e.x, y(e.x, e.y) + 0.8, e.y, { n: 8, speed: 1, up: 1, size: 0.06, life: 0.6, colors: [0xa9bac2, 0x7c8a90] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -1421,6 +1421,9 @@ export class Engine {
       // Pops up out of the ground, then lies still.
       const hop = d.delay > 0 ? Math.sin(Math.min(1, d.delay / 0.35) * Math.PI) * 0.5 : 0;
       m.position.set(d.x, groundY(a, d.x, d.y) + hop, d.y);
+      if (!inSafe(d)) continue;
+      m.visible = gateOpen(sim, a.cave!.id);
+      this.stations.place(a, m, d.x, d.y);
     }
     for (const [id, m] of this.drops) {
       if (seen.has(id)) continue;

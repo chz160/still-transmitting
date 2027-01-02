@@ -5,6 +5,7 @@ import type { NodeKind } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
+import { casesGeometry, coilsGeometry, rackGeometry, tinsGeometry } from './store.ts';
 
 /** What makes each cave look like itself, and what closes the gaps in them. */
 
@@ -168,6 +169,10 @@ export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
   },
   /** Where all of the root comes together. Bark that has split over what shines inside it, and arms that run off to every side. */
   heart: () => heart(true),
+  tins: tinsGeometry,
+  coils: coilsGeometry,
+  rack: rackGeometry,
+  cases: casesGeometry,
 };
 
 /** Alive, or burnt out: the same bark, and nothing behind it that shines. */

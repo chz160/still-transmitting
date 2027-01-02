@@ -5,7 +5,7 @@ import { fits, keepsOut, stow } from '../pack.ts';
 import { lineClear } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Drop, Stack } from '../types.ts';
-import { isCaged } from './puzzles.ts';
+import { inSafe } from './puzzles.ts';
 import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
@@ -54,11 +54,14 @@ export function collect(sim: Sim, d: Drop): boolean {
   return true;
 }
 
-/** Walking over a loose item picks it up, unless the player has put it down there themselves, and so does a press while it was still in the air, wherever the player has gone since. */
+/**
+ * Walking over a loose item picks it up, unless the player has put it down there themselves, and so does a press while it was still in the air, wherever the player has gone since. What is in a safe is taken
+ * by a press at that: whoever has just opened it would have it in their bag before they had seen it.
+ */
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
-    if (isCaged(sim, d)) continue;
+    if (inSafe(d)) continue;
     // There has been room for it since, so if it has to stay behind again, that is worth saying again.
     if (d.left && fits(p, d.item, d.wear)) delete d.left;
     if (d.delay > 0) {

@@ -54,7 +54,7 @@ export const STEPS: Record<StepId, StepDef> = {
 };
 export const STEP_IDS = Object.keys(STEPS) as StepId[];
 
-export type StationId = 'tideScreen' | 'tideBox' | 'tidePanel1' | 'tidePanel2' | 'tidePanel3' | 'cellButton' | 'rootBox' | 'rootTable' | 'rootHook' | 'towerWinch' | 'rootDesk' | 'rootSeat';
+export type StationId = 'tideScreen' | 'tideBox' | 'tidePanel1' | 'tidePanel2' | 'tidePanel3' | 'cellButton' | 'rootBox' | 'rootTable' | 'rootHook' | 'towerWinch' | 'rootDesk' | 'rootSeat' | 'tideSafe';
 
 export type StationLabel = 'Look' | 'Flip' | 'Wipe' | 'Press' | 'Fit' | 'Take' | 'Wind' | 'Ring' | 'Sit';
 
@@ -90,6 +90,7 @@ export const STATIONS: Record<StationId, StationDef> = {
   towerWinch: { puzzle: 'rootcellar', label: 'Wind', seconds: 4, press: true, step: 'rootWind', outside: { place: 'tower', dx: -1.5, dy: 1.5 }, mark: 'towerWinch' },
   rootDesk: { puzzle: 'rootcellar', label: 'Look', seconds: 0, press: true },
   rootSeat: { puzzle: 'rootcellar', label: 'Sit', seconds: 0.5, press: true, wall: true },
+  tideSafe: { puzzle: 'tidewell', label: 'Look', seconds: 0, press: true },
 };
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
 
@@ -119,9 +120,9 @@ export const STATION = {
   foes: 8,
 };
 
-/** What a puzzle guards. It cannot be had until the step is done, unless somebody had got as far as that before there were puzzles. `caged`: it is behind wire, where it can be seen and not taken. */
-export const GATES: Partial<Record<CaveId, { gear: ItemId; step: StepId; caged?: true }>> = {
-  tidewell: { gear: 'machete', step: 'tideCount', caged: true },
+/** What a puzzle guards. It cannot be had until the step is done, unless somebody had got as far as that before there were puzzles. `safe`: the station that it is locked in. Nothing may tell what is in there before it is open. */
+export const GATES: Partial<Record<CaveId, { gear: ItemId; step: StepId; safe?: StationId }>> = {
+  tidewell: { gear: 'machete', step: 'tideCount', safe: 'tideSafe' },
   rootcellar: { gear: 'steelPick', step: 'rootBell' },
 };
 
@@ -139,6 +140,9 @@ export const ROUND = {
   /** From how near a lamp counts as looked at, for the picture in the journal. */
   noted: 8,
 };
+
+/** How the safe opens, in seconds: the bolt, then the door, which goes round to so many degrees. Until it has, there is nothing to do at it: a thumb that taps on would have all of it behind them unseen. What is said of it then stays for so many milliseconds. */
+export const SAFE = { bolt: 0.35, swings: 1.3, to: 172, reads: 6500 };
 
 /** The beacon's note gets thin when somebody takes power from it. */
 export const THIN = {
@@ -167,8 +171,11 @@ export const SPOON = {
   noted: 11,
 };
 
-/** What somebody has looked at in the Rootcellar, as bits: each of the four strokes, the lid of the box, and whoever stands in the doorway. */
-export const NOTED = { strokes: 0b1111, lid: 1 << 4, keeper: 1 << 5 };
+/**
+ * What somebody has looked at, as bits. In the Rootcellar each of the four strokes, the lid of the box, and whoever stands in the doorway. In the Tidewell, after one bit for each lamp, what is in the safe, by somebody
+ * who had no room for it.
+ */
+export const NOTED = { strokes: 0b1111, lid: 1 << 4, keeper: 1 << 5, safe: 1 << 20 };
 
 /** Whoever stands in the doorway. */
 export const KEEPER = {
@@ -218,6 +225,11 @@ export const HINT_AFTER = 480;
 export const SAID = {
   dead: 'Dead. A cable runs from it into the dark.',
   drops: 'You flip the breaker. Nothing happens.',
+  /** The safe, without power and with it. Then what somebody finds who takes the one thing in it, and what is left after that. */
+  safe: 'A gun safe. Its lock is dead.',
+  safeShut: 'A gun safe. Its lock has power, and stays shut.',
+  safeFull: 'Three rifles, rusted solid. And a machete that somebody has kept oiled.',
+  safeLeft: 'Three rifles, rusted solid.',
   /** The panels, to whoever has no reason yet to touch them. Nothing in it may sound as if there were one. */
   panels: 'Old solar panels, thick with dirt.',
   night: 'Clean. Now they want a sun.',
@@ -240,11 +252,11 @@ export const SAID = {
 
 /** What the journal says under the goal: at once, and after `HINT_AFTER`. Never an order. */
 export const PUZZLE_LINES = {
-  tideWire: ['The machete is behind wire, and the lock is dead.', 'A yellow cable runs from the lock to the way in.'],
+  tideLock: ['There is a gun safe in the store, and its lock is dead.', 'A yellow cable runs from the lock to the way in.'],
   tideDrops: ['The breaker drops back. No power comes into this cave.', 'The cable goes on outside. Something out there has not been cleaned for years.'],
   tideNight: ['The panels are clean, and it is dark.', 'The panels need daylight.'],
   tideHum: ['Something is humming outside the Tidewell.', 'The breaker in the Tidewell might hold now.'],
-  tideLit: ['The lamps in the Tidewell burn again.', 'The screen beside the wire is not dark any more.'],
+  tideLit: ['The lamps in the Tidewell burn again.', 'The screen beside the safe is not dark any more.'],
   rootDoor: ['Somebody stands in the doorway and lets nobody through. He does not mean any harm.', 'He taps the same thing with his spoon, again and again.'],
   rootDead: ['There is a supper bell on the long table. It is dead.', 'The cable from the bell goes to a box near the way in.'],
   rootLid: ['The fuse is burnt. Inside the lid is a drawing: four legs and a ladder.', 'There is one thing on the island with four legs and a ladder.'],
@@ -253,7 +265,7 @@ export const PUZZLE_LINES = {
   rootNew: ['The new fuse is in the box.', 'The breaker on the box is still down.'],
   rootSpare: ['You have spare fuses.', 'There is a gap in the box where the old one burnt.'],
   rootRings: ['The bell works. It has a long and a short ring.', 'The man in the doorway has a rhythm of his own.'],
-  tideAsks: ['The door asks how many lamps burn.', 'Some lamps in the Tidewell are broken. The door wants only those that burn.'],
+  tideAsks: ['The safe asks how many lamps burn.', 'Some lamps in the Tidewell are broken. The safe wants only those that burn.'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type PuzzleLine = keyof typeof PUZZLE_LINES;
 /** The step that gives a cave its power back. */

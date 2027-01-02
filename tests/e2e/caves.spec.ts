@@ -252,7 +252,7 @@ for (const cave of CAVE_IDS) test(`every clue in the ${cave} is under the large 
 });
 
 /** Somebody has laid a hand on everything that belongs to the puzzle, so that nothing of it glints any more. */
-const touched = (page: Page) => page.evaluate(() => void (window.__game.sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox'], idle: 0, day: 0, noted: 0, open: false, by: null }));
+const touched = (page: Page) => page.evaluate(() => void (window.__game.sim.state.puzzles.tidewell = { steps: {}, seen: ['tideScreen', 'tideBox', 'tideSafe'], idle: 0, day: 0, noted: 0, open: false, by: null }));
 
 test('what there is only one of glints now and then, but not in a black room', async ({ page }) => {
   await enter(page);

@@ -155,7 +155,7 @@ export const SOUND_CUES = {
   wipe: { told: 'the button that fills up, dust, and a clean panel' },
   /** A lamp of the expedition comes on. */
   lampOn: { told: 'the lamp itself and its light. One that is outside of the picture is not heard' },
-  cage: { told: 'the door of wire that stands open' },
+  safe: { told: 'the door of the safe that swings open' },
   /** The door of the cell goes up by itself. */
   slides: { told: 'the door that is gone' },
   /** The screen has heard what it wanted, or not. */

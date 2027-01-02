@@ -1,6 +1,6 @@
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
-import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
+import { GATES, HINT_AFTER, NOTED, PART_IDS, PARTS, POWER, PUZZLE_LINES, ROUND, SAFE, STATION, STATIONS, STEP_IDS, STEPS, THIN, type PartId, type PuzzleLine, type StationId, type StationLabel, type StepId } from '../../data/puzzles.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, PLACE, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
@@ -84,13 +84,24 @@ export function gateOpen(sim: Sim, id: CaveId): boolean {
 }
 /** Whether somebody stands on a tile who lets nobody through. It is no matter of where his body is, so nobody slips past him. */
 export const isBarred = (sim: Sim, a: Area, tile: number): boolean => a.cave?.keeper?.tile === tile && !gateOpen(sim, a.cave.id);
-/** Whether a loose thing is behind wire, where it can be seen and not taken. */
-export function isCaged(sim: Sim, d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean {
+/** Whether a loose thing is where its cave has it in a safe, open or not. */
+export function inSafe(d: Pick<Drop, 'item' | 'area' | 'x' | 'y'>): boolean {
   const { cave } = getArea(d.area);
-  if (!cave || !GATES[cave.id]?.caged || GATES[cave.id]!.gear !== d.item || gateOpen(sim, cave.id)) return false;
+  if (!cave || !GATES[cave.id]?.safe || GATES[cave.id]!.gear !== d.item) return false;
   const at = cave.gear.find((g) => g.item === d.item)!;
   return Math.hypot(at.x - d.x, at.y - d.y) < 0.1;
 }
+/** Whether the door of a safe has been unlocked and is still on its way. It goes by the ticks since then, so a game that is loaded in the middle only waits for what is left of it. */
+export function safeMoves(sim: Sim, id: CaveId): boolean {
+  const at = progress(sim, id);
+  const since = GATES[id]?.safe && at?.steps[GATES[id].step];
+  // Whoever found it open has no door to wait for.
+  if (since === undefined || at!.open || sim.state.finale.end) return false;
+  const gone = sim.state.tick - since;
+  return gone >= 0 && gone < Math.round((SAFE.bolt + SAFE.swings) * TICK_RATE);
+}
+/** What can be taken out of the safe of a cave: nothing while it is shut or on its way, or once somebody has it. The button is for the safe, and not for what stands in it. */
+export const inOpenSafe = (sim: Sim, id: CaveId): Drop | undefined => (gateOpen(sim, id) && !safeMoves(sim, id) ? sim.state.drops.find((d) => d.area === id && inSafe(d)) : undefined);
 
 /** Whether a cave has its power back, and since which tick. */
 export const poweredAt = (sim: Sim, id: CaveId): number | undefined => {
@@ -182,8 +193,8 @@ export interface Job {
   label: StationLabel;
   seconds: number;
 }
-/** Whether somebody has stood in the room with what a cave keeps behind wire, from where it can be seen. */
-function sawCage(sim: Sim, id: CaveId): boolean {
+/** Whether somebody has stood in the room with what a cave keeps locked up, from where they see the lock. */
+function sawLock(sim: Sim, id: CaveId): boolean {
   const a = getArea(id);
   const gear = a.cave!.gear.find((g) => g.item === GATES[id]!.gear);
   return gear !== undefined && ((sim.state.caves[id]?.rooms ?? 0) & bitOf(a, gear)) !== 0;
@@ -195,7 +206,7 @@ function sawCage(sim: Sim, id: CaveId): boolean {
  */
 export function knowsWhy(sim: Sim): boolean {
   const at = progress(sim, 'tidewell');
-  return at !== undefined && (at.seen.includes('tideBox') || at.seen.includes('tideScreen') || Object.keys(at.steps).length > 0 || sawCage(sim, 'tidewell'));
+  return at !== undefined && (at.seen.includes('tideBox') || at.seen.includes('tideScreen') || Object.keys(at.steps).length > 0 || sawLock(sim, 'tidewell'));
 }
 
 /** What there is to do at a station now, or null. */
@@ -208,8 +219,14 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
   /** Only looks at it, or reads what is there. */
   const look = (idle: boolean): Job => ({ idle, label: 'Look', seconds: 0 });
   switch (id) {
-    // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before the machete in a cage that stood open from before.
-    case 'tideScreen': return job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
+    // It can be read again at any time. While it is dead there is no more to it than the first look tells, and it must not come before what is in a safe that stood open from before.
+    // Nor while the door of the safe moves, or a thumb that taps on has the letters in front of it.
+    case 'tideScreen': return safeMoves(sim, puzzle) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
+    case 'tideSafe':
+      if (safeMoves(sim, puzzle)) return null;
+      if (inOpenSafe(sim, puzzle)) return { idle: false, label: 'Take', seconds: 0 };
+      // Nobody waits for it once the screen asks, which has the same word on its button, nor once there is nothing more to be had from it.
+      return job(gateOpen(sim, puzzle) || seen || powered);
     case 'tideBox': return powered ? null : job(seen && !canDo(sim, 'tideLever'));
     case 'cellButton': return powered && doorOf(sim, sim.area.stations.find((s) => s.id === id)!) !== undefined ? job() : null;
     case 'rootBox':
@@ -297,6 +314,15 @@ export function useStation(sim: Sim, id: StationId): void {
   }
 }
 
+/** Somebody reaches into the safe and has no room for what is in it. What that is they are told the first time, and then not before they take it. */
+export function reachIn(sim: Sim, id: StationId): void {
+  const at = sim.area.stations.find((s) => s.id === id)!;
+  const p = begin(sim, STATIONS[id].puzzle);
+  if (p.noted & NOTED.safe) return;
+  p.noted |= NOTED.safe;
+  sim.emit({ type: 'station', station: id, job: stationJob(sim, id)!.label, x: at.x, y: at.y });
+}
+
 /** What somebody tells the screen that they stand at. */
 export function report(sim: Sim, count: readonly unknown[]): void {
   const p = sim.state.player;
@@ -304,10 +330,11 @@ export function report(sim: Sim, count: readonly unknown[]): void {
   if (!at || !canDo(sim, 'tideCount') || Math.hypot(at.x - p.x, at.y - p.y) > STATION.reach + PLACE.enterReach) return;
   const right = rightCount(sim.state.seed, 'tidewell');
   if (!right.every((n, i) => count[i] === n)) return sim.emit({ type: 'wrong' });
+  const before = gateOpen(sim, 'tidewell');
   finish(sim, 'tideCount');
   begin(sim, 'tidewell').by = p.name;
-  const cage = sim.area.cave!.gear.find((g) => g.item === GATES.tidewell!.gear)!;
-  sim.emit({ type: 'gate', puzzle: 'tidewell', x: cage.x, y: cage.y });
+  const safe = sim.area.stations.find((s) => s.id === GATES.tidewell!.safe)!;
+  sim.emit({ type: 'gate', puzzle: 'tidewell', x: safe.x, y: safe.y, ...(before ? { before } : {}) });
 }
 
 /** Somebody has taken power from the beacon. */
@@ -345,8 +372,8 @@ export function stepPuzzles(sim: Sim): void {
   const { player: p, puzzles, tick } = sim.state;
   if (sim.state.thin && tick >= sim.state.thin.until) sim.state.thin = null;
   const { cave } = sim.area;
-  // Whoever has seen what they want and cannot have has begun, whether or not they have touched anything.
-  if (cave && GATES[cave.id]?.caged && !puzzles[cave.id] && sawCage(sim, cave.id)) begin(sim, cave.id);
+  // Whoever has seen a lock that does not open has begun, whether or not they have touched anything.
+  if (cave && GATES[cave.id]?.safe && !puzzles[cave.id] && sawLock(sim, cave.id)) begin(sim, cave.id);
   for (const step of STEP_IDS) {
     if (STEPS[step].by !== 'daylight' || !canDo(sim, step)) continue;
     const { puzzle, needs } = STEPS[step];
@@ -393,8 +420,8 @@ function tideLine(sim: Sim, at: PuzzleState): PuzzleLine | null {
   if (isDone(sim, 'tideSun')) return 'tideHum';
   if (canDo(sim, 'tideSun')) return 'tideNight';
   if (at.seen.includes('tideBox')) return 'tideDrops';
-  // Somebody may have cleaned some of the panels before they ever went in. They know of no wire.
-  return gateOpen(sim, 'tidewell') || !(at.seen.includes('tideScreen') || sawCage(sim, 'tidewell')) ? null : 'tideWire';
+  // Somebody may have cleaned some of the panels before they ever went in. They know of no safe.
+  return gateOpen(sim, 'tidewell') || !(at.seen.includes('tideScreen') || sawLock(sim, 'tidewell')) ? null : 'tideLock';
 }
 /** The same for the Rootcellar. Its parts are found in any order, so what somebody has in their hands or has seen last in the chain goes first. */
 function rootLine(sim: Sim, at: PuzzleState): PuzzleLine | null {

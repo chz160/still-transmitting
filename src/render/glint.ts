@@ -1,9 +1,9 @@
 import { Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3, type Quaternion } from 'three';
 import { ITEMS } from '../data/items.ts';
-import { STATIONS } from '../data/puzzles.ts';
+import { GATES, STATIONS } from '../data/puzzles.ts';
 import type { Sim } from '../sim/sim.ts';
 import { inSight } from '../sim/systems/light.ts';
-import { openStations } from '../sim/systems/puzzles.ts';
+import { inSafe, openStations } from '../sim/systems/puzzles.ts';
 import { groundY } from './actors.ts';
 import { flashes } from './flashes.ts';
 
@@ -15,6 +15,8 @@ const STEADY = 0.7;
 /** Metres above the ground, then from there to the right and towards the camera, so that it sits on the edge of the thing and is not lost in it. */
 const UP = 0.5;
 const STATION_UP = 1;
+/** Over the edge of the safe, or nobody would see it who looks at the back of that. */
+const SAFE_UP = 1.7;
 const BESIDE = new Vector3(0.2, 0, 0.4);
 /** From the middle to a tip, and to the notch between two tips. Drawn with four long thin tips, because a plain cross looks like a sign for healing. */
 const TIP = 0.34;
@@ -46,7 +48,7 @@ export class GlintView {
   update(sim: Sim, time: number, facing: Quaternion): void {
     let n = 0;
     for (const d of sim.state.drops) {
-      if (d.area !== sim.area.id || !ITEMS[d.item].required) continue;
+      if (d.area !== sim.area.id || !ITEMS[d.item].required || inSafe(d)) continue;
       const t = ((time + d.id * 0.7) % EVERY) / LASTS;
       if ((t >= 1 && !flashes.steady) || !inSight(sim, d.x, d.y)) continue;
       this.shine(n++, d.x, groundY(sim.area, d.x, d.y) + UP, d.y, t, facing);
@@ -58,7 +60,7 @@ export class GlintView {
       const { mark = id } = STATIONS[id];
       if (idle || marks.has(mark) || !inSight(sim, x, y)) return;
       marks.add(mark);
-      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + STATION_UP, y, t, facing);
+      if (t < 1 || flashes.steady) this.shine(n++, x, groundY(sim.area, x, y) + (sim.area.cave && GATES[sim.area.cave.id]?.safe === id ? SAFE_UP : STATION_UP), y, t, facing);
     });
     for (; n < this.stars.length; n++) this.stars[n]!.visible = false;
   }

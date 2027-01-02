@@ -29,7 +29,7 @@ import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { breakOut, captive, FULL_PACK, untilCell } from '../helpers/captive.ts';
 import { run, until } from '../helpers/inputs.ts';
-import { openCage } from '../helpers/puzzler.ts';
+import { openSafe } from '../helpers/puzzler.ts';
 
 const cave = getArea('tidewell');
 const own = cave.cave!;
@@ -130,9 +130,12 @@ describe('the plan of a cave', () => {
   });
 
   it('hides nothing that lies on the floor or can be looked at behind rock, from whichever side the camera looks: there is floor all around it', () => {
-    for (const [id, { rows, gear, clues }] of Object.entries(CAVES)) {
+    for (const [id, { rows, gear, clues, stations }] of Object.entries(CAVES)) {
       const heap = rows.some((r) => r.includes('P')) ? ['P'] : [];
-      for (const letter of [...Object.keys(gear), ...Object.keys(clues), ...heap]) {
+      // What is locked in a safe does not lie on the floor. That has the rock at its back, and cave-views.spec.ts looks at it from all four sides.
+      const loose = Object.keys(gear).filter((letter) => !stations?.[letter]);
+      expect(Object.keys(gear).filter((letter) => !loose.includes(letter)), id).toEqual(id === 'tidewell' ? ['M'] : []);
+      for (const letter of [...loose, ...Object.keys(clues), ...heap]) {
         const y = rows.findIndex((r) => r.includes(letter));
         const x = rows[y]!.indexOf(letter);
         const around = [-1, 0, 1].map((dy) => rows[y + dy]!.slice(x - 1, x + 2));
@@ -358,9 +361,11 @@ describe('the machete and the lantern', () => {
   const everywhere = ({ state: s }: Sim, item: string) => [...s.player.pack, ...s.drops, ...s.structures.flatMap((o) => o.box ?? []), ...s.packs.flatMap((k) => k.pack)].filter((o) => o.item === item).length;
   function equipped(): Sim {
     const sim = inside();
-    openCage(sim);
+    openSafe(sim);
     for (const { x, y } of own.gear) {
-      standAt(sim, x + 0.5, y);
+      // In front of it, and not before its room can be seen: one of them is in a safe, and takes a press.
+      standAt(sim, x - 0.2, y + 1);
+      run(sim, 0.1);
       run(sim, 1, press);
     }
     expect(have(sim)).toBe(2);
@@ -376,9 +381,11 @@ describe('the machete and the lantern', () => {
     run(sim, 1);
     goThrough(sim, 'tidewell');
     expect(sim.state.drops).toHaveLength(2);
-    openCage(sim);
+    openSafe(sim);
     for (const { x, y } of own.gear) {
-      standAt(sim, x + 0.5, y);
+      // In front of it, and not before its room can be seen: one of them is in a safe, and takes a press.
+      standAt(sim, x - 0.2, y + 1);
+      run(sim, 0.1);
       run(sim, 1, press);
     }
     expect(have(sim)).toBe(2);
@@ -526,7 +533,7 @@ describe('from one end to the other', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const sim = inside({ seed, alone: false });
       // The way through the puzzle is in bot-puzzles.test.ts.
-      openCage(sim);
+      openSafe(sim);
       const p = sim.state.player;
       Object.assign(p, { pack: structuredClone(FULL_PACK), weapon: 'spear' });
       const bot = new Bot({ seed, ears: EARS() });

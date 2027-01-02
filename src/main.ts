@@ -1082,12 +1082,15 @@ class Game {
     if (poweredAt(this.sim, 'tidewell') === undefined) return;
     this.halt();
     this.wire.clear();
-    /** The cage opens when they look up again, so that nobody misses it. */
+    /** The safe opens when they look up again, so that nobody misses it. */
     let opens: Extract<SimEvent, { type: 'gate' }> | undefined;
     this.shutNote = () => {
       if (this.pages.name !== 'station') return;
       this.resume();
-      if (opens) this.playAt('cage', opens.x, opens.y, 1, 1, true);
+      if (opens) {
+        this.engine.onEvents([opens]);
+        this.react([opens]);
+      }
       opens = undefined;
     };
     const back = () => this.shutNote();
@@ -1104,7 +1107,7 @@ class Game {
         report: () => {
           const events = applyNow(this.sim, [{ type: 'report', count }]);
           opens = events.find((e) => e.type === 'gate');
-          // What the cage does is heard once it can be seen.
+          // What the safe does is heard once it can be seen.
           this.react(events.filter((e) => e !== opens));
           if (!opens) return sayWrong(page);
           this.sound.play('agrees');
@@ -2108,7 +2111,8 @@ class Game {
           break;
         case 'gate':
           // In the Rootcellar it is somebody who walks away.
-          if (e.puzzle !== 'rootcellar') at('cage', e.x, e.y);
+          if (e.puzzle === 'rootcellar' || e.before) break;
+          at('safe', e.x, e.y);
           break;
         // Only from somebody in the picture, or it would need a mark, and that would say that he is a danger.
         case 'tap':

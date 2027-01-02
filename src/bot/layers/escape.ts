@@ -165,15 +165,18 @@ export class Escape implements Layer {
     const { view: v, memory } = m;
     for (const d of v.drops) if (ITEMS[d.item].required) this.spotted.set(`drop ${d.id}`, { x: d.x, y: d.y, why: `goes for the ${d.item}` });
     for (const c of v.clues) this.spotted.set(`clue ${c.x},${c.y}`, { x: c.x, y: c.y, why: 'goes to have a look' });
+    const safe = v.stations.find((s) => s.id === 'tideSafe');
+    if (safe?.wants) this.spotted.set('safe', { x: safe.x, y: safe.y, why: 'goes to the open safe' });
     const t = v.target;
+    if (safe?.wants && t?.verb === 'station' && t.station === 'tideSafe') return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, 'takes what is in the safe');
     if (t?.verb === 'pickup' && ITEMS[t.drop.item].required) return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, `takes the ${t.drop.item}`);
     if (t?.verb === 'look' && v.clues.some((c) => c.x === t.x && c.y === t.y)) return { why: 'looks at what stands there', action: !m.held };
     const away = (at: Point) => Math.hypot(at.x - v.me.x, at.y - v.me.y);
     for (const [key, at] of [...this.spotted].sort(([, a], [, b]) => away(a) - away(b))) {
       // It has been there, and it is not there any more: taken, or looked at.
-      if (away(at) < 2 && ![...v.drops, ...v.clues].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
+      if (away(at) < 2 && ![...v.drops, ...v.clues, ...(safe?.wants ? [safe] : [])].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
       else if (!memory.avoided(key)) {
-        // What was behind wire still stands in it, and is reached for from beside.
+        // The safe is solid and is reached for from beside.
         const act = (key.startsWith('clue') ? null : go(key, at, 0, at.why)) ?? go(key, at, 1, at.why);
         if (act) return act;
         // It may not know the way yet.

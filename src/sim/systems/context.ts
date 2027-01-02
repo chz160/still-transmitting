@@ -17,7 +17,7 @@ import type { Aim, Animal, Drop, Fallen, LostPack, Obstacle, Player, Structure, 
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
-import { isCaged, openStations } from './puzzles.ts';
+import { inOpenSafe, inSafe, openStations } from './puzzles.ts';
 import { staysThere } from './capture.ts';
 import { inFight, isAngry, isAnimal, isPeaceful, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
@@ -161,7 +161,8 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     const goesOn = target.verb === 'station' && !target.once && p.pressed?.verb === 'station';
     if (p.pressed && !goesOn && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     if (rank === RANK.hunt && busyThumb(p)) return;
-    const first = target.obstacle && !opensPack(target) ? (isShed(target) ? RANK.spurned : RANK.obstacle) : now.on === 'node' && now.id === job ? RANK.job : rank;
+    // A safe that there is no room for in the bag says so, or the screen beside it would have the button with something else.
+    const first = target.obstacle && !opensPack(target) && target.verb !== 'station' ? (isShed(target) ? RANK.spurned : RANK.obstacle) : now.on === 'node' && now.id === job ? RANK.job : rank;
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer, bank);
@@ -316,7 +317,7 @@ function looseItems(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
-    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || isCaged(sim, drop) || !inArmsWay(sim, sim.area, p, drop)) continue;
+    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || inSafe(drop) || !inArmsWay(sim, sim.area, p, drop)) continue;
     // A thumb that comes down while it is still falling, or in a fight between two blows, was not meant for it.
     if (drop.shed && !drop.wanted && (drop.delay > 0 || inFight(sim))) continue;
     const why = keepsOut(p, drop.item, drop.wear);
@@ -327,7 +328,7 @@ function looseItems(sim: Sim, offer: Offer): void {
 }
 
 /** What lies in reach and has to stay there, because there is no room for it. Nobody has to be told that of what they have put down themselves. */
-export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !isCaged(sim, d) && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !inSafe(d) && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
@@ -491,7 +492,11 @@ function stations(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const { id, index, x, y, idle, label } of openStations(sim)) {
     const d = Math.hypot(x - p.x, y - p.y);
-    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index, once: STATIONS[id].press === true || label === 'Look' });
+    if (d < STATION.reach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) {
+      const held = label === 'Take' && inOpenSafe(sim, sim.area.cave!.id);
+      const why = held && keepsOut(p, held.item, held.wear);
+      offer(idle ? RANK.tend : RANK.story, d, d - STATION.reach, { verb: 'station', x, y, station: id, index, once: STATIONS[id].press === true || label === 'Look', ...(why && { obstacle: why }) });
+    }
   }
 }
 
