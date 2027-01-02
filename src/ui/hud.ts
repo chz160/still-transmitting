@@ -20,10 +20,12 @@ import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import { SAFE, SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
+import { SAID, STATIONS, type PartId, type StationId, type StationLabel } from '../data/puzzles.ts';
 import { count } from '../sim/pack.ts';
-import { canDo, gateOpen, poweredAt, stationJob } from '../sim/systems/puzzles.ts';
+import { canDo, stationJob } from '../sim/systems/puzzles.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
+import { relievedShift } from './station.ts';
+import { SAID_BEFORE, springsSay, staysFor, stationSays, type Said } from './stationSays.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
 import { settings } from '../platform/settings.ts';
@@ -44,13 +46,6 @@ const MESSAGE_ROOM = 118;
 /** With less flashing: how fast the red edge comes and goes, in parts of its strength a second, and seconds that a hit is shown on the health bar. */
 const SLOWLY = 0.4;
 const STRUCK = 1.5;
-
-/** What is said of a station at which there is no more to do than to look, and of the safe when somebody finds what is in it. */
-const stationSays = (sim: Sim, id: StationId, job: StationLabel): keyof typeof SAID | null =>
-  id === 'tideSafe' && job === 'Take' ? 'safeFull' : job !== 'Look' ? null : id === 'tideSafe' ? (gateOpen(sim, 'tidewell') ? 'safeLeft' : poweredAt(sim, 'tidewell') === undefined ? 'safe' : 'safeShut') : id === 'rootTable' ? (poweredAt(sim, 'rootcellar') === undefined ? 'bell' : 'rung') : id === 'towerWinch' ? 'winch' : STATIONS[id].label === 'Wipe' ? 'panels' : null;
-
-/** How long the words of a station stay, in ms. They are all that somebody gets to think about. */
-const STATION_SAID = 4500;
 
 /** Between a few words in the world and the buttons above or below them, in CSS px. */
 const TAG_GAP = 4;
@@ -514,14 +509,15 @@ export class Hud {
       if (e.type === 'wardenTurn') this.toast(WARDEN_SAID[e.to], false, WARDEN.said);
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
-      if (e.type === 'station' && e.station === 'tideScreen' && sim && poweredAt(sim, 'tidewell') === undefined) this.toast(SAID.dead, false, STATION_SAID);
       const says = e.type === 'station' && sim && stationSays(sim, e.station, e.job);
-      // A thumb that taps on has just been told that and more, and may read it in peace.
-      const told = says === 'safeLeft' && [...this.toasts.children].some((o) => o.textContent === SAID.safeFull);
-      if (says && !told) this.toast(SAID[says], false, says === 'safeFull' ? SAFE.reads : STATION_SAID);
-      if (e.type === 'lever' && !e.holds) this.toast(e.burns ? SAID.burns : SAID.drops, false, STATION_SAID);
-      if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.toast(SAID.night, false, STATION_SAID);
-      if (e.type === 'hum') this.toast(SAID.hum, false, STATION_SAID);
+      const before = says && SAID_BEFORE[says];
+      if (says && !(before && [...this.toasts.children].some((o) => o.textContent === SAID[before]))) this.tellOf(says);
+      if (e.type === 'lever' && !e.holds) this.tellOf(e.burns ? 'burns' : 'drops');
+      if (e.type === 'springs' && sim) this.tellOf(springsSay(sim, e.drops));
+      if (e.type === 'water') this.tellOf(e.now);
+      if (e.type === 'looksAt') this.tellOf('looks');
+      if (e.type === 'solved' && sim && canDo(sim, 'tideSun')) this.tellOf('night');
+      if (e.type === 'hum') this.tellOf('hum');
       if (e.type === 'part' && sim) this.showRing(sim, e.part);
       if (e.type === 'wardenBack') this.toast('He goes back to the root');
       if (e.type !== 'playerHurt' && !(e.type === 'cough' && e.damage)) continue;
@@ -530,6 +526,11 @@ export class Hud {
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
+  }
+
+  /** A line about a station, or about what was done there. */
+  tellOf(said: Said, name = ''): void {
+    this.toast(said === 'relieved' ? relievedShift(name) : SAID[said], false, staysFor(said));
   }
 
   /** What is on the ring, for a moment, after something has come onto it or been fitted. What has just gone from it is shown as well, crossed out. */

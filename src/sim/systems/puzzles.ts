@@ -299,7 +299,7 @@ export function useStation(sim: Sim, id: StationId): void {
   const p = begin(sim, puzzle);
   if (!p.seen.includes(mark)) p.seen.push(mark);
   p.day = dayNumber(sim);
-  sim.emit({ type: 'station', station: id, job: job.label, x: at.x, y: at.y });
+  sim.emit({ type: 'station', station: id, job: job.label, x: at.x, y: at.y, ...(id === 'sumpScreen' && !(p.noted & NOTED.screen) && { first: true }) });
   const lever = (holds: boolean, burns = false) => sim.emit({ type: 'lever', station: id, x: at.x, y: at.y, holds, ...(burns && { burns: true }) });
   switch (id) {
     case 'tideScreen':

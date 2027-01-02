@@ -307,6 +307,20 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('sawtooth', 790, 640, 0.14, 0.03, 0.24, 0.05, 0.06);
     for (const at of [0.06, 0.26, 0.46]) v.noise('bandpass', 1900, 1500, 5, 0.025, 0.8, at, 0.002);
   },
+  /** An electric motor that has to get something heavy going, and then the same that loses it again. Steady at the one end of it, unlike anything that warns. */
+  pumpUp: (v) => {
+    for (const [from, to, gain] of [[90, 240, 0.16], [180, 480, 0.1], [450, 1200, 0.06]] as const) v.tone('sawtooth', from, to, 1.3, gain, 0, 0.3);
+    v.noise('bandpass', 500, 1100, 1.6, 1.5, 0.3, 0.1, 0.5);
+  },
+  pumpDown: (v) => {
+    for (const [from, to, gain] of [[240, 60, 0.16], [480, 120, 0.1], [1200, 300, 0.06]] as const) v.tone('sawtooth', from, to, 1.4, gain, 0, 0.02);
+    v.noise('bandpass', 1100, 350, 1.6, 1.5, 0.3, 0, 0.02);
+  },
+  /** A spring that lets go of one tooth. */
+  tick: (v) => {
+    v.noise('bandpass', 2300, 1900, 5, 0.02, 1.1, 0, 0.002);
+    v.tone('triangle', 1250, 1180, 0.05, 0.12, 0, 0.002);
+  },
   /**
    * The beacon once it has the modulator. The pitch of `signal`, but it wavers now as if something were carried on it: seven notes as uneven as words, over a steady one. It is no voice, and nobody
    * could take it for one. The words are read.
@@ -778,6 +792,11 @@ export const BED_SOUNDS: Record<Bed, (v: Parameters<Recipe>[0], seconds: number,
       const pitch = 520 + random() * 500;
       for (const [k, gain] of [0.2, 0.08, 0.035].entries()) drop(v, pitch, gain, at + k * 0.17);
     }
+  },
+  /** One of them or both, a room away: a hum with a slow beat in it, and water that is pushed through a pipe. */
+  pumps: (v, s) => {
+    for (const [pitch, gain] of [[120, 0.1], [240, 0.08], [480, 0.05], [481, 0.05], [720, 0.04], [960, 0.03]] as const) v.tone('triangle', pitch, pitch, 0.02, gain, 0, 0.02, s);
+    v.noise('bandpass', 700, 700, 2, 0.02, 0.12, 0, 0.02, s);
   },
   /** The carrier in the rock: one chord that never ends. */
   choir: (v, s) => {

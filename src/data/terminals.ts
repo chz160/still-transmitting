@@ -4,7 +4,7 @@ import type { PersonId } from './story.ts';
  * What can be read on the screens of the expedition. They are not notes: they do not count among those, because one cannot walk past them, and the journal has none of them. The same
  * tests look at both (`tests/unit/clues.test.ts` and `tests/unit/terminals.test.ts`).
  */
-export type TerminalId = 'agnesKeys' | 'rennPower' | 'hughSupper' | 'hughTools';
+export type TerminalId = 'agnesKeys' | 'rennPower' | 'hughSupper' | 'hughTools' | 'rennSluice' | 'agnesMasks' | 'valeKept';
 
 export interface TerminalDef {
   by: PersonId;
@@ -48,6 +48,30 @@ export const TERMINALS: Record<TerminalId, TerminalDef> = {
       'Steel pick, T. Renn, for the Sump. Back, and he had sharpened it.',
       'Winch handle, T. Renn. Back. He hung it up with the coats, and I have stopped arguing.',
       'Lamp, S. Moll. Not back. He says that he can hear where he is going.',
+    ],
+  },
+  rennSluice: {
+    by: 'tobias', date: '1 October, second year', year: 2,
+    text: [
+      'Pumps off, sluice open. I have thrown the wheel in after it, so that nobody shuts it out of kindness. Agnes would.',
+      'The board carries the mast or the pumps. It does not carry both, and I know which I would pick.',
+      'If the mast goes down, it comes up again by itself. I have seen to that.',
+    ],
+  },
+  agnesMasks: {
+    by: 'agnes', date: '28 September, second year', year: 2,
+    text: [
+      'Masks only at the change of shift, and only from my hand. That way I see everybody twice a day, and count.',
+      'Judith does not speak, but she is on time, and she reads every instrument down here. So I write her in like the others.',
+      'Whoever relieves her, please say good night.',
+    ],
+  },
+  valeKept: {
+    by: 'vale', date: '29 September, second year', year: 2,
+    text: [
+      'What we know, as far as I can tell. It repeats. Whatever is near it for long is repeated too: a knock, a step, somebody’s evening.',
+      'We thought that it took something out of them. I think it keeps what they did most often, and lets go of the rest.',
+      'Judith measured. So she measures. I try to do something new every day.',
     ],
   },
 };

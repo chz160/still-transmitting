@@ -58,8 +58,8 @@ export const outsideModels = (a: Area, p: Place): (() => void)[] =>
   p.id === 'tower' ? [...winchModels] : p.id === 'gauge' ? [false, true].map((fitted) => () => void shaftGeometry({ fitted, turn: 0 })) : outworkOf(a, p.id) ? [...rackModels, () => void shoreRock(), () => void cableOut(a, p)] : [];
 const TOWER = STATIONS.towerWinch.outside!;
 const GAUGE = STATIONS.sumpSluice.outside!;
-/** Where she sits at the camp: on the cases at its east side, from its middle, and to where she looks. */
-const SEAT = { x: 5.4, y: 0.65, z: -1.1, turn: 0.9 };
+/** Where she sits at the camp: on the lower of the cases at its east side with her back to the upper one, from its middle, and how far she has turned to the sun. */
+const SEAT = { x: 5.45, y: 0.3, z: 0.62, turn: 0.35 };
 
 /** How far it is from a point to what belongs to a landmark and stands away from it. */
 export function toOutwork(a: Area, p: Place, x: number, y: number): number {

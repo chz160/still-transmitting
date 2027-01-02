@@ -11,10 +11,14 @@ import type { Sim } from '../sim/sim.ts';
 import { isSilent } from '../sim/systems/after.ts';
 import { gathering } from '../sim/systems/attention.ts';
 import { isOpen } from '../sim/systems/caves.ts';
+import { isDone } from '../sim/systems/puzzles.ts';
+import { isUp } from '../sim/systems/sump.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
 
+/** How much of its sound is left to a basin without water. */
+const DRY = 0.5;
 /** Near is loud, and it is gone at the end of its reach. */
 const fall = (away: number, within: number) => Math.max(0, 1 - away / within) ** 1.5;
 const swell = (t: number, [a, b, part]: readonly [number, number, number]) => 1 - part * (0.5 - 0.25 * (Math.sin((t * 2 * Math.PI) / a) + Math.sin((t * 2 * Math.PI) / b)));
@@ -73,7 +77,10 @@ export class Scape {
     for (const b of BED_NAMES) levels[b].gain = 0;
     if (this.under) {
       Object.assign(levels[this.bed], { gain: BEDS[this.bed].gain, pan: 0 });
+      // Most of what dripped there fell into the water.
+      if (this.bed === 'drip' && isDone(sim, 'sumpDry')) levels.drip.gain *= DRY;
       this.fires(sim, yaw);
+      if (sim.area.cave?.pit) this.pumps(sim, yaw);
       return;
     }
     const p = sim.state.player;
@@ -96,7 +103,15 @@ export class Scape {
     if (mouth) this.place('choir', mouth.x - p.x, mouth.y - p.y, yaw, fall(Math.hypot(mouth.x - p.x, mouth.y - p.y), BEDS.choir.within!));
   }
 
-  private place(bed: 'sea' | 'fire' | 'mast' | 'choir', dx: number, dy: number, yaw: number, gain: number): void {
+  /** The one that is nearest of those that run. */
+  private pumps(sim: Sim, yaw: number): void {
+    const p = sim.state.player;
+    const runs = sim.area.cave!.decor.filter((d) => d.kind === 'pump').filter((_, i) => isUp(sim, i ? 'pumpB' : 'pumpA'));
+    const near = runs.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (near) this.place('pumps', near.x - p.x, near.y - p.y, yaw, fall(Math.hypot(near.x - p.x, near.y - p.y), BEDS.pumps.within!));
+  }
+
+  private place(bed: 'sea' | 'fire' | 'mast' | 'choir' | 'pumps', dx: number, dy: number, yaw: number, gain: number): void {
     const l = this.levels[bed];
     l.gain = gain * BEDS[bed].gain;
     const d = Math.hypot(dx, dy);

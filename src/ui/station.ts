@@ -1,7 +1,8 @@
-import { ROUND, SAID } from '../data/puzzles.ts';
-import { ago, PEOPLE } from '../data/story.ts';
+import { DOES, LEVER_IDS, LEVERS, ROUND, SAID, SHIFT, SUMP, type LeverId } from '../data/puzzles.ts';
+import { ago, PEOPLE, type PersonId } from '../data/story.ts';
 import { TERMINALS, type TerminalId } from '../data/terminals.ts';
-import { lampDrawing, LID_DRAWING, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
+import type { SimEvent } from '../sim/types.ts';
+import { lampDrawing, LEVER_DRAWINGS, LID_DRAWING, ROOM_DRAWINGS, strokesDrawing } from './drawings.ts';
 import { make } from './make.ts';
 import { behindName } from './people.ts';
 import { onTap } from './tap.ts';
@@ -17,17 +18,26 @@ const frame = (kind: string, screen: string, beside: string) => `
 
 const BACK = '<button class="go quiet" data-act="back">Back</button>';
 
-/** Something to be read on a screen. `act` is what the larger button does, if there is one, and `first` a line that stands above it all. */
-export function screenPage(id: TerminalId, act?: { does: string; says: string }, first = ''): string {
+/** What a button of a page does, and what it says. */
+interface Act {
+  does: string;
+  says: string;
+}
+/** Something to be read on a screen. `acts` are the buttons over "Back", if there are any, with what most people want as the lowest, and `first` what stands above it all. */
+export function screenPage(id: TerminalId, acts: Act | readonly Act[] = [], first = ''): string {
   const { by, date, year, to, text } = TERMINALS[id];
   return frame('read', `<div class="scroll">${first && `<p class="first">${first}</p>`}<p class="from"><b>${PEOPLE[by].name}${behindName(by)}</b><br>${date}${to ? `. ${to}` : ''}</p>${text.map((p) => `<p>${p}</p>`).join('')}</div>`,
-    `<p class="dim">Written ${ago(year)}</p>${act ? `<button class="go" data-act="${act.does}">${act.says}</button>` : ''}${BACK}`);
+    `<p class="dim">Written ${ago(year)}</p>${[acts].flat().map((a, i, all) => `<button class="go${i < all.length - 1 ? ' quiet' : ''}" data-act="${a.does}">${a.says}</button>`).join('')}${BACK}`);
 }
 
+const named = (said: string, by: string): string => said.replace('{name}', () => by.replace(/[^\p{L}\p{M}' .-]/gu, ''));
 /** After the right answer, before anything else can be read. */
 export const relievedPage = (by: string): string => frame('read', `<div class="scroll"><p>${relieved(by)}</p></div>`, '<button class="go" data-act="on">Go on</button>');
 /** The name is one of the game's own, but it comes out of a saved file. */
-export const relieved = (by: string): string => SAID.right.replace('{name}', () => by.replace(/[^\p{L}\p{M}' .-]/gu, ''));
+export const relieved = (by: string): string => named(SAID.right, by);
+/** The same for her who has stood in the pit: to whoever has just relieved her, and above all that is read there afterwards. */
+export const relievedShift = (by: string): string => named(SAID.relieved, by);
+export const wasOnShift = (by: string): string => named(SAID.relievedBy, by);
 
 /**
  * The question of the watch: a drawing of each room with a number under it. It keeps itself up to date, so that a thumb that turns a dial quickly never loses the button from under it. `told` are the numbers, which are
@@ -104,3 +114,85 @@ export function sayNobody(page: HTMLElement): void {
   asks.classList.add('wrong');
   asks.innerHTML = `<span>${SAID.nobody}</span>`;
 }
+
+/** What a tap on the board has done. */
+export type Did = Extract<SimEvent, { type: 'board' }>['did'];
+/** The board as it is now. `left` is how much of its time the lever of the mast still has before it goes up by itself, from 1 to 0, or null while it is up. */
+export interface BoardNow {
+  up: readonly LeverId[];
+  wire: boolean;
+  left: number | null;
+}
+/** What the line on the board says about it. Without one it goes on saying what the board carries. */
+const boardSays = (lever: LeverId | 'wire', did: Did): string =>
+  did === 'drops' ? SAID.tooMuch : did === 'wired' ? SAID.wired : did === 'unwound' ? SAID.unwound : did === 'keeps' ? SAID.mastKeeps : lever === 'mast' ? (did === 'up' ? SAID.mastUp : SAID.mastDown) : SAID.board;
+
+/**
+ * The board of the Sump. A lever is the whole of its column, with what hangs on it drawn above it and a bar below it as long as what that takes, in the same units as the long bar over all of them. It is tapped and not
+ * dragged. The button for the wire stands apart from the levers, and its place stays empty when it is gone, so that a thumb that taps on meets nothing.
+ */
+export function boardPage(now: () => BoardNow, does: { back: () => void; pull: (lever: LeverId | 'wire') => Did | undefined }): HTMLElement {
+  const page = make(frame('board', `
+    <div class="load" role="img"><span>${'<i></i>'.repeat(SUMP.carries)}</span><output></output></div>
+    <p class="asks" role="status"><span>${SAID.board}</span></p>
+    <div class="levers">${LEVER_IDS.map((id) => `<button data-lever="${id}" role="switch" aria-label="${LEVERS[id].word}, takes ${LEVERS[id].takes}">${LEVER_DRAWINGS[id]}<b>${LEVERS[id].word}</b><span class="track"><i></i>${id === 'mast' ? '<u></u><s></s>' : ''}</span><em>${'<i></i>'.repeat(LEVERS[id].takes)}</em></button>`).join('')}</div>`,
+  `<button class="go quiet unwind" data-act="wire">${DOES.unwind}</button>${BACK}`));
+  const levers = [...page.querySelectorAll<HTMLElement>('[data-lever]')];
+  const update = () => {
+    const { up, wire, left } = now();
+    const sum = up.reduce((n, id) => n + LEVERS[id].takes, 0);
+    const load = page.querySelector<HTMLElement>('.load')!;
+    load.setAttribute('aria-label', `${sum} of ${SUMP.carries}`);
+    load.querySelectorAll('i').forEach((cell, i) => cell.classList.toggle('on', i < sum));
+    load.querySelector('output')!.textContent = `${sum}`;
+    for (const b of levers) {
+      const on = up.includes(b.dataset.lever as LeverId);
+      b.classList.toggle('up', on);
+      b.setAttribute('aria-checked', `${on}`);
+      if (b.dataset.lever !== 'mast') continue;
+      b.classList.toggle('wired', wire);
+      b.classList.toggle('back', left !== null);
+      b.style.setProperty('--left', `${left ?? 0}`);
+    }
+    page.querySelector('.unwind')!.classList.toggle('gone', !wire);
+  };
+  update();
+  onTap(page, (b) => {
+    if (b.dataset.act === 'back') return does.back();
+    const lever = b.dataset.act === 'wire' ? 'wire' : (b.dataset.lever as LeverId);
+    const did = does.pull(lever);
+    if (!did) return;
+    const asks = page.querySelector<HTMLElement>('.asks')!;
+    asks.classList.toggle('wrong', did === 'drops' || did === 'wired');
+    asks.innerHTML = `<span>${boardSays(lever, did)}</span>`;
+    // It goes up under the thumb and comes down again.
+    b.classList.remove('falls');
+    if (did === 'drops') {
+      void b.offsetWidth;
+      b.classList.add('falls');
+    }
+    update();
+  });
+  return page;
+}
+
+/** The question of the screen in the pit, and the names of all who were ever on shift there. */
+export function shiftPage(does: { back: () => void; again: () => void; name: (who: PersonId) => void }): HTMLElement {
+  const page = make(frame('shift', `
+    <p class="asks" role="status"><span>${SAID.shift}</span></p>
+    <div class="names">${SHIFT.names.map((id) => `<button data-name="${id}">${PEOPLE[id].name}</button>`).join('')}</div>`, `<button class="go quiet" data-act="again">Read again</button>${BACK}`));
+  onTap(page, (b) => {
+    if (b.dataset.name) does.name(b.dataset.name as PersonId);
+    else if (b.dataset.act === 'again') does.again();
+    else if (b.dataset.act === 'back') does.back();
+  });
+  return page;
+}
+/** Somebody has not been on that shift for a long time, or never was. */
+export function sayNotOn(page: HTMLElement, who: PersonId): void {
+  const asks = page.querySelector<HTMLElement>('.asks')!;
+  asks.classList.add('wrong');
+  asks.innerHTML = `<span>${PEOPLE[who].name}. ${SAID.notOn}</span>`;
+}
+/** Who is on shift, and for how long. Nothing has happened yet. */
+export const onShiftPage = (who: PersonId): string => frame('read', `<div class="scroll"><p class="from"><b>${PEOPLE[who].name}</b></p><p>${SAID.isOn}</p></div>`, `<button class="go" data-act="relieve">${DOES.relieve}</button>${BACK}`);

@@ -886,8 +886,8 @@ export type SimEvent =
   | { type: 'wardenCrash'; id: number; x: number; y: number; relay: number }
   /** A step of a puzzle is done. For whoever wants to know how far somebody has got (`steps` in the state has the tick). */
   | { type: 'solved'; puzzle: CaveId; step: StepId }
-  /** A hand has been laid on a station. */
-  | { type: 'station'; station: StationId; job: StationLabel; x: number; y: number }
+  /** A hand has been laid on a station. `first`: nobody has ever read what stands on that screen. */
+  | { type: 'station'; station: StationId; job: StationLabel; x: number; y: number; first?: true }
   /** One stroke of a cloth over a station that takes longer. */
   | { type: 'rubs'; station: StationId; x: number; y: number }
   /** The big lever: it stays up, or drops back. `burns`: something in the box goes up in smoke. */

@@ -198,8 +198,8 @@ export const SUMP = {
   brink: { again: 90, within: 0.1 },
   /** From how near a pump that runs is heard. */
   hum: 14,
-  /** What happens at the change of the shift, in seconds after it: she turns her head, she goes, and the lid of the case comes up. Until that is up nothing is offered there. Then how fast she walks. */
-  shift: { turns: 0.8, looks: 1.2, goes: 4.2, lid: 5.2, opens: 0.8, walks: 1.5 },
+  /** What happens at the change of the shift, in seconds after it: she turns her head, she goes, a line says so, and the lid of the case comes up. Until that is up nothing is offered there. Then how fast she walks. */
+  shift: { turns: 0.8, goes: 4.2, looks: 4.4, lid: 5.2, opens: 0.8, walks: 1.5 },
   /** Hours that the screen has counted. They are nine and a half years: from the end of September of the second year to the spring of the twelfth, which is now. */
   hours: '84,096',
 };
