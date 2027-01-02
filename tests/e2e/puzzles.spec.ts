@@ -235,42 +235,64 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await press(page);
   await press(page);
   await expect(page.locator('.station')).toHaveCount(0);
-  await expect(action(page)).not.toHaveAttribute('aria-label', /Pick up|Look/);
+  await expect(action(page)).not.toHaveAttribute('aria-label', /Pick up|Take|Look/);
   await frames(page, 40);
   expect(await door()).toBeCloseTo((SAFE.to * Math.PI) / 180, 3);
   expect(await inThere()).toBe(true);
-  // What is in there is for its page. No line of it comes by itself.
+  // No line of what is in there comes by itself.
+  const line = page.locator('.toast', { hasText: SAID.safeFull });
   await expect(page.locator('.toast', { hasText: 'rifles' })).toHaveCount(0);
 
   const pack = () => page.evaluate(() => window.__game.sim.state.player.pack.map((s) => s.item));
-  await beside(page, 'tideSafe', 'Look');
-  await press(page);
-  await expect(page.locator('.station.safe')).toContainText(SAID.safeFull);
-  // The press that has opened the page, and a thumb that taps on right away, take nothing.
-  await frames(page, 1);
-  await page.locator('.station [data-act="take"]').tap();
+  await beside(page, 'tideSafe', 'Take');
   expect(await pack()).not.toContain('machete');
-  await expect(page.locator('.station.safe')).toBeVisible();
-  // With a full bag the page says so and stays.
+  // What was said before is read by now.
+  const read = () => page.locator('.toast').evaluateAll((all) => all.forEach((e) => e.getAnimations().forEach((a) => a.finish())));
+  await read();
+  // With a full bag it says so, and what there is, and that only once.
   await page.evaluate(() => {
     const p = window.__game.sim.state.player;
     (window as unknown as { __had: unknown }).__had = p.pack;
-    p.pack = Array.from({ length: 24 }, () => ({ item: 'stoneAxe' as const, n: 1 }));
+    p.pack = Array.from({ length: 14 }, () => ({ item: 'stoneAxe' as const, n: 1 }));
   });
-  await tapOn(page, 'take');
-  await expect(page.locator('.station.safe .note')).toHaveText('Your bag is full');
+  await frames(page, 2);
+  const full = page.locator('.toast', { hasText: 'Your bag is full' });
+  await press(page);
+  await expect(full).toHaveCount(1);
+  await expect(line).toHaveCount(1);
+  await read();
+  await expect(line).toHaveCount(0);
+  // Nor is the same reason said again at once.
+  await page.waitForTimeout(1600);
+  await press(page);
+  await expect(full).toHaveCount(1);
+  await expect(line).toHaveCount(0);
+  await read();
   await page.evaluate(() => void (window.__game.sim.state.player.pack = (window as unknown as { __had: typeof window.__game.sim.state.player.pack }).__had));
-  await tapOn(page, 'take');
-  await expect(page.locator('.station')).toHaveCount(0);
+  await frames(page, 2);
+  // One press has it, and says what there is. No page comes for it.
+  await press(page);
   expect(await pack()).toContain('machete');
-  await frames(page, 5);
-  await expect(page.locator('.toast', { hasText: 'Machete' })).toHaveCount(1);
-  // The rest stays to be looked at.
+  await expect(page.locator('.station')).toHaveCount(0);
+  await expect(page.locator('.toast', { hasText: '+1 Machete' })).toHaveCount(1);
+  await expect(line).toHaveCount(1);
+  // A thumb that taps on does not take the line away or put another over it, and it is still there for somebody who walks off.
+  for (let i = 0; i < 3; i++) await press(page);
+  await expect(line).toHaveCount(1);
+  await expect(page.locator('.toast', { hasText: 'rifles' })).toHaveCount(1);
+  expect(await line.evaluate((e) => parseFloat(getComputedStyle(e).animationDuration) * 1000)).toBe(SAFE.reads);
+  await page.evaluate(() => {
+    const p = window.__game.sim.state.player;
+    Object.assign(p, { y: p.y + 2, prevY: p.y + 2, aim: null });
+    window.__frames(20);
+  });
+  await expect(line).toHaveCount(1);
+  // After that the rest stays to be looked at.
+  await read();
+  await expect(line).toHaveCount(0);
   await beside(page, 'tideSafe', 'Look');
   await press(page);
-  await expect(page.locator('.station.safe')).toContainText(SAID.safeLeft);
-  await expect(page.locator('.station [data-act="take"]')).toHaveCount(0);
-  await tapOn(page, 'back');
+  await expect(toast(page)).toHaveText(SAID.safeLeft);
 });
 
 test('the way back of the phone leaves the screen, and a reload in the middle loses nothing', async ({ page }) => {
@@ -333,10 +355,9 @@ for (const [when, moved] of [['while the last page is still open', false], ['whi
   expect(await door()).toBeCloseTo((SAFE.to * Math.PI) / 180, 3);
   expect(await heard(page)).not.toContain('safe');
   await frames(page, 50);
-  await beside(page, 'tideSafe', 'Look');
+  await beside(page, 'tideSafe', 'Take');
   await press(page);
-  await expect(page.locator('.station.safe')).toContainText(SAID.safeFull);
-  await tapOn(page, 'take');
+  await expect(page.locator('.toast', { hasText: SAID.safeFull })).toHaveCount(1);
   expect(await page.evaluate(() => window.__game.sim.state.player.pack.map((s) => s.item))).toContain('machete');
 });
 

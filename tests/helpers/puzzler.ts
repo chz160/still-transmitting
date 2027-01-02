@@ -75,12 +75,10 @@ export function work(sim: Sim, id: StationId): SimEvent[] {
   goTo(sim, id);
   return hold(sim, stationJob(sim, id)!.seconds + 0.2);
 }
-/** Waits until the door of the safe has gone round, opens its page and takes what is in there, as somebody does who stands at it. */
+/** Waits until the door of the safe has gone round, and presses the button at it for what is in there. */
 export function takeOut(sim: Sim): SimEvent[] {
   wait(sim, SAFE.bolt + SAFE.swings);
-  const seen = work(sim, 'tideSafe');
-  sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
-  return [...seen, ...sim.events];
+  return work(sim, 'tideSafe');
 }
 export function tell(sim: Sim, count = rightCount(sim.state.seed, 'tidewell')): SimEvent[] {
   sim.step({ ...idleInput(), commands: [{ type: 'report', count }] });

@@ -80,7 +80,7 @@ const [ANYWHERE, GIVES_UP] = [4, 14];
 const NOISE: ReadonlySet<string> = new Set(['step', 'swing', 'crack', 'rummage', 'signal', 'breath', 'swell']);
 
 /** What is said on a page of its own that comes up when it is time. */
-const PAGES: ReadonlySet<Command['type']> = new Set(['next', 'choose', 'seek', 'left', 'return', 'report', 'takeOut'] as const);
+const PAGES: ReadonlySet<Command['type']> = new Set(['next', 'choose', 'seek', 'left', 'return', 'report'] as const);
 
 export class Agent {
   person: Person;

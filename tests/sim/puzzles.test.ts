@@ -30,7 +30,7 @@ const machete = own.gear.find((g) => g.item === 'machete')!;
 const PANELS = ['tidePanel1', 'tidePanel2', 'tidePanel3'] as const;
 const types = (all: { type: string }[]) => all.map((e) => e.type);
 const has = (sim: Sim, item: string) => sim.state.player.pack.some((s) => s.item === item);
-/** Reaches for the machete, wherever the player is: with the button from every side, and with what the page of the safe sends. */
+/** Reaches for the machete, wherever the player is: with the button from every side. */
 function reach(sim: Sim): boolean {
   if (sim.state.player.area !== 'tidewell') goThrough(sim, 'tidewell');
   for (const [dx, dy] of [[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const) {
@@ -38,7 +38,6 @@ function reach(sim: Sim): boolean {
     standAt(sim, machete.x + dx, machete.y + dy);
     hold(sim, 0.3);
     wait(sim, 0.5);
-    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
   }
   return has(sim, 'machete');
 }
@@ -374,7 +373,7 @@ describe('the note of the beacon, when somebody takes power from it', () => {
 });
 
 describe('a closed safe', () => {
-  it('has nothing in it that a full bag would be marked for, and nor has an open one, which says so on its page', () => {
+  it('has nothing in it that a full bag would be marked for, and nor has an open one, which says so to whoever reaches into it', () => {
     const sim = atMouth();
     const [dx, dy] = ([[0, 1], [-1, 1], [1, 1], [0.5, 1.1]] as const).find(([x, y]) => !solidGround(cave, Math.floor(machete.x + x), Math.floor(machete.y + y)))!;
     goThrough(sim, 'tidewell');

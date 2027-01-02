@@ -366,12 +366,10 @@ export class Hands {
     }
   }
 
-  /** One page further at a screen or at the safe: reads on, takes what is in there, turns the dials if they have counted, and goes away otherwise. */
+  /** One page further at a screen: reads on, turns the dials if they have counted, and goes away otherwise. */
   private async answer(): Promise<void> {
-    for (const act of ['on', 'take']) {
-      const button = `.station [data-act="${act}"]`;
-      if (await this.page.locator(button).count()) return this.tap(button);
-    }
+    const on = '.station [data-act="on"]';
+    if (await this.page.locator(on).count()) return this.tap(on);
     const count = (await this.page.locator('.station.count').count()) ? await this.page.evaluate(() => window.__agent.counted()) : null;
     if (!count) return this.tap('.station [data-act="back"]');
     for (const [i, n] of count.entries()) {

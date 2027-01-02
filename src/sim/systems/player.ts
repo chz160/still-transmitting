@@ -28,7 +28,7 @@ import { dodgeWay, isAnimal, isPeaceful, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
-import { openStations, stationJob, useStation } from './puzzles.ts';
+import { inOpenSafe, openStations, reachIn, stationJob, useStation } from './puzzles.ts';
 import { isSeated } from './supper.ts';
 import { openJournal } from './ruins.ts';
 import { startRelay, talkToVale } from './warden.ts';
@@ -241,6 +241,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
   if (t.obstacle) {
     if (t.verb === 'pickup') t.drop.left = true;
     sim.emit({ type: 'refused', why: t.obstacle, ...('item' in t && t.item && { item: t.item }) });
+    if (t.verb === 'station') reachIn(sim, t.station);
     return null;
   }
   if (note(t)) return null;
@@ -322,11 +323,13 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
       break;
     case 'station': {
-      const { seconds } = stationJob(sim, t.station)!;
+      const { seconds, label } = stationJob(sim, t.station)!;
+      const held = label === 'Take' && inOpenSafe(sim, sim.area.cave!.id);
       // The lever is thrown once for each press, and a look is one look. Said again in every tick, its line would begin anew each time and never come up. Only a cloth goes on from one thing to the next.
       if (t.once) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
       if (seconds) p.act = { kind: 'station', t: 0, dur: seconds, done: false, station: t.station };
       else useStation(sim, t.station);
+      if (held) collect(sim, held);
       break;
     }
     case 'enter':

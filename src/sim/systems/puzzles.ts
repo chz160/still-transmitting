@@ -100,7 +100,7 @@ export function safeMoves(sim: Sim, id: CaveId): boolean {
   const gone = sim.state.tick - since;
   return gone >= 0 && gone < Math.round((SAFE.bolt + SAFE.swings) * TICK_RATE);
 }
-/** What can be taken out of the safe of a cave by whoever opens its page: nothing while it is shut or on its way, or once somebody has it. Nobody picks it up from outside. */
+/** What can be taken out of the safe of a cave: nothing while it is shut or on its way, or once somebody has it. The button is for the safe, and not for what stands in it. */
 export const inOpenSafe = (sim: Sim, id: CaveId): Drop | undefined => (gateOpen(sim, id) && !safeMoves(sim, id) ? sim.state.drops.find((d) => d.area === id && inSafe(d)) : undefined);
 
 /** Whether a cave has its power back, and since which tick. */
@@ -224,8 +224,9 @@ export function stationJob(sim: Sim, id: StationId): Job | null {
     case 'tideScreen': return safeMoves(sim, puzzle) ? null : job(powered ? isDone(sim, 'tideCount') : seen || at?.open === true);
     case 'tideSafe':
       if (safeMoves(sim, puzzle)) return null;
-      // Nobody waits for it once the screen asks, which has the same word on its button, until there is something to be had from it.
-      return job(gateOpen(sim, puzzle) ? !inOpenSafe(sim, puzzle) : seen || powered);
+      if (inOpenSafe(sim, puzzle)) return { idle: false, label: 'Take', seconds: 0 };
+      // Nobody waits for it once the screen asks, which has the same word on its button, nor once there is nothing more to be had from it.
+      return job(gateOpen(sim, puzzle) || seen || powered);
     case 'tideBox': return powered ? null : job(seen && !canDo(sim, 'tideLever'));
     case 'cellButton': return powered && doorOf(sim, sim.area.stations.find((s) => s.id === id)!) !== undefined ? job() : null;
     case 'rootBox':
@@ -311,6 +312,15 @@ export function useStation(sim: Sim, id: StationId): void {
     default:
       if (step && job.label !== 'Look') finish(sim, step);
   }
+}
+
+/** Somebody reaches into the safe and has no room for what is in it. What that is they are told the first time, and then not before they take it. */
+export function reachIn(sim: Sim, id: StationId): void {
+  const at = sim.area.stations.find((s) => s.id === id)!;
+  const p = begin(sim, STATIONS[id].puzzle);
+  if (p.noted & NOTED.safe) return;
+  p.noted |= NOTED.safe;
+  sim.emit({ type: 'station', station: id, job: stationJob(sim, id)!.label, x: at.x, y: at.y });
 }
 
 /** What somebody tells the screen that they stand at. */

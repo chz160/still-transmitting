@@ -64,7 +64,7 @@ import { isOpen } from './sim/systems/caves.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed, shutIn } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
-import { gateOpen, inOpenSafe, isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
+import { isDone, poweredAt, thinness } from './sim/systems/puzzles.ts';
 import { findOf, heardFrom, signalHour, withoutRadio } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
@@ -85,7 +85,7 @@ import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
 import { difficultyPage } from './ui/difficulty.ts';
 import { GatheringGlow } from './ui/gathering.ts';
-import { Hud, make, PHASES, refusal } from './ui/hud.ts';
+import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { dress } from './ui/dress.ts';
@@ -98,7 +98,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
-import { bellPage, countPage, lidPage, relieved, relievedPage, safePage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
+import { bellPage, countPage, lidPage, relieved, relievedPage, sayNobody, sayWrong, screenPage } from './ui/station.ts';
 import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
@@ -1144,22 +1144,6 @@ class Game {
     });
     this.autosave();
   }
-  /** What is in the safe. It is taken from here and nowhere else, so nobody has it before they have seen what else is in there. */
-  private openSafe(): void {
-    this.useStation((open) => open(safePage(inOpenSafe(this.sim, 'tidewell')?.item), {
-      take: () => {
-        const events = applyNow(this.sim, [{ type: 'takeOut' }]);
-        const no = events.find((e) => e.type === 'refused');
-        if (no) return this.pages.note(refusal(no.why));
-        // It goes into the bag where that is seen and heard.
-        this.shutNote();
-        this.engine.onEvents(events);
-        this.hud.onEvents(events, findOf(this.sim));
-        this.react(events);
-        this.autosave();
-      },
-    }));
-  }
   /** The desk of the stores, where the newer of two pages is on top. */
   private readDesk(open: (page: string, actions: Record<string, () => void>) => void): void {
     const newer = () => open(screenPage('hughSupper', { does: 'older', says: 'Older' }, SAID.stores), { older: () => open(screenPage('hughTools', { does: 'newer', says: 'Newer' }), { newer }) });
@@ -2092,7 +2076,6 @@ class Game {
         case 'station':
           if (e.station === 'tideScreen') this.useScreen(events.some((o) => o.type === 'solved' && o.step === 'tideAsk'));
           else if (e.station === 'rootBox' && e.job === 'Look') this.useStation((open) => open(lidPage()));
-          else if (e.station === 'tideSafe' && gateOpen(this.sim, 'tidewell')) this.openSafe();
           else if (e.station === 'rootDesk') this.useStation((open) => this.readDesk(open));
           else if (e.station === 'rootTable' && e.job === 'Ring' && !isDone(this.sim, 'rootBell')) this.useBell();
           break;
