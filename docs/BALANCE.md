@@ -480,6 +480,21 @@ What differs between them is how much is shown, and on Easy how many come only t
 - **On Easy 22 % fewer come to watch or to scout, and there are as many raids,** as far as 24 games can tell: 9 or 10 is chance, and so are 41 or 48 evenings with a probe.
 - **A longer pause between visits was tried first** and brought 6 raids instead of 10. Whoever comes is fought, which is heard, so fewer visits also made the Kept less interested. Now what a visit brings comes without it (`brings`). 2.5 a visit was too much (53 evenings with a probe, interest 38), 1.5 is about right.
 - **Health lost goes up and down by a few hundred between two runs that differ in nothing that matters,** because one visit more or less changes everything after it. So 2354 and 2719 on Easy do not mean that it became harder.
+- **Is Easy harder than it was?** The reviewer played 72 games and found 8099 health lost on Easy and 6876 on main, 17 more a game (0.3 to 34), a little more than half of it to boars. So it was measured again on 96 games of 8 days (seeds 1 to 32, 49 to 80, 97 to 128), each once with the rule and once without, which is the same as main game for game:
+
+  | 96 games | Without the rule, as on main | Easy |
+  |---|---:|---:|
+  | Health lost, all | 9927 | 9896 |
+  | to boars | 6104 | 6460 |
+  | to the Kept | 3512 | 3225 |
+  | Animals hunted down | 951 | 1032 |
+  | Charges of boars, and those that hit | 1081, 382 | 1170, 408 |
+  | Hours in a fight | 5.0 | 4.2 |
+  | Hours with one of the Kept within 15 m | 14.8 | 12.0 |
+  | Raids, deaths | 32, 0 | 30, 0 |
+
+  In all nothing changed: 0.3 less a game, give or take 13. The 17 of the reviewer lie at the edge of that and were mostly chance. **What does change is who does it.** With fewer visitors the bot is called away from its hunt less often and brings down 0.8 more animals a game (0.3 to 1.4). Each of them costs as many charges as before, 1.1, and so boars hurt it a little more and the Kept a little less;
+  both of these differences are within chance. Nothing about the boar differs between the three. A person on Easy who hunts more in the quiet will meet more boars too.
 - **Hard costs this bot about 40 % more health than Normal,** and it still does not die: it runs when it is badly hurt, and it eats.
 
 **Whole stories,** the careful one, seeds 1 to 6, with the panels of the Tidewell where they are since #235. All came to the end and nobody died:
@@ -498,7 +513,7 @@ The two long games are both seed 3, and neither has to do with what is shown. On
 
 **The Warden,** 120 fights with the machete on each: 119 won on Easy and on Normal with the same losses, 33 in the mean, and 117 on Hard with 43.
 
-**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. The reviewer played seeds 21 to 80 on Normal: 14, 16 and 18 of each twenty, 48 of 60 in all. CI asks for 26 of 40.
+**Somebody careless,** who sees half of the blows and treats no wound before it is late, 10 days on seeds 21 to 40. Lived: 18 of 20 on Easy, 14 on Normal, 15 on Hard. Played again with #235 it was 16 on Normal. The reviewer played seeds 21 to 80 on Normal: 14, 16 and 18 of each twenty, 48 of 60 in all. On the version that goes to main it was 33 of 40 on seeds 21 to 60 (16 and 17). CI asks for 26 of 40.
 
 The careful one hardly fights by day, so the three are alike for it. CI plays everything on Normal.
 
