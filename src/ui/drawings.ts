@@ -4,16 +4,25 @@
 const AT = { x: 75, y: 30 };
 const TILE = { x: 7.4, y: 3.7, up: 7 };
 
-/** A drawing of a room so many tiles wide and deep. What is in it is drawn between the floor and the walls. */
-function room(w: number, d: number, high: number, inside: (at: (x: number, y: number, up?: number) => string) => string): string {
+type At = (x: number, y: number, up?: number) => string;
+
+/** A drawing of something so many tiles wide and deep. */
+function sketch(w: number, d: number, lines: (at: At) => string): string {
   // The middle of the floor goes into the middle of the drawing.
   const [midX, midY] = [((w - d) / 2) * TILE.x, ((w + d) / 2) * TILE.y];
-  const at = (x: number, y: number, up = 0) => `${(AT.x + (x - y) * TILE.x - midX).toFixed(1)} ${(AT.y + 24 + (x + y) * TILE.y - midY - up * TILE.up).toFixed(1)}`;
-  return `<svg viewBox="0 0 150 88" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M${at(0, d)}L${at(w, d)} ${at(w, 0)}"/><path d="M${at(0, d)}V${at(0, d, high).split(' ')[1]!}L${at(0, 0, high)} ${at(w, 0, high)}V${at(w, 0).split(' ')[1]!}M${at(0, 0, high)}L${at(0, 0)}M${at(0, d)}L${at(0, 0)} ${at(w, 0)}"/>${inside(at)}</svg>`;
+  const at: At = (x, y, up = 0) => `${(AT.x + (x - y) * TILE.x - midX).toFixed(1)} ${(AT.y + 24 + (x + y) * TILE.y - midY - up * TILE.up).toFixed(1)}`;
+  return `<svg viewBox="0 0 150 88" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${lines(at)}</svg>`;
 }
 
-const wave = (at: (x: number, y: number, up?: number) => string, x: number, y: number, up: number) => `M${at(x, y, up)}q3.500 -4 7 0t7 0t7 0`;
+/** A room. What is in it is drawn between the floor and the walls. */
+const room = (w: number, d: number, high: number, inside: (at: At) => string): string => sketch(w, d, (at) =>
+  `<path d="M${at(0, d)}L${at(w, d)} ${at(w, 0)}"/><path d="M${at(0, d)}V${at(0, d, high).split(' ')[1]!}L${at(0, 0, high)} ${at(w, 0, high)}V${at(w, 0).split(' ')[1]!}M${at(0, 0, high)}L${at(0, 0)}M${at(0, d)}L${at(0, 0)} ${at(w, 0)}"/>${inside(at)}`);
+
+/** A way through, open at both ends, where its walls turn off to the sides for so many tiles. */
+const passage = (w: number, d: number, high: number, turn: number): string => sketch(w, d, (at) =>
+  `<path d="M${at(w + turn, d)}L${at(w, d)} ${at(w, 0)} ${at(w + turn, 0)}"/><path d="M${at(-turn, d)}L${at(0, d)} ${at(0, 0)}V${at(0, 0, high).split(' ')[1]!}M${at(-turn, 0, high)}L${at(0, 0, high)} ${at(0, d, high)} ${at(-turn, d, high)}M${at(0, d)}V${at(0, d, high).split(' ')[1]!}"/>`);
+
+const wave = (at: At, x: number, y: number, up: number) => `M${at(x, y, up)}q3.500 -4 7 0t7 0t7 0`;
 
 /** By the digit of the room in the plan of the Tidewell (`ROUND.rooms`). `name` is for whoever has the page read to them. */
 export const ROOM_DRAWINGS: Record<number, { name: string; svg: string }> = {
@@ -24,7 +33,7 @@ export const ROOM_DRAWINGS: Record<number, { name: string; svg: string }> = {
       return `<ellipse fill="currentColor" fill-opacity=".28" cx="${x}" cy="${y}" rx="27" ry="12"/><path d="M${Number(x) - 15} ${Number(y) - 1}q3.500 -3.500 7 0t7 0M${Number(x) - 1} ${Number(y) + 5}q3.500 -3.500 7 0t7 0"/>`;
     }),
   },
-  5: { name: 'Long room', svg: room(3, 11, 2.6, () => '') },
+  5: { name: 'Long room', svg: passage(2, 12, 2.2, 1.5) },
   7: {
     name: 'Room under water',
     svg: room(8, 7, 2.6, (at) => `<path fill="currentColor" fill-opacity=".28" d="M${at(0, 0, 1)}L${at(8, 0, 1)} ${at(8, 7, 1)} ${at(0, 7, 1)}z"/><path d="M${at(8, 0)}L${at(8, 0, 1)}M${at(8, 7)}L${at(8, 7, 1)}M${at(0, 7)}L${at(0, 7, 1)}"/><path d="${wave(at, 2, 2.5, 1)}${wave(at, 5.5, 3.2, 1)}${wave(at, 3, 6, 1)}"/>`),

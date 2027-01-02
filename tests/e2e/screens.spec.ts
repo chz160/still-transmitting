@@ -53,6 +53,19 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_S
   }
 }
 
+/** What has no tap of its own is not looked at above, and a number between two arrows can go under them. */
+for (const [width, height] of [[568, 260], [667, 375], [700, 340], [740, 360], [844, 390], [915, 412]] as const) {
+  test(`the question of the screen: at ${width}x${height} no arrow lies on a number`, async ({ page }) => {
+    await stage(page, width, height, NOTCH, WIDE);
+    await show(page, PUZZLE_SCREENS.find((s) => s.name === 'the question of the screen')!, { lessFlash: true });
+    const under = await page.locator('.dial').evaluateAll((dials) => dials.flatMap((d) => {
+      const n = d.querySelector('output')!.getBoundingClientRect();
+      return [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).map((b) => Math.min(b.right, n.right) - Math.max(b.left, n.left) > 1 && Math.min(b.bottom, n.bottom) - Math.max(b.top, n.top) > 1);
+    }));
+    expect(under).toEqual(Array(6).fill(false));
+  });
+}
+
 /** What each of the prompts puts its ring around. */
 const POINTED: Record<Points, string> = { stick: '.stick.hint', action: '[data-b=action]', rotate: '[data-b=rotate]', bag: '[data-b=bag]', place: '[data-b=place]' };
 /** From the rim of the cross to the rim of what the words ask for, in CSS px: as much as a whole target for a thumb. */
@@ -79,9 +92,9 @@ for (const [width, height, inset, font] of [[740, 360, NOTCH, ''], [740, 360, NO
   });
 }
 
-/** From 660 px on most pages have room for the wide layout, and that of the three numbers only from 680: in between its dials lay on top of each other. */
+/** From 660 px on most pages have room for the wide layout, and that of the three numbers only from 740: in between its dials lay on top of each other. */
 test('the pages of the stations fit where the narrow layout ends, for either hand and in a wide font', async ({ page }) => {
-  for (const width of [660, 661, 668, 675, 680, 681, 700]) {
+  for (const width of [660, 661, 668, 675, 680, 681, 700, 720, 739, 740]) {
     await stage(page, width, 340, NOTCH, WIDE);
     for (const screen of PUZZLE_SCREENS.filter((s) => s.sees?.startsWith('.station'))) {
       await show(page, screen);

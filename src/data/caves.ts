@@ -33,6 +33,8 @@ export interface CavePlan {
 
 /** Colours of one cave. Three tones for what is seen from above, one for the sides. */
 export interface CaveLook {
+  /** A room that is under water, by its digit: so many metres lower than what leads to it, and with so much water over its floor. It only looks like that (`render/sunk.ts`). */
+  sunk?: { room: number; by: number; water: number };
   floor: { top: readonly [number, number, number]; side: number; /** In a doorway. */ worn: number };
   rock: { top: readonly [number, number, number]; side: number };
   /** The ground of its hazard. It has a shape of its own as well, so nobody has to go by the colour. */
@@ -129,6 +131,7 @@ export const CAVES: Record<CaveId, CavePlan> = {
     ],
     // Wet, with the green of what grows below the tide line.
     look: {
+      sunk: { room: 7, by: 0.5, water: 0.2 },
       floor: { top: [0x56625f, 0x4d5957, 0x616d69], side: 0x434d4c, worn: 0x93a19a }, rock: { top: [0x262b2e, 0x23282b, 0x2c3235], side: 0x46524f },
       sky: 0x8ea6c0, ground: 0x4a4540, ambient: 1.35, dark: 0x030405,
     },

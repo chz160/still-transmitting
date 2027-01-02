@@ -21,17 +21,13 @@ import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
 import { flashes } from './flashes.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
+import { groundY } from './sunk.ts';
 import { spoonAt, strokeOf } from './supper.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
 import { dress, SHOWN, wornGeometry } from './models/worn.ts';
 
-/** Smooth ground height, so that steps are walked up rather than jumped. */
-export function groundY(a: Area, x: number, y: number): number {
-  const tx = Math.max(0, Math.min(a.w - 1, Math.floor(x)));
-  const ty = Math.max(0, Math.min(a.h - 1, Math.floor(y)));
-  return a.height[ty * a.w + tx]! / 2;
-}
+export { groundY };
 
 /** How far a struck figure is still jerked aside, 0 to 1. */
 export const flinch = (sinceHit: number): number => Math.max(0, 1 - sinceHit / 0.16);

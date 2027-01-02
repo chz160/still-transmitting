@@ -4,8 +4,8 @@ import { BLOWS } from '../data/warden.ts';
 import type { Sim } from '../sim/sim.ts';
 import { blowDue, blowOf, laneOf } from '../sim/systems/warden.ts';
 import type { Kept, SimEvent } from '../sim/types.ts';
-import { groundY } from './actors.ts';
 import { flashes } from './flashes.ts';
+import { lieY } from './sunk.ts';
 
 /** The line, light inside of dark so that it stands out on rock and in the light of the root alike, and what fills it. */
 const LIGHT = 0xfff1c4;
@@ -142,6 +142,6 @@ export class BlowMark {
     const margin = 0.2;
     this.mesh.scale.set((lane ? mark.long : mark.reach * 2) + margin, 1, mark.reach * 2 + margin);
     this.mesh.rotation.y = -mark.facing;
-    this.mesh.position.set(mark.x + Math.cos(mark.facing) * half, groundY(sim.area, mark.x, mark.y) + 0.05, mark.y + Math.sin(mark.facing) * half);
+    this.mesh.position.set(mark.x + Math.cos(mark.facing) * half, lieY(sim.area, mark.x, mark.y) + 0.05, mark.y + Math.sin(mark.facing) * half);
   }
 }

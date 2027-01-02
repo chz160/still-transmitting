@@ -1197,6 +1197,15 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Nothing can be done at the safe until its door has gone round,** or a thumb that taps on after the answer would have the machete before the door had moved. Whether the door is still on its way is for the simulation to know (`safeMoves`), by the tick of the last step, so nothing new is saved.
 - **One seed in `bot-caves.test.ts` was changed.** In the Tidewell 3 of 120 games went home to rest first and now 4 do, not the same ones, and 21 is one of them.
 
+## The room under water (#241)
+
+- **The water over the floor of the drowned room is drawn and nothing else.** Wading is slow, and some of the ones in there hear. With real water the lantern would have become harder to get, and every saved game would have had another map of the cave. The pool that was there before is as it was: it slows to 60 %. So it is clearly darker than the water beside it (about 2 to 1 by torch, by lamps and without light; 1.1 at first), or somebody who flees would not see why they get slow.
+- **Half a metre lower, twenty centimetres of water.** So deep it is clearly below its two ways in, and the water still holds up what lies there so far that the rock in front hides none of it that it did not hide before, from all four sides (`tests/unit/sunk.test.ts`).
+- **Steps in there sound like steps in the pool,** and are no louder than before. Nobody is heard from farther off in water, neither here nor in the pool, so the sound promises nothing that is not so. Only the sound goes by what is seen (`partsOf`).
+- **Low things lie at the surface,** found or to be harvested, as if on a stone below it. On the floor the wreckage by the east wall was under water but for a few pixels, and it gives scrap.
+- **The drawing of the long room** is open at both ends, where its walls turn away. The other two and everything else on the screen stay as vague as they were, as Noah wants it: no lamps.
+- **The arrows beside a number make room for it.** On phones of about 740 to 850 px with a notch they had lain on it. Below 740 px there is no room for both in one row, so the number stands above its arrows there, as it did up to 680.
+
 ## A line that was weak once (#243)
 - **What the contrast test finds weak is measured a second time, and fails all the same.** One line was weak once in CI, on a page that had not changed, and the pictures it was measured by were gone. Now all four are in the report, with both ratios. Trying again until it passes would have hidden a fault that comes and goes, and a player may see one of those.
 - The cause is not known. A browser that is given too little graphics memory leaves pieces out of its picture, and words in them measure 1.0 to 1.3 on a page that is right. That shows that the picture can be wrong, and not that it was so here: other lines went than the one in CI.

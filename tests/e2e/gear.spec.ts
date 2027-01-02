@@ -56,7 +56,8 @@ async function dressing(page: Page): Promise<void> {
         // Long enough for it to have turned round. Only the last of these is drawn.
         s.draw(false);
         window.__frames(8, 200);
-        // Nothing breathes: each picture is of the same moment.
+        // Nothing breathes, and the water around the feet does not move on: each picture is of the same moment.
+        Object.assign(engine, { time: 60 });
         Object.assign((engine as unknown as { player: { pose: { time: number } } }).player.pose, { time: 0 });
         s.draw(true);
         const { frame } = info.render;

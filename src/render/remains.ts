@@ -10,6 +10,7 @@ import { lostPackGeometry, openedPackGeometry } from './models/caves.ts';
 import { journalGeometry, markerGeometry, shroudGeometry, sproutGeometry, SPROUTS } from './models/ruins.ts';
 import { once } from './models/once.ts';
 import type { Part } from './voxel.ts';
+import { lieY } from './sunk.ts';
 
 const packGeometry = () => once('lost pack', lostPackGeometry);
 const openedGeometry = () => once('opened pack', openedPackGeometry);
@@ -57,7 +58,7 @@ export class Remains {
     const { area, state } = sim;
     const out: Part[] = [];
     const put = (geometry: BufferGeometry, x: number, y: number, quarters: number): Outlined => {
-      const at = { x, y: groundY(area, x, y), z: y };
+      const at = { x, y: lieY(area, x, y), z: y };
       out.push({ geometry, ...at, quarters, casts: true });
       return { geometry, matrix: new Matrix4().makeRotationY((-quarters * Math.PI) / 2).setPosition(at.x, at.y, at.z) };
     };

@@ -5,7 +5,8 @@ import type { Sim } from '../../sim/sim.ts';
 import { middleOf } from '../../sim/systems/structures.ts';
 import type { Point } from '../../sim/path.ts';
 import type { Drop, Structure } from '../../sim/types.ts';
-import { heightAt, type Area } from '../../sim/world/area.ts';
+import { type Area } from '../../sim/world/area.ts';
+import { groundY, lieY } from '../sunk.ts';
 import { toPlace } from '../../sim/world/island.ts';
 import { COVER_REACH, wayToCamera, type Bulk } from '../cover.ts';
 import { ELEVATION } from '../direction.ts';
@@ -65,9 +66,9 @@ const COVERED = 0.3;
 export function viewOf(sim: Sim, area: Area, middle: Point, round: number, turn: number): number {
   const pieces = sim.state.structures.filter((s) => s.area === area.id).map(middleOf).filter((o) => Math.hypot(o.x - middle.x, o.y - middle.y) < round);
   // Without a camp it is about what lies there: the body and the book, each beside the middle.
-  const spots = pieces.length ? pieces.map(({ x, y }) => new Vector3(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2 + LOW.up, y)) : lowOn(middle.x, heightAt(area, Math.floor(middle.x), Math.floor(middle.y)) / 2, middle.y, BODY);
+  const spots = pieces.length ? pieces.map(({ x, y }) => new Vector3(x, groundY(area, x, y) + LOW.up, y)) : lowOn(middle.x, groundY(area, middle.x, middle.y), middle.y, BODY);
   const bulks = area.places.filter((p) => toPlace(p, middle.x, middle.y) < COVER_REACH + round)
-    .map((p): Bulk => ({ x: p.x - p.half.x, y: heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2, z: p.y - p.half.y, block: LANDMARK_BLOCK, vox: landmarkModel(p.id).vox }));
+    .map((p): Bulk => ({ x: p.x - p.half.x, y: groundY(area, p.x, p.y), z: p.y - p.half.y, block: LANDMARK_BLOCK, vox: landmarkModel(p.id).vox }));
   let [best, least] = [turn, Infinity];
   for (const quarters of [0, 1, -1, 2]) {
     const to = turn + (quarters * Math.PI) / 2;
@@ -206,7 +207,7 @@ export class Plot {
   /** The ground at a place, counted from the middle, in metres. */
   floor(x: number, z: number): number {
     const { area, middle } = this;
-    return heightAt(area, Math.floor(middle.x + x), Math.floor(middle.y + z)) / 2;
+    return groundY(area, middle.x + x, middle.y + z);
   }
 
   /** Puts up everything that is built and everything that lies there, as it is and as it will be. */
@@ -226,13 +227,13 @@ export class Plot {
       if (!near(x, y)) continue;
       for (const t of inside(x, y) ? tilesOf(before, area, s) : []) {
         const [tx, tz] = [(t % area.w) + 0.5, Math.floor(t / area.w) + 0.5];
-        const floor = heightAt(area, s.x, s.y) / 2;
+        const floor = groundY(area, s.x, s.y);
         this.wanted.push(...lowOn(tx, floor, tz), new Vector3(tx, floor + HIGH, tz));
       }
       const now = dressOf(before, s);
       const matrix = standing(area, s, now.lean);
-      if (now.burns) flames.push(new Matrix4().makeScale(1.05, 1.05, 1.05).setPosition(x, heightAt(area, s.x, s.y) / 2 + (s.kind === 'standingTorch' ? 1.6 : 0.2), y));
-      this.spots.set(`piece ${s.id}`, new Vector3(x - middle.x, heightAt(area, s.x, s.y) / 2 + 0.5, y - middle.y));
+      if (now.burns) flames.push(new Matrix4().makeScale(1.05, 1.05, 1.05).setPosition(x, groundY(area, s.x, s.y) + (s.kind === 'standingTorch' ? 1.6 : 0.2), y));
+      this.spots.set(`piece ${s.id}`, new Vector3(x - middle.x, groundY(area, s.x, s.y) + 0.5, y - middle.y));
       if (at === null) {
         put(structureGeometry(now.look), still(matrix));
         continue;
@@ -310,7 +311,7 @@ export class Plot {
     const wereThere = new Map(loose(before).map((d) => [d.id, d]));
     const lie: Part[] = [];
     for (const d of loose(after)) {
-      const at = { x: d.x, y: heightAt(area, Math.floor(d.x), Math.floor(d.y)) / 2, z: d.y };
+      const at = { x: d.x, y: lieY(area, d.x, d.y), z: d.y };
       if (inside(d.x, d.y)) this.wanted.push(...lowOn(at.x, at.y, at.z));
       if (wereThere.delete(d.id)) {
         lie.push({ geometry: dropGeometry(d.item), ...at, quarters: 0, turn: dropTurn(d.id), casts: true });
@@ -342,7 +343,7 @@ export class Plot {
     }
     for (const p of this.places) {
       const mesh = new Mesh(landmarkGeometry(p.id), this.blocks);
-      mesh.position.set(p.x, heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2, p.y);
+      mesh.position.set(p.x, groundY(area, p.x, p.y), p.y);
       mesh.castShadow = mesh.receiveShadow = true;
       castPart(mesh);
       this.root.add(mesh);
@@ -422,11 +423,11 @@ export class Plot {
 
 const nameOf = (p: Part) => `${p.geometry.id} ${p.x} ${p.z}`;
 
-const layAt = (area: Area, { id, x, y }: Drop): Matrix4 => new Matrix4().makeRotationY(dropTurn(id)).setPosition(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2, y);
+const layAt = (area: Area, { id, x, y }: Drop): Matrix4 => new Matrix4().makeRotationY(dropTurn(id)).setPosition(x, lieY(area, x, y), y);
 
 function standing(area: Area, s: Structure, lean: readonly [number, number]): Matrix4 {
   const { x, y } = middleOf(s);
-  const m = new Matrix4().makeRotationY((-s.rot * Math.PI) / 2).setPosition(x, heightAt(area, s.x, s.y) / 2, y);
+  const m = new Matrix4().makeRotationY((-s.rot * Math.PI) / 2).setPosition(x, groundY(area, s.x, s.y), y);
   m.elements[4] = lean[0];
   m.elements[6] = lean[1];
   return m;
