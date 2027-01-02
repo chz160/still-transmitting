@@ -52,8 +52,6 @@ export type Command =
   | { type: 'report'; count: number[] }
   /** The bell on the long table, by the four strokes that somebody has given it: long or short. */
   | { type: 'ring'; rhythm: boolean[] }
-  /** Takes what is in the safe that they stand at. */
-  | { type: 'takeOut' }
   /** The choice at the root, which is made once in a game (`ending.ts`). */
   | { type: 'choose'; end: EndId }
   /** They want to be led to the modulator. */
@@ -619,7 +617,7 @@ export interface PuzzleState {
   /** Seconds of play since the last step, as `HINT_AFTER` counts them, and the day on which somebody was last at a station. */
   idle: number;
   day: number;
-  /** What somebody has looked at, as bits. In the Tidewell one for each lamp since it burns, in the order in which they come on. In the Rootcellar what `NOTED` says. */
+  /** What somebody has looked at, as bits. In the Tidewell one for each lamp since it burns, in the order in which they come on. All else is in `NOTED`. */
   noted: number;
   /** What it guards stands open, whatever the steps say: it did in a game from before there were puzzles. */
   open: boolean;

@@ -363,11 +363,10 @@ describe('the machete and the lantern', () => {
     const sim = inside();
     openSafe(sim);
     for (const { x, y } of own.gear) {
-      // In front of it, and not before its room can be seen: one of them is in a safe, and is taken on its page, which a press opens.
+      // In front of it, and not before its room can be seen: one of them is in a safe, and takes a press.
       standAt(sim, x - 0.2, y + 1);
       run(sim, 0.1);
       run(sim, 1, press);
-      run(sim, 1 / 30, { commands: [{ type: 'takeOut' }] });
     }
     expect(have(sim)).toBe(2);
     return sim;
@@ -384,11 +383,10 @@ describe('the machete and the lantern', () => {
     expect(sim.state.drops).toHaveLength(2);
     openSafe(sim);
     for (const { x, y } of own.gear) {
-      // In front of it, and not before its room can be seen: one of them is in a safe, and is taken on its page, which a press opens.
+      // In front of it, and not before its room can be seen: one of them is in a safe, and takes a press.
       standAt(sim, x - 0.2, y + 1);
       run(sim, 0.1);
       run(sim, 1, press);
-      run(sim, 1 / 30, { commands: [{ type: 'takeOut' }] });
     }
     expect(have(sim)).toBe(2);
     for (let i = 0; i < 4; i++) goThrough(sim, 'tidewell');
@@ -450,7 +448,6 @@ describe('the machete and the lantern', () => {
       standAt(sim, there.x + 0.5, there.y);
       run(sim, 0.2);
       run(sim, 1, press);
-      run(sim, 1 / 30, { commands: [{ type: 'takeOut' }] });
     }
     expect(have(sim)).toBe(2);
     // Taken with both in the bag: they are in the heap before the cell.

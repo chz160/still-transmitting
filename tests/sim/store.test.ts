@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Senses } from '../../src/bot/view.ts';
 import { CAVE_DECOR, CAVES, DECOR } from '../../src/data/caves.ts';
-import { PUZZLE_LINES, SAID, STATIONS, SAFE } from '../../src/data/puzzles.ts';
+import { NOTED, PUZZLE_LINES, SAFE, SAID, STATIONS } from '../../src/data/puzzles.ts';
 import { PLAYER } from '../../src/data/tuning.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { openSave, seal, sumOf } from '../../src/sim/save.ts';
@@ -112,21 +112,21 @@ describe('the safe', () => {
     solve(sim);
     expect(gateOpen(sim, 'tidewell')).toBe(true);
     standAt(sim, home.x, home.y + 0.95);
-    // Nobody has it in their bag before they have seen it, neither by standing there nor by the press that opens the page.
+    // Nobody has it in their bag before they have seen it, by standing there. The button is for the safe and not for the blade in it.
     wait(sim, 2);
     expect(has(sim)).toBe(false);
     expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe' });
-    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: false });
-    for (let i = 0; i < 5; i++) hold(sim, 0.2);
-    expect(has(sim)).toBe(false);
-    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
-    expect(sim.events).toContainEqual(expect.objectContaining({ type: 'pickup', item: 'machete', n: 1 }));
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Take', idle: false });
+    // One press has it, and a thumb that stays down does no more than that.
+    const all = hold(sim, 2);
+    expect(all.filter((e) => e.type === 'station')).toEqual([expect.objectContaining({ station: 'tideSafe', job: 'Take' })]);
+    expect(all.filter((e) => e.type === 'pickup')).toEqual([expect.objectContaining({ item: 'machete', n: 1 })]);
     expect(has(sim)).toBe(true);
     wait(sim, 0.5);
     expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe' });
     // There is still something to be seen in it, which nobody waits for, and nothing more to take.
     expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: true });
-    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
+    expect(hold(sim, 0.3)).toContainEqual(expect.objectContaining({ type: 'station', station: 'tideSafe', job: 'Look' }));
     expect(sim.state.player.pack.filter((s) => s.item === 'machete')).toHaveLength(1);
     // Whoever puts it down has it on the ground like everything else.
     sim.step({ ...idleInput(), commands: [{ type: 'drop', item: 'machete', count: 1 }] });
@@ -149,7 +149,7 @@ describe('the safe', () => {
       expect(stationJob(s, 'tideScreen')).toBeNull();
       expect(s.area.stations.some((o) => o.id === 'tideSafe' && openStations(s).some((j) => j.id === o.id))).toBe(false);
       expect(pickTarget(s)).not.toMatchObject({ verb: 'pickup' });
-      sim.step({ ...idleInput(), action: i % 6 < 3, commands: [{ type: 'takeOut' }] });
+      sim.step({ ...idleInput(), action: i % 6 < 3 });
       expect(has(sim), `tick ${i}`).toBe(false);
     }
     wait(sim, 0.2);
@@ -206,18 +206,43 @@ describe('the safe', () => {
     wait(sim, SAFE.bolt + SAFE.swings);
     standAt(sim, home.x, home.y + 0.95);
     wait(sim, 0.1);
-    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Look', idle: false });
+    expect(stationJob(sim, 'tideSafe')).toMatchObject({ label: 'Take', idle: false });
     takeOut(sim);
     expect(has(sim)).toBe(true);
   });
 
-  it('gives nothing to anybody who is not there', () => {
-    const sim = atMouth();
-    solve(sim);
-    wait(sim, 3);
-    standAt(sim, home.x - 5, home.y + 2);
-    sim.step({ ...idleInput(), commands: [{ type: 'takeOut' }] });
-    expect(has(sim)).toBe(false);
+  it('gives nothing to a thumb that went down before its door had gone round, for as long as that stays there', () => {
+    const sim = answered();
+    for (let i = 0; i < 90; i++) {
+      sim.step({ ...idleInput(), action: true });
+      expect(has(sim), `tick ${i}`).toBe(false);
+      expect(sim.events.some((e) => e.type === 'station')).toBe(false);
+    }
+    expect(safeMoves(sim, 'tidewell')).toBe(false);
+    wait(sim, 0.1);
+    hold(sim, 0.1);
+    expect(has(sim)).toBe(true);
+  });
+  it('keeps what is in it from a full bag and says why, and tells once what that is', () => {
+    const sim = answered();
+    wait(sim, 2);
+    const { player: p } = sim.state;
+    p.pack = Array.from({ length: packSize(p) }, () => ({ item: 'stoneAxe' as const, n: 1 }));
+    expect(pickTarget(sim)).toMatchObject({ verb: 'station', station: 'tideSafe', obstacle: 'bagFull' });
+    const all = hold(sim, 1);
+    expect(all.filter((e) => e.type === 'refused')).toEqual([{ type: 'refused', why: 'bagFull' }]);
+    expect(all.filter((e) => e.type === 'station')).toEqual([expect.objectContaining({ station: 'tideSafe', job: 'Take' })]);
+    wait(sim, 0.1);
+    const again = hold(sim, 1);
+    expect(again.filter((e) => e.type === 'refused')).toHaveLength(1);
+    expect(again.some((e) => e.type === 'station')).toBe(false);
+    // That is kept beside the lamps that somebody has looked at, and is none of them.
+    expect(NOTED.safe).toBeGreaterThan(1 << (cave.cave!.round.length - 1));
+    expect(inOpenSafe(sim, 'tidewell')).toMatchObject({ x: home.x, y: home.y });
+    p.pack.pop();
+    wait(sim, 0.1);
+    expect(hold(sim, 0.1)).toContainEqual(expect.objectContaining({ type: 'station', job: 'Take' }));
+    expect(has(sim)).toBe(true);
   });
 
   it('opens before somebody\'s eyes only once: not for whoever found it open', () => {

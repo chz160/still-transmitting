@@ -56,19 +56,3 @@ export const LID_DRAWING = `<svg viewBox="0 0 220 120" fill="none" stroke="curre
   <path d="M138 62h12m-5-5 6 5-6 5"/>
   ${[0, 1, 2].map((k) => `<path d="M${162 + k * 20} 44h13v36h-13zM${168.5 + k * 20} 52v9M${165.5 + k * 20} 71h6"/>`).join('')}
 </svg>`;
-
-/** A rifle that stands on its butt, with its top at the top of the drawing. What was steel is rust, in flakes, and the wood has gone grey. */
-const RIFLE = `<path fill="#6e5a48" d="M-7 126 -5 84h11l3 42z"/><path fill="#54443a" d="M2 126 3 84h3l3 42z"/><path fill="#a85428" d="M-4 90v-26h9v26zM-2 64V4h5v60z"/><path fill="#7c3517" d="M1.500 64V4H3v60zM5 82h6v-7H9v4H5z"/><path fill="#d17a3c" d="M-2 12h3v7h-3zM-2 33h2v9h-2zM-1 52h3v5h-3zM-4 69h4v6h-4zM0 80h4v5H0z"/><path fill="#4b2413" d="M1 24h2v5H1zM-2 46h2v4h-2zM1 72h4v4H1z"/>`;
-
-/** The open safe from the front. With `all` the one thing in it that somebody has looked after is there as well, as bright as nothing around it. */
-export const safeDrawing = (all: boolean): string => `<svg viewBox="54 0 256 180" stroke-linejoin="round" aria-hidden="true">
-  <path fill="#3f5a4d" d="M58 4h184v172H58z"/><path fill="#557565" d="M58 4h184v6H58z"/><path fill="#0b0f0e" d="M68 14h164v152H68z"/><path fill="#1c2421" d="M68 158h164v8H68zM68 14h5v144h-5z"/>
-  <path fill="#35493f" d="m242 4 64 10v156l-64 6z"/><path fill="#47604f" d="m242 4 64 10v5L242 10z"/><path fill="#26352d" d="m249 16 50 8v138l-50 6z"/>
-  <path fill="#d8d2b8" d="m257 44 32 4v52l-32 1z"/><path stroke="#4a4638" stroke-width="3" d="m262 55 21 2.500M262 65l15 1.500M262 75l21 1M262 85h13"/>
-  <path fill="#2f3b36" d="M73 44h159v6H73z"/>
-  <g transform="translate(92 30)">${RIFLE}</g><g transform="translate(122 30)">${RIFLE}</g>
-  <g transform="translate(153 44) rotate(6)"><path fill="#a85428" d="M-2 113V2h5v111z"/><path fill="#7c3517" d="M1.500 113V2H3v111z"/><path fill="#d17a3c" d="M-2 16h3v8h-3zM-1 44h3v8h-3zM-2 72h3v6h-3z"/></g>
-  <g transform="translate(118 151) rotate(-86)"><path fill="#6e5a48" d="M-6 46-4 8H7l3 38z"/><path fill="#a85428" d="M-3 8V-6h8V8z"/></g><path fill="#a85428" d="M170 156h9v4h-9zM183 153h5v5h-5zM74 155h7v4h-7z"/>
-  ${all ? `<path fill="#8c8450" d="m180 158 6-74 42-4v78z"/><path fill="#a59c63" d="m186 84 13-2-5 76h-14zM214 81l14-1v30z"/><path fill="#6c6539" d="m199 82 4 76h-9z"/>
-  <path fill="#1d1a17" d="M200 154v-34h12v34l-3 3h-6z"/><path fill="#c9a55c" d="M204 126h4v4h-4zM204 143h4v4h-4z"/><path fill="#8d9a9b" d="M198 116h16v5h-16z"/><path fill="#eef5f4" d="M200 116V34l5-8c8 8 11 20 11 34l-3 56z"/><path fill="#b9c8c9" d="M200 116V34l5-8v90z"/><path fill="#fff" d="M208 40h2v40h-2z"/>` : `<path fill="#8c8450" d="m182 158 8-10 20 3 18-4v11z"/><path fill="#a59c63" d="m190 148 20 3-8 7h-14z"/>`}
-</svg>`;

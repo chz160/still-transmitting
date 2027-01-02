@@ -478,14 +478,18 @@ test.describe('what is shown', () => {
       };
       const clear = { low: from(low), high: from(high) };
       g.setWeather('fog');
-      const [fog] = from(low);
+      const fog = { low: from(low), high: from(high) };
       g.setWeather('clear');
-      return { ...clear, fog };
+      return { clear, fog };
     }), DIFFICULTIES);
     // What has power again is marked on Normal still, and is then heard as on Easy.
     const heard = (tread: boolean, surge: boolean, signal: boolean, mains: boolean) => Object.entries({ tread, surge, signal, mains }).map(([name, behind]) => `${name}: ${behind ? 'behind' : 'plain'}`);
-    // Fog takes the side of it on all of them.
-    expect(seen).toEqual(DIFFICULTIES.map((d) => ({ low: heard(d !== 'easy', d !== 'easy', d !== 'easy', !SHOWN.landmark[d]), high: heard(false, false, false, false), fog: 'tread: lost in fog' })));
+    // Fog takes the side of the steps on all of them. What is heard through it keeps its own, and is as dull from behind as in clear weather.
+    const lost = ([, ...rest]: string[]) => ['tread: lost in fog', ...rest];
+    expect(seen).toEqual(DIFFICULTIES.map((d) => {
+      const [low, high] = [heard(d !== 'easy', d !== 'easy', d !== 'easy', !SHOWN.landmark[d]), heard(false, false, false, false)];
+      return { clear: { low, high }, fog: { low: lost(low), high: lost(high) } };
+    }));
   });
 
   test('the journal says that reading the goal brings the signal again where there is no arrow to it, and it does', async ({ page }) => {

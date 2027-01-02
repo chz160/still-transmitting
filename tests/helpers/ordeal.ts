@@ -225,10 +225,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
         // The thumb comes up first.
         run(sim, 0.4);
         turnTo(item, at, now);
-        // What is in a safe is taken on the page that the press opens.
-        let page = false;
-        until(sim, 3, () => bag().has(item) || (page = sim.events.some((e) => e.type === 'station' && e.station === 'tideSafe') && inOpenSafe(sim, 'tidewell')?.item === item), tapping);
-        if (page) send({ type: 'takeOut' });
+        until(sim, 3, () => bag().has(item), tapping);
       }
     }
     if (bag().has(item)) return note('gather', `${item} (${now.in}, ${now.area})`);

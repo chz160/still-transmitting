@@ -6,9 +6,8 @@ import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { LAST_CAVE } from '../../data/story.ts';
-import { GATES } from '../../data/puzzles.ts';
 import { PLACE, PLAYER, TICK_RATE } from '../../data/tuning.ts';
-import { fits, keyTo } from '../../sim/pack.ts';
+import { keyTo } from '../../sim/pack.ts';
 import type { Point } from '../../sim/path.ts';
 import { staysThere } from '../../sim/systems/capture.ts';
 import { G } from '../../sim/world/area.ts';
@@ -169,9 +168,7 @@ export class Escape implements Layer {
     const safe = v.stations.find((s) => s.id === 'tideSafe');
     if (safe?.wants) this.spotted.set('safe', { x: safe.x, y: safe.y, why: 'goes to the open safe' });
     const t = v.target;
-    // The page is open from the press until something is taken.
-    if (safe?.wants && v.hands.laid === 'tideSafe') return { why: 'takes what is in the safe', commands: [{ type: 'takeOut' }] };
-    if (safe?.wants && t?.verb === 'station' && t.station === 'tideSafe') return fits(v.me, GATES.tidewell!.gear) ? m.press(t, 'looks into the safe') : makeRoom(m);
+    if (safe?.wants && t?.verb === 'station' && t.station === 'tideSafe') return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, 'takes what is in the safe');
     if (t?.verb === 'pickup' && ITEMS[t.drop.item].required) return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, `takes the ${t.drop.item}`);
     if (t?.verb === 'look' && v.clues.some((c) => c.x === t.x && c.y === t.y)) return { why: 'looks at what stands there', action: !m.held };
     const away = (at: Point) => Math.hypot(at.x - v.me.x, at.y - v.me.y);

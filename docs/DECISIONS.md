@@ -1193,8 +1193,9 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **The room was built around what stood in it,** and not the other way round: the rock has come closer, and nothing that a saved game knows by its place has moved. So there is no new save version, and nobody who has begun the puzzle has to do any of it again.
 - **Furniture of the expedition is painted, straight and at the walls,** so that it is told from what can be taken. It is solid and lower than what would hide somebody.
 - **What is locked up is not named before it is open,** not on the button, in the journal, on the map or by the bot. More about it is in `docs/PUZZLES.md`, section 15, which tells how the puzzle goes.
-- **What is in the safe is shown on a page and taken there** (`safePage`, the command `takeOut`). First it could be picked up in the world. A thumb that went on tapping after the answer had it before the door had moved, and nobody could make out the rifles. Whether the door is still on its way is for the simulation to know (`safeMoves`), by the tick of the last step, so nothing new is saved.
-- **Two seeds in `bot-caves.test.ts` were changed.** In the Tidewell 3 of 120 games went home to rest first and now 4 do, and in the Rootcellar, where nothing has changed, 4 of 120. They are not the same ones each time.
+- **What is in the safe is taken with one press at the safe, and a line tells of the rifles** (Noah). For a while a page with a large drawing of the open safe came instead, because the rifles can hardly be made out in the room. Noah found it too far from the tone of the rest of the game, and not needed: "Just interacting with the safe should give you the machete."
+- **Nothing can be done at the safe until its door has gone round,** or a thumb that taps on after the answer would have the machete before the door had moved. Whether the door is still on its way is for the simulation to know (`safeMoves`), by the tick of the last step, so nothing new is saved.
+- **One seed in `bot-caves.test.ts` was changed.** In the Tidewell 3 of 120 games went home to rest first and now 4 do, not the same ones, and 21 is one of them.
 
 ## The room under water (#241)
 

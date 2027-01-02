@@ -141,8 +141,8 @@ export const ROUND = {
   noted: 8,
 };
 
-/** How the safe opens, in seconds: the bolt, then the door, which goes round to so many degrees. Until it has, there is nothing to do at it: a thumb that taps on would have all of it behind them unseen. */
-export const SAFE = { bolt: 0.35, swings: 1.3, to: 172 };
+/** How the safe opens, in seconds: the bolt, then the door, which goes round to so many degrees. Until it has, there is nothing to do at it: a thumb that taps on would have all of it behind them unseen. What is said of it then stays for so many milliseconds. */
+export const SAFE = { bolt: 0.35, swings: 1.3, to: 172, reads: 6500 };
 
 /** The beacon's note gets thin when somebody takes power from it. */
 export const THIN = {
@@ -171,8 +171,11 @@ export const SPOON = {
   noted: 11,
 };
 
-/** What somebody has looked at in the Rootcellar, as bits: each of the four strokes, the lid of the box, and whoever stands in the doorway. */
-export const NOTED = { strokes: 0b1111, lid: 1 << 4, keeper: 1 << 5 };
+/**
+ * What somebody has looked at, as bits. In the Rootcellar each of the four strokes, the lid of the box, and whoever stands in the doorway. In the Tidewell, after one bit for each lamp, what is in the safe, by somebody
+ * who had no room for it.
+ */
+export const NOTED = { strokes: 0b1111, lid: 1 << 4, keeper: 1 << 5, safe: 1 << 20 };
 
 /** Whoever stands in the doorway. */
 export const KEEPER = {
@@ -222,11 +225,11 @@ export const HINT_AFTER = 480;
 export const SAID = {
   dead: 'Dead. A cable runs from it into the dark.',
   drops: 'You flip the breaker. Nothing happens.',
-  /** The safe, without power and with it. Then what is in it, on its page, and what is left once somebody has taken the one thing. */
+  /** The safe, without power and with it. Then what somebody finds who takes the one thing in it, and what is left after that. */
   safe: 'A gun safe. Its lock is dead.',
   safeShut: 'A gun safe. Its lock has power, and stays shut.',
   safeFull: 'Three rifles, rusted solid. And a machete that somebody has kept oiled.',
-  safeLeft: 'Three rifles, rusted solid. The list in the door: Boars only. Oil the machete. H. Lomax.',
+  safeLeft: 'Three rifles, rusted solid.',
   /** The panels, to whoever has no reason yet to touch them. Nothing in it may sound as if there were one. */
   panels: 'Old solar panels, thick with dirt.',
   night: 'Clean. Now they want a sun.',
